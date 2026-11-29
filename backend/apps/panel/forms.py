@@ -1,0 +1,122 @@
+from django import forms
+
+from apps.accounts.models import Role
+from apps.tenancy.models import TenantSettings
+
+INPUT = "ff-input"
+
+
+class LoginForm(forms.Form):
+    email = forms.EmailField(
+        label="Correo",
+        help_text="Correo con el que te invitaron.",
+        widget=forms.EmailInput(attrs={"autocomplete": "username", "class": INPUT, "autofocus": True}),
+    )
+    password = forms.CharField(
+        label="Contraseña",
+        help_text="Los errores no indican si el correo existe. Cinco intentos fallidos bloquean el acceso 15 minutos.",
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password", "class": INPUT}),
+    )
+
+
+class OtpForm(forms.Form):
+    code = forms.RegexField(
+        regex=r"^\d{6}$",
+        label="Código de verificación",
+        help_text="Código de 6 dígitos de tu app autenticadora.",
+        error_messages={"invalid": "Escribe los 6 dígitos."},
+        widget=forms.TextInput(
+            attrs={"inputmode": "numeric", "autocomplete": "one-time-code", "class": INPUT, "maxlength": 6, "autofocus": True}
+        ),
+    )
+
+
+class AcceptInvitationForm(forms.Form):
+    full_name = forms.CharField(
+        label="Nombre completo",
+        max_length=150,
+        help_text="Como quieres que te vean tus compañeros.",
+        widget=forms.TextInput(attrs={"class": INPUT}),
+    )
+    password = forms.CharField(
+        label="Contraseña",
+        help_text="Mínimo 12 caracteres; evita datos personales y contraseñas comunes.",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "class": INPUT}),
+    )
+    password2 = forms.CharField(
+        label="Repite la contraseña",
+        help_text="Debe coincidir con la anterior.",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "class": INPUT}),
+    )
+
+    def clean(self):
+        data = super().clean()
+        if data.get("password") and data.get("password") != data.get("password2"):
+            self.add_error("password2", "Las contraseñas no coinciden.")
+        return data
+
+
+class InviteForm(forms.Form):
+    email = forms.EmailField(
+        label="Correo",
+        help_text="Recibirá un enlace de un solo uso que expira en 72 horas.",
+        widget=forms.EmailInput(attrs={"class": INPUT}),
+    )
+    roles = forms.MultipleChoiceField(
+        label="Roles",
+        choices=Role.choices,
+        help_text="Una persona puede tener varios roles: recibe la suma de permisos, pero nunca aprueba sus propios gastos.",
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    def __init__(self, *args, allowed_roles=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if allowed_roles is not None:
+            self.fields["roles"].choices = [c for c in Role.choices if c[0] in allowed_roles]
+
+
+class ChangeRequestForm(forms.Form):
+    message = forms.CharField(
+        label="¿Qué necesitas?",
+        max_length=500,
+        help_text="Ejemplo: ampliar a 30 vehículos desde el próximo mes. NautilusTech revisa y aplica el cambio.",
+        widget=forms.Textarea(attrs={"rows": 3, "class": INPUT}),
+    )
+
+
+class SupportGrantForm(forms.Form):
+    staff_email = forms.EmailField(
+        label="Correo del soporte de NautilusTech",
+        help_text="Persona de soporte que podrá ver (solo lectura) la información de tu empresa.",
+        widget=forms.EmailInput(attrs={"class": INPUT}),
+    )
+    hours = forms.IntegerField(
+        label="Duración (horas)",
+        min_value=1,
+        max_value=72,
+        initial=24,
+        help_text="Al vencer, el acceso termina automáticamente. Máximo 72 horas.",
+        widget=forms.NumberInput(attrs={"class": INPUT}),
+    )
+    reason = forms.CharField(
+        label="Motivo",
+        max_length=300,
+        help_text="Queda en la auditoría. Ejemplo: revisar un error de sincronización.",
+        widget=forms.TextInput(attrs={"class": INPUT}),
+    )
+
+
+class TenantSettingsForm(forms.ModelForm):
+    class Meta:
+        model = TenantSettings
+        fields = ["gps_moving_seconds", "gps_stopped_seconds", "offline_login_hours", "double_control", "finance_margin_for_admin"]
+        help_texts = {
+            "gps_moving_seconds": "Cada cuánto se guarda la posición con el vehículo en movimiento. Propuesta: 30 s.",
+            "gps_stopped_seconds": "Cada cuánto se guarda la posición con el vehículo detenido. Propuesta: 120 s.",
+            "offline_login_hours": "Horas que alguien puede entrar sin conexión tras su último inicio en línea. Propuesta: 72 h.",
+            "double_control": "Si está activo, quien registró o aprobó todos los gastos no puede cerrar sola la liquidación.",
+            "finance_margin_for_admin": "Permite que el Administrador vea el margen y el dashboard financiero.",
+        }
+        widgets = {
+            f: forms.NumberInput(attrs={"class": INPUT}) for f in ["gps_moving_seconds", "gps_stopped_seconds", "offline_login_hours"]
+        }

@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+{% block content_title %}<h1>{{ title }}</h1>{% endblock %}
+{% block content %}
+<div class="card {% if is_suspend %}ff-danger-card{% endif %}">
+  <div class="card-body">
+    <ul class="ff-impact">
+      {% for row in rows %}
+      <li><strong>{{ row.sub.tenant.name }}</strong> ({{ row.sub.plan.name }}):
+        {% if is_suspend %}{{ row.vehicles }} vehículos y {{ row.users }} usuarios pasan a solo lectura.{% else %}vuelve a operar y se aplican los pendientes retenidos.{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if is_suspend %}
+    <p><strong>Pendientes de sincronización se conservan</strong>: lo que llegue se guarda como «retenido» y se aplica al reactivar.</p>
+    <p><strong>No se elimina ningún dato.</strong> Podrán consultar y exportar según contrato.</p>
+    {% endif %}
+    <form method="post" action="{% url 'admin:licensing_subscription_change_status' %}">
+      {% csrf_token %}
+      <input type="hidden" name="ids" value="{{ ids }}">
+      <input type="hidden" name="target" value="{{ target }}">
+      <div class="mb-3">
+        <label class="form-label ff-label" for="id_reason">Motivo *
+          <button type="button" class="ff-help" aria-describedby="h-reason" data-ff-tip="Obligatorio; queda en la auditoría de suscripciones.">?</button>
+        </label>
+        <span id="h-reason" class="visually-hidden">Obligatorio; queda en la auditoría de suscripciones.</span>
+        <input id="id_reason" name="reason" class="form-control" maxlength="300" required>
+      </div>
+      <button type="submit" class="btn {% if is_suspend %}btn-danger{% else %}btn-primary{% endif %}">{% if is_suspend %}Sí, suspender{% else %}Sí, reactivar{% endif %}</button>
+      <a class="btn btn-outline-secondary" href="{% url 'admin:licensing_subscription_changelist' %}">Cancelar</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

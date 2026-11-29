@@ -1,0 +1,19 @@
+{% extends "panel/auth_base.html" %}
+{% block title %}Empresa{% endblock %}
+{% block card %}
+<h1 class="mb-1 text-2xl font-semibold">Elige la empresa</h1>
+<p class="mb-5 text-muted">Los datos de cada empresa están separados. Cambiar de empresa no mezcla información.</p>
+{% if rows %}
+<form method="post" class="space-y-2">
+  {% csrf_token %}
+  {% for row in rows %}
+  <button name="tenant_id" value="{{ row.tenant.id }}" class="ff-btn-secondary w-full !justify-between text-left">
+    <span>{{ row.tenant.name }}</span><span class="text-sm text-muted">{{ row.roles|join:", " }}</span>
+  </button>
+  {% endfor %}
+</form>
+{% else %}
+<p class="rounded-lg border border-warning bg-warning-tint px-3 py-2 text-warning"><strong>Atención:</strong> tu cuenta no pertenece a ninguna empresa activa. Pide una invitación.</p>
+{% endif %}
+<a href="{% url 'panel:logout' %}" class="mt-4 inline-block text-sm text-primary underline">Salir</a>
+{% endblock %}

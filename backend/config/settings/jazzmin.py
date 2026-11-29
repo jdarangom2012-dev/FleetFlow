@@ -1,0 +1,71 @@
+"""Identidad visual FleetFlow AI para la consola de superadministración (ADR-013)."""
+
+JAZZMIN_SETTINGS = {
+    "site_title": "FleetFlow AI · Plataforma",
+    "site_header": "FleetFlow AI",
+    "site_brand": "FleetFlow AI",
+    "site_logo": "brand/fleetflow-icono.svg",
+    "login_logo": "brand/fleetflow-horizontal-claro.svg",
+    "login_logo_dark": "brand/fleetflow-horizontal-oscuro.svg",
+    "site_logo_classes": "",
+    "site_icon": "brand/fleetflow-icono.svg",
+    "welcome_sign": "Consola de superadministración NautilusTech",
+    "copyright": "NautilusTech",
+    "search_model": ["tenancy.Tenant"],
+    "user_avatar": None,
+    "topmenu_links": [
+        {"name": "Inicio", "url": "admin:index"},
+    ],
+    "show_sidebar": True,
+    "navigation_expanded": True,
+    "hide_apps": ["auth", "django_otp", "otp_totp", "token_blacklist"],
+    "order_with_respect_to": [
+        "tenancy",
+        "tenancy.Tenant",
+        "licensing",
+        "licensing.Subscription",
+        "licensing.Plan",
+        "licensing.Module",
+        "licensing.SubscriptionChange",
+        "accounts",
+        "accounts.Invitation",
+        "accounts.StaffUser",
+        "accounts.SupportAccessGrant",
+        "audit",
+    ],
+    "icons": {
+        "tenancy.Tenant": "fas fa-building",
+        "licensing.Subscription": "fas fa-id-card",
+        "licensing.Plan": "fas fa-layer-group",
+        "licensing.Module": "fas fa-puzzle-piece",
+        "licensing.SubscriptionChange": "fas fa-history",
+        "accounts.Invitation": "fas fa-envelope-open-text",
+        "accounts.StaffUser": "fas fa-user-shield",
+        "accounts.SupportAccessGrant": "fas fa-life-ring",
+        "audit.AuditEvent": "fas fa-clipboard-list",
+    },
+    "related_modal_active": False,
+    "custom_css": "platform_admin/fleetflow-admin.css",
+    "custom_js": "platform_admin/fleetflow-admin.js",
+    "use_google_fonts_cdn": False,  # sin CDN externos (CSP)
+    "show_ui_builder": False,
+    "changeform_format": "horizontal_tabs",
+    "language_chooser": False,
+}
+
+JAZZMIN_UI_TWEAKS = {
+    "navbar": "navbar-white navbar-light",
+    "sidebar": "sidebar-dark-primary",
+    "accent": "accent-teal",
+    "brand_colour": False,
+    "theme": "default",
+    "default_theme_mode": "auto",  # claro, oscuro o según el sistema
+    "button_classes": {
+        "primary": "btn-primary",
+        "secondary": "btn-outline-secondary",
+        "info": "btn-info",
+        "warning": "btn-warning",
+        "danger": "btn-danger",
+        "success": "btn-success",
+    },
+}

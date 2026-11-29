@@ -1,0 +1,17 @@
+{% extends "panel/auth_base.html" %}
+{% block title %}Ingresar{% endblock %}
+{% block card %}
+<h1 class="mb-1 text-2xl font-semibold">Ingresar</h1>
+<p class="mb-5 text-muted">Panel de tu empresa.</p>
+<form method="post" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ next }}">
+  {% for e in form.non_field_errors %}<p class="mb-3 rounded-lg border border-error bg-error-tint px-3 py-2 text-error" role="alert">Error: {{ e }}</p>{% endfor %}
+  {% include "panel/partials/field.html" with field=form.email %}
+  {% include "panel/partials/field.html" with field=form.password %}
+  <button type="submit" class="ff-btn-primary w-full">Ingresar</button>
+</form>
+<div class="mt-5 border-t border-divider pt-4 text-sm text-muted">
+  <p><strong class="text-text">¿No tienes cuenta?</strong> Pide una invitación a tu empresa. FleetFlow no permite crear cuentas ni empresas por cuenta propia.</p>
+</div>
+{% endblock %}

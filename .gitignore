@@ -27,3 +27,8 @@ web-build/
 _respaldo/
 backend/staticfiles/
 backend/media/
+
+# Desarrollo local
+backend/.demo/
+backend/.django_tailwind_cli/
+backend/static/css/panel.css

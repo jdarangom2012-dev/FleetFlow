@@ -1,0 +1,50 @@
+{% include "panel/partials/messages.html" %}
+<div class="grid gap-4 lg:grid-cols-3">
+  <section class="ff-card lg:col-span-2" aria-labelledby="miembros">
+    <h2 id="miembros" class="mb-3 font-semibold">Personas con acceso</h2>
+    {% if members %}
+    <div class="overflow-x-auto">
+    <table class="w-full text-left text-sm">
+      <thead><tr class="border-b border-divider text-muted"><th class="py-2 pr-3">Correo</th><th class="py-2 pr-3">Roles</th><th class="py-2">Estado</th></tr></thead>
+      <tbody>
+      {% for m in members %}
+        <tr class="border-b border-divider">
+          <td class="py-2 pr-3">{{ m.user.email }}<br><span class="text-muted">{{ m.user.full_name }}</span></td>
+          <td class="py-2 pr-3">{% for r in m.roles.all %}<span class="ff-badge mr-1 bg-primary-tint text-primary">{{ r.get_role_display }}</span>{% endfor %}</td>
+          <td class="py-2">{% if m.status == "ACTIVA" %}<span class="ff-badge bg-success-tint text-success">✓ Activa</span>{% else %}<span class="ff-badge bg-warning-tint text-warning">! {{ m.get_status_display }}</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}<p class="text-muted">Aún no hay personas. Invita a la primera.</p>{% endif %}
+    <h3 class="mb-2 mt-6 font-semibold">Invitaciones pendientes</h3>
+    {% if invitations %}
+    <ul class="space-y-2">
+      {% for inv in invitations %}
+      <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-divider px-3 py-2">
+        <span>{{ inv.email }} · <span class="text-muted">{{ inv.status_label }}, expira {{ inv.expires_at|date:"d/m/Y H:i" }}</span></span>
+        {% if inv.status_label == "Pendiente" %}
+        <form method="post" action="{% url 'panel:revoke-invitation' inv.id %}">{% csrf_token %}<button class="ff-btn-secondary !min-h-9 text-sm" data-ff-confirm="¿Revocar la invitación a {{ inv.email }}?">Revocar</button></form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="text-sm text-muted">No hay invitaciones pendientes.</p>{% endif %}
+  </section>
+  <section class="ff-card" aria-labelledby="invitar">
+    <h2 id="invitar" class="mb-3 font-semibold">Invitar persona</h2>
+    <form method="post" hx-post="{% url 'panel:users' %}" hx-target="#users-body" hx-swap="innerHTML" novalidate>
+      {% csrf_token %}
+      {% include "panel/partials/field.html" with field=form.email %}
+      <fieldset class="mb-4">
+        <legend class="mb-1 flex items-center gap-2 font-semibold">Roles * <button type="button" class="ff-help" aria-label="Ayuda: Roles" data-ff-tip="{{ form.roles.help_text }}">?</button></legend>
+        <div class="space-y-1">
+        {% for choice in form.roles %}<label class="flex min-h-11 items-center gap-2">{{ choice.tag }} {{ choice.choice_label }}</label>{% endfor %}
+        </div>
+        {% for e in form.roles.errors %}<p class="text-sm font-semibold text-error" role="alert">Error: {{ e }}</p>{% endfor %}
+      </fieldset>
+      <button class="ff-btn-primary w-full">Enviar invitación</button>
+    </form>
+  </section>
+</div>

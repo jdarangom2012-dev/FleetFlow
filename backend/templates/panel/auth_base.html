@@ -1,0 +1,17 @@
+{% extends "panel/base.html" %}
+{% load static %}
+{% block shell %}
+<main id="contenido" class="flex min-h-screen items-center justify-center p-4">
+  <div class="w-full max-w-md">
+    <div class="mb-6 flex justify-center">
+      <img src="{% static 'brand/fleetflow-horizontal-claro.svg' %}" alt="FleetFlow AI" class="h-10 dark:hidden">
+      <img src="{% static 'brand/fleetflow-horizontal-oscuro.svg' %}" alt="FleetFlow AI" class="hidden h-10 dark:block">
+    </div>
+    <div class="ff-card shadow-sm">
+      {% include "panel/partials/messages.html" %}
+      {% block card %}{% endblock %}
+    </div>
+    <p class="mt-4 text-center text-sm text-muted">FleetFlow AI · NautilusTech</p>
+  </div>
+</main>
+{% endblock %}

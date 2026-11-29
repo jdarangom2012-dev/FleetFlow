@@ -1,0 +1,18 @@
+{% extends "panel/auth_base.html" %}
+{% block title %}Activar cuenta{% endblock %}
+{% block card %}
+<h1 class="mb-1 text-2xl font-semibold">Te invitaron a {{ tenant_name }}</h1>
+<p class="mb-5 text-muted">Cuenta: <strong class="text-text">{{ inv.email }}</strong>. El enlace es de un solo uso y vence el {{ inv.expires_at|date:"d/m/Y H:i" }}.</p>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% for e in form.non_field_errors %}<p class="mb-3 text-error" role="alert">Error: {{ e }}</p>{% endfor %}
+  {% if existing %}
+    <p class="mb-4 text-sm">Ya tienes una cuenta en FleetFlow AI. Al aceptar, esta empresa aparecerá en tu selector de empresas.</p>
+  {% else %}
+    {% include "panel/partials/field.html" with field=form.full_name %}
+    {% include "panel/partials/field.html" with field=form.password %}
+    {% include "panel/partials/field.html" with field=form.password2 %}
+  {% endif %}
+  <button type="submit" class="ff-btn-primary w-full">Aceptar invitación</button>
+</form>
+{% endblock %}

@@ -1,0 +1,347 @@
+import base64
+from datetime import timedelta
+from io import BytesIO
+
+import qrcode
+import qrcode.image.svg
+from django.contrib import messages
+from django.contrib.auth import authenticate, login, logout
+from django.core.exceptions import ValidationError
+from django.shortcuts import redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods, require_POST
+from django_otp import login as otp_login
+from django_otp.plugins.otp_totp.models import TOTPDevice
+
+from apps.accounts import services as account_services
+from apps.accounts.models import Invitation, Membership, MembershipRole, MembershipStatus, SupportAccessGrant, User
+from apps.accounts.permissions import assignable_roles, can
+from apps.audit import services as audit
+from apps.audit.models import Category, Scope
+from apps.core import context, ratelimit
+from apps.tenancy.models import TenantSettings
+
+from . import forms
+from .decorators import SESSION_MFA_OK, SESSION_TENANT, panel_login_required, tenant_required
+
+
+def _safe_next(request, default="panel:dashboard"):
+    nxt = request.GET.get("next") or request.POST.get("next") or ""
+    return nxt if nxt.startswith("/app/") and "//" not in nxt else default
+
+
+@require_http_methods(["GET", "POST"])
+def login_view(request):
+    form = forms.LoginForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        email = form.cleaned_data["email"].lower()
+        ip = ratelimit.client_ip(request)
+        if ratelimit.is_locked("panel", email, ip):
+            form.add_error(None, "Demasiados intentos. Espera 15 minutos e inténtalo de nuevo.")
+        else:
+            user = authenticate(request, username=email, password=form.cleaned_data["password"])
+            if user is None or user.is_staff or not user.is_active:
+                ratelimit.register_failure("panel", email, ip)
+                form.add_error(None, "Correo o contraseña no válidos.")
+            else:
+                ratelimit.reset("panel", email, ip)
+                login(request, user)
+                request.session[SESSION_MFA_OK] = False
+                if TOTPDevice.objects.filter(user=user, confirmed=True).exists():
+                    return redirect("panel:mfa-verify")
+                request.session[SESSION_MFA_OK] = True
+                return redirect(_safe_next(request, "panel:select-tenant"))
+    return render(request, "panel/login.html", {"form": form, "next": request.GET.get("next", "")})
+
+
+@require_http_methods(["GET", "POST"])
+def mfa_verify(request):
+    if not request.user.is_authenticated or request.user.is_staff:
+        return redirect("panel:login")
+    form = forms.OtpForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        ip = ratelimit.client_ip(request)
+        key = str(request.user.pk)
+        if ratelimit.is_locked("panel-mfa", key, ip):
+            form.add_error(None, "Demasiados intentos. Espera 15 minutos.")
+        else:
+            for device in TOTPDevice.objects.filter(user=request.user, confirmed=True):
+                if device.verify_token(form.cleaned_data["code"]):
+                    otp_login(request, device)
+                    ratelimit.reset("panel-mfa", key, ip)
+                    request.session[SESSION_MFA_OK] = True
+                    return redirect("panel:select-tenant")
+            ratelimit.register_failure("panel-mfa", key, ip)
+            form.add_error("code", "Código no válido.")
+    return render(request, "panel/mfa_verify.html", {"form": form})
+
+
+@panel_login_required
+def logout_view(request):
+    logout(request)
+    messages.info(request, "Sesión cerrada.")
+    return redirect("panel:login")
+
+
+@panel_login_required
+def select_tenant(request):
+    memberships = list(
+        Membership.all_objects.filter(user_id=request.user.pk, status=MembershipStatus.ACTIVE)
+        .select_related("tenant")
+        .order_by("tenant__name")
+    )
+    if request.method == "POST":
+        chosen = request.POST.get("tenant_id")
+        match = next((m for m in memberships if str(m.tenant_id) == chosen), None)
+        if match:
+            request.session[SESSION_TENANT] = chosen
+            request.session["ff_tenant_name"] = match.tenant.name
+            return redirect("panel:dashboard")
+        messages.error(request, "No tienes acceso a esa empresa.")
+    if len(memberships) == 1 and request.method == "GET":
+        request.session[SESSION_TENANT] = str(memberships[0].tenant_id)
+        request.session["ff_tenant_name"] = memberships[0].tenant.name
+        return redirect("panel:dashboard")
+    rows = []
+    for m in memberships:
+        roles = MembershipRole.all_objects.filter(membership_id=m.id).values_list("role", flat=True)
+        rows.append({"tenant": m.tenant, "roles": [dict(MembershipRole._meta.get_field("role").choices)[r] for r in roles]})
+    return render(request, "panel/select_tenant.html", {"rows": rows})
+
+
+@tenant_required()
+def dashboard(request):
+    users = Membership.objects.filter(status=MembershipStatus.ACTIVE).count()
+    return render(request, "panel/dashboard.html", {"active_users": users})
+
+
+@tenant_required(action="subscription.view")
+def subscription(request):
+    form = forms.ChangeRequestForm(request.POST or None)
+    if request.method == "POST":
+        if not can(request.roles, "subscription.request_change"):
+            messages.error(request, "Solo el Dueño puede solicitar cambios.")
+        elif form.is_valid():
+            audit.record(
+                category=Category.SUBSCRIPTION,
+                action="Solicitud de cambio de suscripción",
+                request=request,
+                tenant_id=request.tenant_id,
+                scope=Scope.PLATFORM,
+                reason=form.cleaned_data["message"],
+            )
+            messages.success(request, "Solicitud enviada a NautilusTech. No cambia nada hasta que la apliquen.")
+            return redirect("panel:subscription")
+    from apps.licensing.models import Module
+
+    modules = {m.code: m for m in Module.objects.all()}
+    ent = request.entitlements
+    return render(
+        request,
+        "panel/subscription.html",
+        {
+            "form": form,
+            "included": [modules[c] for c in (ent.modules if ent else []) if c in modules],
+            "excluded": [m for c, m in modules.items() if not ent or c not in ent.modules],
+            "can_request": can(request.roles, "subscription.request_change"),
+        },
+    )
+
+
+@tenant_required(action="users.view")
+def users(request):
+    allowed = assignable_roles(request.roles)
+    form = forms.InviteForm(request.POST or None, allowed_roles=allowed)
+    if request.method == "POST":
+        if not request.subscription_operative:
+            messages.error(request, "La suscripción está suspendida: no se pueden invitar personas.")
+        elif not can(request.roles, "users.invite"):
+            messages.error(request, "Tu rol no permite invitar.")
+        elif form.is_valid():
+            try:
+                account_services.create_invitation(
+                    tenant_id=request.tenant_id,
+                    email=form.cleaned_data["email"],
+                    roles=form.cleaned_data["roles"],
+                    invited_by=request.user,
+                    request=request,
+                )
+                messages.success(request, f"Invitación enviada a {form.cleaned_data['email']}.")
+                if request.htmx:
+                    form = forms.InviteForm(allowed_roles=allowed)
+                else:
+                    return redirect("panel:users")
+            except account_services.InvitationError as exc:
+                form.add_error("email", str(exc))
+    members = Membership.objects.select_related("user").prefetch_related("roles").order_by("user__email")
+    invitations = Invitation.objects.filter(used_at__isnull=True).order_by("-created_at")[:50]
+    ctx = {
+        "form": form,
+        "members": members,
+        "invitations": invitations,
+        "role_labels": dict(MembershipRole._meta.get_field("role").choices),
+    }
+    if request.htmx:
+        return render(request, "panel/partials/users_body.html", ctx)
+    return render(request, "panel/users.html", ctx)
+
+
+@require_POST
+@tenant_required(action="users.invite", write=True)
+def revoke_invitation(request, pk):
+    inv = Invitation.objects.filter(pk=pk).first()
+    if inv and inv.used_at is None and inv.revoked_at is None:
+        inv.revoked_at = timezone.now()
+        inv.save(update_fields=["revoked_at", "updated_at", "version"])
+        audit.record(
+            category=Category.PERMISSION,
+            action="Invitación revocada",
+            request=request,
+            tenant_id=request.tenant_id,
+            scope=Scope.TENANT,
+            obj=inv,
+        )
+        messages.success(request, f"Invitación a {inv.email} revocada.")
+    return redirect("panel:users")
+
+
+@tenant_required(action="support_access.view")
+def support_access(request):
+    form = forms.SupportGrantForm(request.POST or None)
+    if request.method == "POST":
+        if not can(request.roles, "support_access.grant"):
+            messages.error(request, "Solo el Dueño concede acceso de soporte.")
+        elif form.is_valid():
+            staff = User.objects.filter(email=form.cleaned_data["staff_email"].lower(), is_staff=True, is_active=True).first()
+            if staff is None:
+                form.add_error("staff_email", "No corresponde a una cuenta de soporte de NautilusTech.")
+            else:
+                grant = SupportAccessGrant.objects.create(
+                    staff_user=staff,
+                    granted_by=request.user,
+                    reason=form.cleaned_data["reason"],
+                    expires_at=timezone.now() + timedelta(hours=form.cleaned_data["hours"]),
+                )
+                audit.record(
+                    category=Category.SUPPORT_ACCESS,
+                    action="Acceso de soporte concedido",
+                    request=request,
+                    tenant_id=request.tenant_id,
+                    scope=Scope.PLATFORM,
+                    obj=grant,
+                    reason=grant.reason,
+                )
+                messages.success(request, "Acceso concedido. Puedes revocarlo cuando quieras.")
+                return redirect("panel:support-access")
+    grants = SupportAccessGrant.objects.select_related("staff_user").order_by("-starts_at")
+    return render(
+        request, "panel/support_access.html", {"form": form, "grants": grants, "can_grant": can(request.roles, "support_access.grant")}
+    )
+
+
+@require_POST
+@tenant_required(action="support_access.grant")
+def revoke_support_access(request, pk):
+    grant = SupportAccessGrant.objects.filter(pk=pk).first()
+    if grant and grant.revoked_at is None:
+        grant.revoked_at = timezone.now()
+        grant.save(update_fields=["revoked_at", "updated_at", "version"])
+        audit.record(
+            category=Category.SUPPORT_ACCESS,
+            action="Acceso de soporte revocado",
+            request=request,
+            tenant_id=request.tenant_id,
+            scope=Scope.PLATFORM,
+            obj=grant,
+        )
+        messages.success(request, "Acceso de soporte revocado.")
+    return redirect("panel:support-access")
+
+
+@tenant_required()
+def settings_view(request):
+    obj = TenantSettings.objects.get(tenant_id=request.tenant_id)
+    can_edit = can(request.roles, "tenant_settings.edit")
+    form = forms.TenantSettingsForm(request.POST or None, instance=obj)
+    if not can_edit:
+        for f in form.fields.values():
+            f.disabled = True
+    if request.method == "POST" and can_edit and request.subscription_operative and form.is_valid():
+        form.save()
+        audit.record(
+            category=Category.DATA,
+            action="Configuración de empresa editada",
+            request=request,
+            tenant_id=request.tenant_id,
+            scope=Scope.TENANT,
+            obj=obj,
+            changes={"campos": form.changed_data},
+        )
+        messages.success(request, "Configuración guardada.")
+        return redirect("panel:settings")
+    return render(request, "panel/settings.html", {"form": form, "can_edit": can_edit})
+
+
+@panel_login_required
+def mfa_setup(request):
+    device = TOTPDevice.objects.filter(user=request.user, confirmed=False).first() or TOTPDevice.objects.create(
+        user=request.user, name="Autenticador", confirmed=False
+    )
+    if TOTPDevice.objects.filter(user=request.user, confirmed=True).exists():
+        messages.info(request, "La verificación en dos pasos ya está activa.")
+        return redirect("panel:dashboard")
+    form = forms.OtpForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        if device.verify_token(form.cleaned_data["code"]):
+            device.confirmed = True
+            device.save()
+            otp_login(request, device)
+            request.session[SESSION_MFA_OK] = True
+            audit.record(category=Category.AUTH, action="MFA activado", request=request, scope=Scope.TENANT)
+            messages.success(request, "Verificación en dos pasos activada.")
+            return redirect("panel:dashboard")
+        form.add_error("code", "Código no válido. Revisa la hora de tu teléfono.")
+    img = qrcode.make(device.config_url, image_factory=qrcode.image.svg.SvgPathImage, box_size=8)
+    buf = BytesIO()
+    img.save(buf)
+    qr = "data:image/svg+xml;base64," + base64.b64encode(buf.getvalue()).decode()
+    return render(request, "panel/mfa_setup.html", {"form": form, "qr": qr})
+
+
+@require_http_methods(["GET", "POST"])
+def accept_invitation(request, token):
+    inv = account_services.find_invitation(token)
+    if inv is None or not inv.is_usable:
+        return render(request, "panel/invitation_invalid.html", status=410)
+    existing = User.objects.filter(email=inv.email).exists()
+    form = forms.AcceptInvitationForm(request.POST or None)
+    if existing:
+        form.fields["password"].required = False
+        form.fields["password2"].required = False
+        form.fields["full_name"].required = False
+    if request.method == "POST" and form.is_valid():
+        try:
+            account_services.accept_invitation(
+                raw_token=token,
+                password=form.cleaned_data.get("password"),
+                full_name=form.cleaned_data.get("full_name", ""),
+                request=request,
+            )
+            messages.success(request, "Cuenta activada. Inicia sesión para continuar.")
+            return redirect("panel:login")
+        except ValidationError as exc:
+            form.add_error("password", exc)
+        except account_services.InvitationError as exc:
+            form.add_error(None, str(exc))
+    with context.system_context(tenant_id=inv.tenant_id):
+        tenant_name = inv.tenant.name
+    return render(request, "panel/accept_invitation.html", {"form": form, "inv": inv, "tenant_name": tenant_name, "existing": existing})
+
+
+def set_theme(request):
+    """Guarda la preferencia de tema (claro/oscuro/automático) en una cookie."""
+    theme = request.POST.get("theme") if request.method == "POST" else None
+    resp = redirect(request.META.get("HTTP_REFERER") or "panel:dashboard")
+    if theme in ("light", "dark", "auto"):
+        resp.set_cookie("ff_theme", theme, max_age=60 * 60 * 24 * 365, samesite="Lax")
+    return resp

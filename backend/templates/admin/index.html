@@ -1,0 +1,31 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static jazzmin %}
+{% block bodyclass %}{{ block.super }} dashboard{% endblock %}
+{% block content_title %}<h1>Inicio de plataforma</h1>{% endblock %}
+{% block breadcrumbs %}{% endblock %}
+{% block content %}
+<p class="text-muted">Indicadores generales. La consola no muestra servicios, gastos, archivos ni posiciones GPS de las empresas.</p>
+<div class="row">
+  {% for kpi in ff_kpis %}
+  <div class="col-12 col-sm-6 col-lg">
+    <div class="card ff-kpi">
+      <div class="card-body">
+        <div class="ff-kpi-value">{{ kpi.value }}</div>
+        <div class="ff-kpi-label">{{ kpi.label }}
+          <button type="button" class="ff-help" aria-label="Ayuda: {{ kpi.label }}" data-ff-tip="{{ kpi.help }}">?</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+<div class="card">
+  <div class="card-header"><h2 class="card-title">Accesos rápidos</h2></div>
+  <div class="card-body ff-quick">
+    <a class="btn btn-primary" href="{% url 'admin:tenancy_tenant_add' %}">+ Crear empresa</a>
+    <a class="btn btn-outline-secondary" href="{% url 'admin:tenancy_tenant_changelist' %}">Empresas</a>
+    <a class="btn btn-outline-secondary" href="{% url 'admin:licensing_subscription_changelist' %}">Suscripciones y licencias</a>
+    <a class="btn btn-outline-secondary" href="{% url 'admin:audit_auditevent_changelist' %}">Auditoría</a>
+  </div>
+</div>
+{% endblock %}

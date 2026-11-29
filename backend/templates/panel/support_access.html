@@ -1,0 +1,33 @@
+{% extends "panel/base.html" %}
+{% block title %}Acceso de soporte{% endblock %}
+{% block content %}
+<h1 class="mb-1 text-2xl font-semibold">Acceso de soporte</h1>
+<p class="mb-6 text-muted">NautilusTech no ve la información de tu empresa salvo que el Dueño le conceda un acceso temporal de solo lectura. Cada acceso queda en la auditoría.</p>
+<div class="grid gap-4 lg:grid-cols-3">
+  <section class="ff-card lg:col-span-2" aria-labelledby="vigentes">
+    <h2 id="vigentes" class="mb-3 font-semibold">Accesos concedidos</h2>
+    {% if grants %}
+    <ul class="space-y-2">
+      {% for g in grants %}
+      <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-divider px-3 py-2">
+        <span>{{ g.staff_user.email }} · <span class="text-muted">{{ g.status_label }} hasta {{ g.expires_at|date:"d/m/Y H:i" }} · {{ g.reason }}</span></span>
+        {% if can_grant and g.status_label == "Vigente" %}
+        <form method="post" action="{% url 'panel:revoke-support-access' g.id %}">{% csrf_token %}<button class="ff-btn-secondary !min-h-9 text-sm" data-ff-confirm="¿Revocar el acceso de {{ g.staff_user.email }}?">Revocar</button></form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="text-muted">No hay accesos concedidos.</p>{% endif %}
+  </section>
+  {% if can_grant %}
+  <section class="ff-card" aria-labelledby="conceder">
+    <h2 id="conceder" class="mb-3 font-semibold">Conceder acceso</h2>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% for field in form %}{% include "panel/partials/field.html" %}{% endfor %}
+      <button class="ff-btn-primary w-full">Conceder</button>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

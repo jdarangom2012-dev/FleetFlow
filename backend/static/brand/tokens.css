@@ -1,0 +1,53 @@
+/* FleetFlow AI · Tokens de color OFICIALES v1.0 (aprobados 29-nov-2026)
+   Uso: <html data-theme="light|dark"> o sin atributo = automático (sigue al sistema).
+   Todos los pares texto/fondo cumplen WCAG AA (≥4.5:1); bordes de controles ≥3:1. */
+:root, :root[data-theme="light"] {
+  --ff-navy: #102B3F;          /* marca, encabezados, sidebar */
+  --ff-bg: #F5F7FA;            /* fondo de la app */
+  --ff-surface: #FFFFFF;       /* tarjetas, hojas, inputs */
+  --ff-surface-2: #EDF1F5;     /* filas alternas, chips inactivos */
+  --ff-text: #172B3A;          /* 13.6:1 sobre bg */
+  --ff-text-muted: #526575;    /* 5.6:1 sobre bg */
+  --ff-divider: #DCE4EA;       /* SOLO separadores decorativos */
+  --ff-border-control: #7A8D9C;/* NUEVO: borde de inputs/checkbox, 3.2:1 */
+  --ff-primary: #087F5B;       /* botones primarios; texto blanco 5.0:1 */
+  --ff-primary-hover: #066A4C; /* NUEVO */
+  --ff-on-primary: #FFFFFF;
+  --ff-primary-tint: #E6F4EE;  /* NUEVO: fondo de selección; texto #066A4C 5.8:1 */
+  --ff-accent: #40D9B1;        /* SOLO sobre fondos oscuros (1.7:1 sobre claro) */
+  --ff-focus: #175CD3;         /* NUEVO: anillo de foco 5.6:1 */
+  --ff-success: #067647;  --ff-success-tint: #ECFDF3;
+  --ff-warning: #946200;  --ff-warning-tint: #FEF7E6;
+  --ff-error:   #B42318;  --ff-error-tint:   #FEF3F2;
+  --ff-info:    #175CD3;  --ff-info-tint:    #EFF4FF;
+}
+:root[data-theme="dark"] {
+  --ff-navy: #0B1A25;
+  --ff-bg: #10202D;
+  --ff-surface: #203747;
+  --ff-surface-2: #2A475A;
+  --ff-text: #F2F6FA;          /* 11.4:1 sobre surface */
+  --ff-text-muted: #A9BBC8;    /* NUEVO: 6.3:1 sobre surface */
+  --ff-divider: #2E4B5E;
+  --ff-border-control: #6F8C9E;/* 3.5:1 sobre surface */
+  --ff-primary: #40D9B1;       /* en oscuro el primario es el menta */
+  --ff-primary-hover: #6BE3C3;
+  --ff-on-primary: #0B2230;    /* 9.2:1 */
+  --ff-primary-tint: #17453F;
+  --ff-accent: #40D9B1;
+  --ff-focus: #84ADFF;         /* 7.4:1 sobre bg */
+  --ff-success: #47CD89;  --ff-success-tint: #12392E;
+  --ff-warning: #FDB022;  --ff-warning-tint: #3D3218;
+  --ff-error:   #FF8A80;  --ff-error-tint:   #45262A;
+  --ff-info:    #84ADFF;  --ff-info-tint:    #1E3354;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ff-navy: #0B1A25; --ff-bg: #10202D; --ff-surface: #203747; --ff-surface-2: #2A475A;
+    --ff-text: #F2F6FA; --ff-text-muted: #A9BBC8; --ff-divider: #2E4B5E; --ff-border-control: #6F8C9E;
+    --ff-primary: #40D9B1; --ff-primary-hover: #6BE3C3; --ff-on-primary: #0B2230; --ff-primary-tint: #17453F;
+    --ff-accent: #40D9B1; --ff-focus: #84ADFF;
+    --ff-success: #47CD89; --ff-success-tint: #12392E; --ff-warning: #FDB022; --ff-warning-tint: #3D3218;
+    --ff-error: #FF8A80; --ff-error-tint: #45262A; --ff-info: #84ADFF; --ff-info-tint: #1E3354;
+  }
+}

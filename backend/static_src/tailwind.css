@@ -1,0 +1,57 @@
+@import "tailwindcss";
+@source "../templates";
+@source "../apps";
+
+/* Tokens oficiales v1.0 (propuestas-diseno/paleta/tokens.css). Claro, oscuro y automático. */
+@import "../static/brand/tokens.css";
+
+/* Tema por clase: <html data-theme="dark|light"> o automático (prefers-color-scheme) */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --color-navy: var(--ff-navy);
+  --color-bg: var(--ff-bg);
+  --color-surface: var(--ff-surface);
+  --color-surface-2: var(--ff-surface-2);
+  --color-text: var(--ff-text);
+  --color-muted: var(--ff-text-muted);
+  --color-divider: var(--ff-divider);
+  --color-control: var(--ff-border-control);
+  --color-primary: var(--ff-primary);
+  --color-primary-hover: var(--ff-primary-hover);
+  --color-on-primary: var(--ff-on-primary);
+  --color-primary-tint: var(--ff-primary-tint);
+  --color-accent: var(--ff-accent);
+  --color-focus: var(--ff-focus);
+  --color-success: var(--ff-success);
+  --color-success-tint: var(--ff-success-tint);
+  --color-warning: var(--ff-warning);
+  --color-warning-tint: var(--ff-warning-tint);
+  --color-error: var(--ff-error);
+  --color-error-tint: var(--ff-error-tint);
+  --color-info: var(--ff-info);
+  --color-info-tint: var(--ff-info-tint);
+  --font-sans: Inter, "Segoe UI", system-ui, sans-serif;
+  --font-display: Poppins, Inter, "Segoe UI", system-ui, sans-serif;
+  --radius-card: 14px;
+}
+
+@layer base {
+  html { background: var(--ff-bg); color: var(--ff-text); }
+  :focus-visible { outline: 3px solid var(--ff-focus); outline-offset: 2px; }
+  h1, h2, h3 { font-family: var(--font-display); }
+}
+
+@utility ff-input {
+  @apply block w-full rounded-lg border border-control bg-surface px-3 py-2.5 text-text placeholder:text-muted;
+  min-height: 44px;
+  &:disabled { @apply bg-surface-2 text-muted; }
+}
+@utility ff-btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 font-semibold; }
+@utility ff-btn-primary { @apply ff-btn bg-primary text-on-primary hover:bg-primary-hover; }
+@utility ff-btn-secondary { @apply ff-btn border border-control bg-surface text-text hover:bg-surface-2; }
+@utility ff-btn-danger { @apply ff-btn bg-error text-white; }
+@utility ff-card { @apply rounded-[14px] border border-divider bg-surface p-5; }
+@utility ff-help { @apply inline-grid size-6 cursor-pointer place-items-center rounded-full border border-primary bg-transparent text-xs font-bold text-primary; }
+@utility ff-tooltip { @apply absolute z-50 max-w-72 rounded-lg border border-accent bg-[#0b1c28] px-3 py-2 text-sm text-[#f2f6fa] shadow-lg; }
+@utility ff-badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-semibold; }

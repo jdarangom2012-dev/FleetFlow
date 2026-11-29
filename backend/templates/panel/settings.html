@@ -1,0 +1,22 @@
+{% extends "panel/base.html" %}
+{% block title %}Ajustes{% endblock %}
+{% block content %}
+<h1 class="mb-1 text-2xl font-semibold">Ajustes</h1>
+<p class="mb-6 text-muted">{% if can_edit %}Configuración operativa de tu empresa.{% else %}Solo el Dueño puede modificar estos valores.{% endif %}</p>
+<section class="ff-card max-w-2xl">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% for field in form %}
+      {% if field.field.widget.input_type == "checkbox" %}
+      <div class="mb-4">
+        <label class="flex min-h-11 items-center gap-2 font-semibold">{{ field }} {{ field.label|capfirst }}
+          <button type="button" class="ff-help" aria-label="Ayuda: {{ field.label }}" aria-describedby="{{ field.auto_id }}_help" data-ff-tip="{{ field.help_text }}">?</button></label>
+        <p id="{{ field.auto_id }}_help" class="text-sm text-muted">{{ field.help_text }}</p>
+      </div>
+      {% else %}{% include "panel/partials/field.html" %}{% endif %}
+    {% endfor %}
+    {% if can_edit %}<button class="ff-btn-primary">Guardar</button>{% endif %}
+  </form>
+  {% if can_edit %}<p class="mt-4 text-sm"><a class="text-primary underline" href="{% url 'panel:mfa-setup' %}">Verificación en dos pasos</a></p>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "panel/base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1 class="mb-1 text-2xl font-semibold">Dashboard</h1>
+<p class="mb-6 text-muted">Resumen de tu cuenta. Los indicadores de operación y finanzas llegan con los módulos de los próximos sprints.</p>
+<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  <div class="ff-card">
+    <p class="flex items-center gap-2 text-sm text-muted">Plan <button type="button" class="ff-help" aria-label="Ayuda: Plan" data-ff-tip="Conjunto de módulos contratados. Solo NautilusTech lo cambia.">?</button></p>
+    <p class="mt-1 text-2xl font-semibold">{{ ff_entitlements.plan_name|default:"—" }}</p>
+  </div>
+  <div class="ff-card">
+    <p class="flex items-center gap-2 text-sm text-muted">Licencias en uso <button type="button" class="ff-help" aria-label="Ayuda: Licencias" data-ff-tip="Vehículos activos o en taller que ocupan cupo, frente a los contratados.">?</button></p>
+    <p class="mt-1 text-2xl font-semibold">{{ ff_entitlements.vehicles_used }} de {{ ff_entitlements.max_vehicles }}</p>
+  </div>
+  <div class="ff-card">
+    <p class="flex items-center gap-2 text-sm text-muted">Usuarios activos <button type="button" class="ff-help" aria-label="Ayuda: Usuarios" data-ff-tip="Personas con acceso activo a esta empresa.">?</button></p>
+    <p class="mt-1 text-2xl font-semibold">{{ active_users }}</p>
+  </div>
+  <div class="ff-card">
+    <p class="flex items-center gap-2 text-sm text-muted">Estado <button type="button" class="ff-help" aria-label="Ayuda: Estado" data-ff-tip="ACTIVA o PRUEBA: operación normal. SUSPENDIDA: solo lectura, sin pérdida de datos.">?</button></p>
+    <p class="mt-1 text-2xl font-semibold">{{ ff_entitlements.subscription_status|default:"—" }}</p>
+  </div>
+</div>
+{% endblock %}

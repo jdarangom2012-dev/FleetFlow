@@ -1,0 +1,9 @@
+{% extends "panel/base.html" %}
+{% block title %}Sin acceso{% endblock %}
+{% block content %}
+<div class="ff-card max-w-xl">
+  <h1 class="mb-2 text-2xl font-semibold">Sin acceso</h1>
+  <p class="text-muted">{{ message }}</p>
+  <a class="ff-btn-secondary mt-4" href="{% url 'panel:dashboard' %}">Volver al dashboard</a>
+</div>
+{% endblock %}

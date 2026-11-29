@@ -1,0 +1,113 @@
+"""Consola de superadministración NautilusTech (Django Admin + Jazzmin + MFA)."""
+
+from django import forms
+from django.contrib.admin.forms import AdminAuthenticationForm
+from django_otp.admin import OTPAdminSite
+from django_otp.forms import OTPAuthenticationFormMixin
+
+from apps.core import ratelimit
+
+
+class PlatformLoginForm(AdminAuthenticationForm, OTPAuthenticationFormMixin):
+    otp_device = forms.CharField(required=False, widget=forms.HiddenInput)
+    otp_token = forms.CharField(
+        label="Código MFA",
+        required=False,
+        max_length=8,
+        widget=forms.TextInput(attrs={"autocomplete": "one-time-code", "inputmode": "numeric"}),
+    )
+    otp_challenge = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    error_messages = {
+        **AdminAuthenticationForm.error_messages,
+        "invalid_login": "Correo, contraseña o código no válidos.",
+        "inactive": "Correo, contraseña o código no válidos.",
+        "locked": "Demasiados intentos. Espera 15 minutos e inténtalo de nuevo.",
+    }
+    otp_error_messages = {
+        **OTPAuthenticationFormMixin.otp_error_messages,
+        "token_required": "Escribe el código de 6 dígitos de tu app autenticadora.",
+        "invalid_token": "Correo, contraseña o código no válidos.",
+        "n_failed_attempts": "Demasiados intentos con código incorrecto. Espera e inténtalo de nuevo.",
+        "verification_not_allowed": "Correo, contraseña o código no válidos.",
+    }
+
+    def clean(self):
+        email = (self.data.get("username") or "").strip().lower()
+        ip = ratelimit.client_ip(self.request) if self.request else ""
+        if ratelimit.is_locked("platform", email, ip):
+            raise forms.ValidationError(self.error_messages["locked"], code="locked")
+        try:
+            cleaned = super().clean()
+            user = self.get_user()
+            if user is None or not user.is_staff:
+                raise forms.ValidationError(self.error_messages["invalid_login"], code="invalid_login")
+            self._verify_totp(user)
+        except forms.ValidationError:
+            ratelimit.register_failure("platform", email, ip)
+            raise
+        ratelimit.reset("platform", email, ip)
+        return cleaned
+
+    def _verify_totp(self, user):
+        """MFA obligatorio: valida el código contra los dispositivos TOTP confirmados del staff.
+        django-otp guarda `user.otp_device` en la sesión al iniciar sesión."""
+        from django_otp.plugins.otp_totp.models import TOTPDevice
+
+        token = (self.cleaned_data.get("otp_token") or "").strip()
+        if not token:
+            raise forms.ValidationError(self.otp_error_messages["token_required"], code="token_required")
+        for device in TOTPDevice.objects.filter(user=user, confirmed=True):
+            if device.verify_token(token):
+                user.otp_device = device
+                return
+        raise forms.ValidationError(self.otp_error_messages["invalid_token"], code="invalid_token")
+
+
+class PlatformAdminSite(OTPAdminSite):
+    site_header = "FleetFlow AI · Plataforma"
+    site_title = "FleetFlow AI · Plataforma"
+    index_title = "Consola de superadministración"
+    login_form = PlatformLoginForm
+    login_template = "admin/login.html"  # plantilla Jazzmin propia con campo MFA
+    enable_nav_sidebar = False
+
+    def has_permission(self, request):
+        user = request.user
+        return bool(user.is_active and user.is_staff and user.is_verified())
+
+    def each_context(self, request):
+        ctx = super().each_context(request)
+        from django.conf import settings
+
+        ctx["ff_environment"] = {"development": "DESARROLLO", "test": "PRUEBAS", "production": "PRODUCCIÓN"}.get(
+            getattr(settings, "FF_ENVIRONMENT", "development"), "DESARROLLO"
+        )
+        return ctx
+
+    def index(self, request, extra_context=None):
+        from .admin import platform_index_context
+
+        k = platform_index_context(request)
+        extra_context = {
+            **(extra_context or {}),
+            "ff_kpis": [
+                {"label": "Empresas activas", "value": k["kpi_active"], "help": "Empresas con suscripción ACTIVA o PRUEBA."},
+                {
+                    "label": "Suspendidas",
+                    "value": k["kpi_suspended"],
+                    "help": "Empresas en solo lectura. Sus datos y pendientes se conservan.",
+                },
+                {
+                    "label": "Licencias contratadas",
+                    "value": k["kpi_contracted"],
+                    "help": "Suma de vehículos máximos contratados por todas las empresas.",
+                },
+                {"label": "Licencias en uso", "value": k["kpi_in_use"], "help": "Vehículos activos o en taller que ocupan cupo."},
+                {"label": "Vencen en 30 días", "value": k["kpi_expiring"], "help": "Suscripciones cuya vigencia termina pronto."},
+            ],
+        }
+        return super().index(request, extra_context)
+
+
+site = PlatformAdminSite(name="admin")

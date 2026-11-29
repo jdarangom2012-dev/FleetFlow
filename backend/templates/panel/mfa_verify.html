@@ -1,0 +1,12 @@
+{% extends "panel/auth_base.html" %}
+{% block title %}Verificación{% endblock %}
+{% block card %}
+<h1 class="mb-1 text-2xl font-semibold">Verificación en dos pasos</h1>
+<p class="mb-5 text-muted">Abre tu app autenticadora y escribe el código.</p>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% for e in form.non_field_errors %}<p class="mb-3 text-error" role="alert">Error: {{ e }}</p>{% endfor %}
+  {% include "panel/partials/field.html" with field=form.code %}
+  <button type="submit" class="ff-btn-primary w-full">Verificar</button>
+</form>
+{% endblock %}

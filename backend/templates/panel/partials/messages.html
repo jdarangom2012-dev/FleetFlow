@@ -1,0 +1,9 @@
+{% if messages %}
+<div class="mb-4 space-y-2" aria-live="polite">
+  {% for m in messages %}
+  <div class="rounded-lg border px-4 py-3 {% if m.tags == 'error' %}border-error bg-error-tint text-error{% elif m.tags == 'warning' %}border-warning bg-warning-tint text-warning{% elif m.tags == 'success' %}border-success bg-success-tint text-success{% else %}border-info bg-info-tint text-info{% endif %}">
+    <strong>{% if m.tags == 'error' %}Error:{% elif m.tags == 'warning' %}Atención:{% elif m.tags == 'success' %}Listo:{% else %}Aviso:{% endif %}</strong> {{ m }}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

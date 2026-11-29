@@ -1,0 +1,76 @@
+{% load static %}<!doctype html>
+<html lang="es-CO" {% if ff_theme != "auto" %}data-theme="{{ ff_theme }}"{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Panel{% endblock %} · FleetFlow AI</title>
+  <link rel="icon" href="{% static 'brand/fleetflow-icono.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/panel.css' %}">
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'panel/panel.js' %}" defer></script>
+</head>
+<body class="min-h-screen bg-bg text-text font-sans" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<a href="#contenido" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 ff-btn-primary">Saltar al contenido</a>
+{% block shell %}
+<div class="flex min-h-screen">
+  <aside id="sidebar" class="hidden w-64 shrink-0 flex-col bg-[#102B3F] text-[#cfe0ea] md:flex" aria-label="Navegación principal">
+    <div class="flex items-center gap-2 px-5 py-4 border-b border-[#20445b]">
+      <img src="{% static 'brand/fleetflow-horizontal-oscuro.svg' %}" alt="FleetFlow AI" class="h-8">
+    </div>
+    <nav class="flex-1 overflow-y-auto px-3 py-4">
+      {% for group in ff_nav %}
+        <p class="px-2 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-[#8fb0c4]">{{ group.group }}</p>
+        <ul>
+        {% for item in group.items %}
+          <li>
+            {% if item.soon %}
+              <span class="flex items-center justify-between rounded-lg px-3 py-2 text-[#8fb0c4]" title="{{ item.help }}">{{ item.label }} <span class="text-xs">Próximamente</span></span>
+            {% else %}
+              {% url item.url as href %}
+              <a href="{{ href }}" title="{{ item.help }}" class="block rounded-lg px-3 py-2 {% if request.path == href %}bg-[#087F5B] text-white shadow-[inset_4px_0_0_#40D9B1]{% else %}hover:bg-[#20445b]{% endif %}" {% if request.path == href %}aria-current="page"{% endif %}>{{ item.label }}</a>
+            {% endif %}
+          </li>
+        {% endfor %}
+        </ul>
+      {% endfor %}
+    </nav>
+  </aside>
+  <div class="flex min-w-0 flex-1 flex-col">
+    <header class="flex items-center justify-between gap-3 border-b border-divider bg-surface px-4 py-3">
+      <div class="flex items-center gap-3">
+        <button type="button" class="ff-btn-secondary md:hidden" data-ff-toggle="sidebar" aria-controls="sidebar" aria-expanded="false">Menú</button>
+        <div>
+          <p class="text-sm text-muted">Empresa</p>
+          <p class="font-semibold">{{ request.session.ff_tenant_name|default:"" }}{% block tenant_name %}{% endblock %}</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <form method="post" action="{% url 'panel:theme' %}" class="flex items-center gap-1" aria-label="Tema">
+          {% csrf_token %}
+          <label for="ff-theme" class="sr-only">Tema</label>
+          <select id="ff-theme" name="theme" class="ff-input !min-h-9 !w-auto !py-1" data-ff-theme>
+            <option value="auto" {% if ff_theme == "auto" %}selected{% endif %}>Tema automático</option>
+            <option value="light" {% if ff_theme == "light" %}selected{% endif %}>Claro</option>
+            <option value="dark" {% if ff_theme == "dark" %}selected{% endif %}>Oscuro</option>
+          </select>
+          <noscript><button class="ff-btn-secondary">Aplicar</button></noscript>
+        </form>
+        <span class="hidden text-sm text-muted sm:inline">{{ request.user.email }}</span>
+        <a href="{% url 'panel:select-tenant' %}" class="ff-btn-secondary !min-h-9 text-sm">Cambiar empresa</a>
+        <a href="{% url 'panel:logout' %}" class="ff-btn-secondary !min-h-9 text-sm">Salir</a>
+      </div>
+    </header>
+    {% if ff_entitlements and ff_entitlements.subscription_status == "SUSPENDIDA" %}
+    <div role="status" class="border-b border-error bg-error-tint px-4 py-3 text-error">
+      <strong>Suscripción suspendida:</strong> puedes consultar y exportar. Tus datos y pendientes de sincronización se conservan.
+    </div>
+    {% endif %}
+    <main id="contenido" class="mx-auto w-full max-w-6xl flex-1 p-4 md:p-8">
+      {% include "panel/partials/messages.html" %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}
+</body>
+</html>

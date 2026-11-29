@@ -1,0 +1,49 @@
+"""Matriz RBAC (docs/sprint-00/02-matriz-rbac.md) para los recursos del Sprint 01.
+
+Denegar por defecto: una acción que no está en `MATRIX` no la puede hacer nadie.
+"""
+
+from __future__ import annotations
+
+from .models import Membership, MembershipRole, MembershipStatus, Role
+
+R = Role
+MATRIX: dict[str, set[str]] = {
+    "tenant.view": {R.OWNER, R.ADMIN, R.AUDITOR},
+    "tenant.edit": {R.OWNER},
+    "tenant_settings.edit": {R.OWNER},
+    "subscription.view": {R.OWNER, R.ADMIN, R.FINANCE, R.AUDITOR},
+    "subscription.request_change": {R.OWNER},
+    "users.view": {R.OWNER, R.ADMIN},
+    "users.invite": {R.OWNER, R.ADMIN},
+    "users.change_roles": {R.OWNER, R.ADMIN},
+    "users.suspend": {R.OWNER, R.ADMIN},
+    "support_access.view": {R.OWNER, R.AUDITOR},
+    "support_access.grant": {R.OWNER},
+    "audit.view": {R.OWNER, R.AUDITOR},
+}
+# El Administrador no puede asignar ni quitar el rol Dueño (nota 3 de la matriz).
+OWNER_ONLY_ROLES = {R.OWNER}
+
+
+def can(roles: set[str], action: str) -> bool:
+    allowed = MATRIX.get(action)
+    return bool(allowed and roles & allowed)
+
+
+def roles_in(user, tenant_id) -> set[str]:
+    """Roles activos del usuario en la empresa (vacío si no hay membresía activa)."""
+    if not user or not user.is_authenticated or user.is_staff:
+        return set()
+    membership = Membership.all_objects.filter(user_id=user.pk, tenant_id=tenant_id, status=MembershipStatus.ACTIVE).only("id").first()
+    if membership is None:
+        return set()
+    return set(MembershipRole.all_objects.filter(membership_id=membership.id).values_list("role", flat=True))
+
+
+def assignable_roles(actor_roles: set[str]) -> set[str]:
+    if R.OWNER in actor_roles:
+        return set(Role.values)
+    if R.ADMIN in actor_roles:
+        return set(Role.values) - OWNER_ONLY_ROLES
+    return set()

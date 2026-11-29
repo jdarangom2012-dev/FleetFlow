@@ -1,0 +1,78 @@
+/* Identidad FleetFlow AI sobre Jazzmin (AdminLTE/Bootstrap). Tokens oficiales v1.0. */
+@import url("../brand/tokens.css");
+
+:root {
+  --bs-primary: var(--ff-primary);
+  --bs-link-color: var(--ff-primary);
+  --bs-focus-ring-color: var(--ff-focus);
+}
+
+body, .content-wrapper { font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+h1, h2, h3, .brand-text { font-family: Poppins, Inter, "Segoe UI", system-ui, sans-serif; }
+
+/* Jazzmin 3 (AdminLTE 4) controla el tema con data-bs-theme: los tokens siguen ese atributo. */
+:root[data-bs-theme="light"] {
+  --ff-navy: #102B3F; --ff-bg: #F5F7FA; --ff-surface: #FFFFFF; --ff-surface-2: #EDF1F5; --ff-text: #172B3A;
+  --ff-text-muted: #526575; --ff-divider: #DCE4EA; --ff-border-control: #7A8D9C; --ff-primary: #087F5B;
+  --ff-primary-hover: #066A4C; --ff-on-primary: #FFFFFF; --ff-focus: #175CD3;
+  --ff-success: #067647; --ff-warning: #946200; --ff-error: #B42318; --ff-info: #175CD3;
+}
+:root[data-bs-theme="dark"] {
+  --ff-navy: #0B1A25; --ff-bg: #10202D; --ff-surface: #203747; --ff-surface-2: #2A475A; --ff-text: #F2F6FA;
+  --ff-text-muted: #A9BBC8; --ff-divider: #2E4B5E; --ff-border-control: #6F8C9E; --ff-primary: #40D9B1;
+  --ff-primary-hover: #6BE3C3; --ff-on-primary: #0B2230; --ff-focus: #84ADFF;
+  --ff-success: #47CD89; --ff-warning: #FDB022; --ff-error: #FF8A80; --ff-info: #84ADFF;
+}
+[data-bs-theme="dark"] body, [data-bs-theme="dark"] .app-main { background-color: var(--ff-bg); }
+[data-bs-theme="dark"] .card { background-color: var(--ff-surface); }
+
+/* Barra lateral navy con acento menta (menta solo sobre fondo oscuro) */
+.app-sidebar, .app-sidebar .sidebar-brand { background-color: #102B3F !important; }
+.app-sidebar .sidebar-brand { border-bottom: 1px solid #20445b !important; }
+.app-sidebar .brand-text { color: #40D9B1 !important; font-weight: 600 !important; }
+.app-sidebar .brand-image { background: transparent; box-shadow: none !important; opacity: 1 !important; max-height: 32px; }
+.app-sidebar .nav-link, .app-sidebar .nav-header, .app-sidebar .user-panel a { color: #cfe0ea !important; }
+.app-sidebar .nav-link.active, .app-sidebar .nav-link.active:hover {
+  background-color: #087F5B !important;
+  color: #fff !important;
+  box-shadow: inset 4px 0 0 #40D9B1;
+}
+
+/* Botones y enlaces con el primario oficial (5.0:1 con texto blanco) */
+.btn-primary, .btn-primary:disabled { background-color: var(--ff-primary); border-color: var(--ff-primary); color: var(--ff-on-primary); }
+.btn-primary:hover, .btn-primary:focus { background-color: var(--ff-primary-hover); border-color: var(--ff-primary-hover); color: var(--ff-on-primary); }
+a { color: var(--ff-primary); }
+.badge-success { background-color: var(--ff-success); }
+.badge-danger { background-color: var(--ff-error); }
+.badge-info { background-color: var(--ff-info); }
+
+/* Bordes de controles con 3:1 (WCAG 1.4.11) y foco visible */
+.form-control, .form-select, select, input[type="text"], input[type="email"], input[type="number"], input[type="password"], textarea {
+  border-color: var(--ff-border-control) !important;
+}
+:focus-visible { outline: 3px solid var(--ff-focus) !important; outline-offset: 2px; }
+
+/* Ayudas contextuales: botón "?" con tooltip accesible (clic, teclado y hover) */
+.ff-label { display: inline-flex; align-items: center; gap: .4rem; font-weight: 600; }
+.ff-help {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  border-radius: 50%; border: 1px solid var(--ff-primary); background: transparent;
+  color: var(--ff-primary); font: 700 12px/1 Inter, system-ui, sans-serif; cursor: pointer; position: relative;
+}
+.ff-tooltip {
+  position: absolute; z-index: 2000; max-width: 280px; padding: .55rem .7rem; border-radius: 8px;
+  background: #0b1c28; color: #f2f6fa; border: 1px solid #40D9B1; font-size: 13px; line-height: 1.35;
+  box-shadow: 0 6px 20px rgba(0,0,0,.35);
+}
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Inicio de plataforma */
+.ff-kpi .ff-kpi-value { font-size: 2rem; font-weight: 700; color: var(--ff-navy); font-family: Poppins, Inter, sans-serif; }
+.ff-kpi .ff-kpi-label { color: var(--ff-text-muted); display: flex; gap: .4rem; align-items: center; }
+.ff-quick { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ff-danger-card { border-left: 5px solid var(--ff-error); }
+.ff-impact li { margin-bottom: .35rem; }
+.ff-env { color: var(--ff-text-muted); }
+.ff-env strong { background: var(--ff-warning); color: #fff; padding: 0 .4rem; border-radius: 4px; }
+
+[data-bs-theme="dark"] .ff-kpi .ff-kpi-value { color: var(--ff-text); }

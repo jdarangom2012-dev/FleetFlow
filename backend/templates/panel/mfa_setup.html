@@ -1,0 +1,17 @@
+{% extends "panel/auth_base.html" %}
+{% block title %}Activar verificación{% endblock %}
+{% block card %}
+<h1 class="mb-1 text-2xl font-semibold">Activa la verificación en dos pasos</h1>
+<p class="mb-4 text-muted">Tu rol (Dueño, Administrador o Financiero) la requiere para proteger la información de la empresa.</p>
+<ol class="mb-4 list-decimal space-y-1 pl-5 text-sm">
+  <li>Instala una app autenticadora (por ejemplo, Google Authenticator o Microsoft Authenticator).</li>
+  <li>Escanea este código.</li>
+  <li>Escribe el código de 6 dígitos que muestra la app.</li>
+</ol>
+<div class="mb-4 flex justify-center rounded-lg bg-white p-3"><img src="{{ qr }}" alt="Código QR para la app autenticadora" class="size-48"></div>
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% include "panel/partials/field.html" with field=form.code %}
+  <button type="submit" class="ff-btn-primary w-full">Activar</button>
+</form>
+{% endblock %}

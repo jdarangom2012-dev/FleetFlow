@@ -1,0 +1,7 @@
+{% extends "panel/auth_base.html" %}
+{% block title %}Enlace no válido{% endblock %}
+{% block card %}
+<h1 class="mb-2 text-2xl font-semibold">El enlace no es válido</h1>
+<p class="text-muted">Puede que ya se haya usado, que haya vencido o que lo hayan revocado. Pide una nueva invitación a tu empresa.</p>
+<a class="ff-btn-secondary mt-5 w-full" href="{% url 'panel:login' %}">Ir a Ingresar</a>
+{% endblock %}

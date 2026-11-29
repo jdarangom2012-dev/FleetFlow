@@ -1,0 +1,19 @@
+# Dependencias de producción (versiones verificadas en docs/sprint-00/08-versiones.md)
+Django~=5.2.0
+djangorestframework~=3.18.0
+django-jazzmin==3.0.5
+djangorestframework-simplejwt[crypto]~=5.5.0
+drf-spectacular~=0.30.0
+django-otp~=1.7.0
+qrcode~=8.0
+argon2-cffi~=25.1.0
+psycopg[binary]~=3.3.0
+django-environ~=0.14.0
+django-htmx~=1.29.0
+django-tailwind-cli~=4.10.0
+celery~=5.7.0
+redis>=5,<9
+channels~=4.3.0
+channels-redis~=4.3.0
+daphne~=4.2.0
+django-storages[s3]~=1.14.0

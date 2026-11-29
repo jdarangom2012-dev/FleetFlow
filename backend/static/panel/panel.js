@@ -1,0 +1,56 @@
+/* Panel empresarial FleetFlow AI: ayudas "?", tema, menú móvil y confirmaciones. Sin dependencias externas. */
+(function () {
+  "use strict";
+  var tip = null;
+
+  function hide() { if (tip) { tip.remove(); tip = null; } }
+
+  function show(btn) {
+    hide();
+    var text = btn.getAttribute("data-ff-tip");
+    if (!text) return;
+    tip = document.createElement("div");
+    tip.className = "ff-tooltip";
+    tip.setAttribute("role", "tooltip");
+    tip.textContent = text;
+    tip.dataset.owner = btn.getAttribute("aria-label") || "";
+    document.body.appendChild(tip);
+    var r = btn.getBoundingClientRect();
+    var maxLeft = window.scrollX + document.documentElement.clientWidth - tip.offsetWidth - 8;
+    tip.style.left = Math.max(8, Math.min(window.scrollX + r.left, maxLeft)) + "px";
+    tip.style.top = window.scrollY + r.bottom + 8 + "px";
+  }
+
+  document.addEventListener("click", function (e) {
+    var help = e.target.closest(".ff-help");
+    if (help) {
+      e.preventDefault();
+      show(help); // clic o toque siempre muestra (el hover previo no debe cerrarla); Escape o clic fuera la cierra
+      return;
+    }
+    if (!e.target.closest(".ff-tooltip")) hide();
+
+    var toggle = e.target.closest("[data-ff-toggle='sidebar']");
+    if (toggle) {
+      var sb = document.getElementById("sidebar");
+      var open = sb.classList.toggle("hidden") === false;
+      sb.classList.toggle("fixed", open); sb.classList.toggle("inset-y-0", open); sb.classList.toggle("z-40", open); sb.classList.toggle("flex", open);
+      toggle.setAttribute("aria-expanded", String(open));
+    }
+    var confirmBtn = e.target.closest("[data-ff-confirm]");
+    if (confirmBtn && !window.confirm(confirmBtn.getAttribute("data-ff-confirm"))) { e.preventDefault(); }
+  });
+  document.addEventListener("mouseover", function (e) { var h = e.target.closest && e.target.closest(".ff-help"); if (h) show(h); });
+  document.addEventListener("mouseout", function (e) { if (e.target.closest && e.target.closest(".ff-help")) hide(); });
+  document.addEventListener("focusin", function (e) { if (e.target.classList && e.target.classList.contains("ff-help")) show(e.target); });
+  document.addEventListener("focusout", function (e) { if (e.target.classList && e.target.classList.contains("ff-help")) hide(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+
+  // Tema: aplica al instante y guarda la preferencia en el servidor (cookie).
+  document.addEventListener("change", function (e) {
+    if (!e.target.matches("[data-ff-theme]")) return;
+    var v = e.target.value;
+    if (v === "auto") { document.documentElement.removeAttribute("data-theme"); } else { document.documentElement.setAttribute("data-theme", v); }
+    e.target.form.submit();
+  });
+})();

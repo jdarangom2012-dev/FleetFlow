@@ -1,0 +1,7 @@
+-c base.txt
+-r base.in
+pytest~=9.2.0
+pytest-django~=4.14.0
+pytest-cov
+ruff
+pip-tools

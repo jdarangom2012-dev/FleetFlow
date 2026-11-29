@@ -26,7 +26,7 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
 - **Consecuencias**: el `python` del PATH del equipo (MSYS2 3.14) no se usa.
 
 ## ADR-003 Entorno local en Docker Compose
-- **Decisión**: `postgis/postgis:16-3.x`, `redis:7`, `web` (Django), `worker` (Celery), `beat`, `channels` en Compose. Puerto de Postgres del contenedor publicado en **5433** para no chocar con el PostgreSQL 16 nativo.
+- **Decisión**: `postgis/postgis:16-3.x`, `redis:7`, `web` (Django), `worker` (Celery), `beat`, `channels` en Compose. Puerto de Postgres del contenedor publicado en **5434** (5433 lo usa otro proyecto del equipo) para no chocar con el PostgreSQL 16 nativo.
 - **Alternativas**: instalar PostGIS/GDAL nativo en Windows (frágil).
 - **Consecuencias**: Docker Desktop debe estar corriendo; consumo de RAM a vigilar con el emulador.
 
@@ -129,3 +129,15 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
   - Hay dependencia del proveedor, mitigada por la capa de abstracción.
   - Antes del piloto hay que revisar los términos para el caso de uso de seguimiento de flota comercial (`09-google-maps-condiciones.md`).
   - `CLAUDE.md` sigue listando "Mapas: MapLibre"; este ADR registra la autorización de Juan.
+
+## ADR-019 Contexto de seguridad por parámetros de sesión de PostgreSQL (Sprint 01)
+- **Fecha**: 2026-11-29 · **Estado**: Aceptado (implementado en Sprint 01).
+- **Decisión**: el contexto `app.tenant_id`, `app.user_id`, `app.scope` (`tenant`, `platform`, `system`) y `app.invitation_token_hash` se fija con `set_config(..., false)` y se limpia siempre al terminar la solicitud (`DbContextMiddleware`). Las políticas RLS separan la lectura de la escritura: las suscripciones solo se escriben en alcance platform/system, la auditoría solo admite inserción y la consola no ve filas operativas. Las funciones `SECURITY INVOKER` que necesitan cruzar empresas (verificar que el staff no tenga membresías, indicadores de la consola) cambian temporalmente a `system` y restauran el valor.
+- **Consecuencias**: con un *pooler* en modo transacción (PgBouncer) habrá que pasar a `SET LOCAL` dentro de transacciones explícitas. Por ahora se usa `CONN_MAX_AGE=0`, una conexión por solicitud.
+
+## ADR-020 Jazzmin 3 (AdminLTE 4) y respuestas de error que no deshacen la auditoría
+- **Fecha**: 2026-11-29 · **Estado**: Aceptado.
+- **Decisión**:
+  - Jazzmin 3 usa AdminLTE 4 y controla el tema con `data-bs-theme`. La hoja `fleetflow-admin.css` replica los tokens oficiales sobre ese atributo y usa `default_theme_mode=auto`.
+  - Con `ATOMIC_REQUESTS`, toda excepción manejada por DRF revierte la transacción. Por eso los rechazos que deben quedar registrados devuelven una respuesta RFC 7807 sin lanzar excepción (`problem_response`): intentos fallidos de inicio de sesión y revocación de sesiones por reuso de refresh.
+- **Consecuencias**: cada vista nueva que necesite auditar un rechazo debe seguir el mismo patrón, y una prueba debe verificar que el registro persiste.

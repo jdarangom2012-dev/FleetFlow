@@ -1,0 +1,11 @@
+{
+  "name": "fleetflow-e2e",
+  "private": true,
+  "description": "Pruebas end-to-end web (Playwright) de la consola y el panel. Usan el Chrome instalado (sin descargar navegadores).",
+  "scripts": {
+    "test": "playwright test --trace off"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}
