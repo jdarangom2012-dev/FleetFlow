@@ -292,7 +292,7 @@ parts = [f'<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name
  'Cada <b>?</b> tiene su propia ayuda: se abre con clic, toque o teclado (Enter/Espacio) y muestra un tooltip al pasar el cursor. '
  'El manual se actualizará con capturas reales en cada sprint. Funciones marcadas con insignia dependen del plan contratado.</p>',
  '<nav class="toc" aria-label="Contenido"><a href="#app">1. App móvil</a><a href="#panel">2. Panel empresarial</a>'
- '<a href="#consola">3. Consola de superadministración (Jazzmin)</a><a href="#glosario">4. Glosario de licencias</a><a href="#capturas">5. Capturas reales (Sprint 01)</a><a href="#movil">6. App móvil real (Sprint 02)</a></nav>',
+ '<a href="#consola">3. Consola de superadministración (Jazzmin)</a><a href="#glosario">4. Glosario de licencias</a><a href="#capturas">5. Capturas reales (Sprint 01)</a><a href="#movil">6. App móvil real (Sprint 02)</a><a href="#servicios">7. Servicios y flota (Sprint 03)</a></nav>',
  '<h2 id="app">1. App móvil (conductor)</h2><main>', *[phone(*s) for s in MOBILE], '</main>',
  '<h2 id="panel">2. Panel empresarial (web)</h2><p>Para Dueño, Administrador, Despachador, Financiero y Auditor. Es independiente de la consola de NautilusTech: los usuarios de empresa no tienen acceso al Django Admin.</p><main>',
  *[phone(*s) for s in PANEL], '</main>',
@@ -344,6 +344,23 @@ MOBILE_REAL = [
 parts.append('<h2 id="movil">6. App móvil real (Sprint 02)</h2><p>Capturas del APK de Android en un emulador, contra el servidor de desarrollo y con datos ficticios. Recorrido: novedad registrada sin red, pendiente en el teléfono y enviada al volver la conexión.</p><main>')
 for f, cap in MOBILE_REAL:
     parts.append(f'<section><h3>{esc(cap)}</h3><img src="sprint-02/evidencias/{f}" alt="{esc(cap)}" loading="lazy" style="width:100%;max-width:360px;border-radius:12px;border:1px solid var(--bd)"></section>')
+parts.append('</main>')
+S3 = [
+    ("panel-vehiculos.png", "Panel: vehículos con contador de licencias y ayuda abierta", "100%"),
+    ("panel-servicios.png", "Panel: agenda de servicios", "100%"),
+    ("panel-servicio-detalle.png", "Panel: servicio hecho desde la app sin señal (historial «App», odómetro y paradas)", "100%"),
+    ("panel-conductores.png", "Panel: conductores y vencimiento de licencia", "100%"),
+    ("panel-inspecciones.png", "Panel: inspecciones y hallazgos críticos", "100%"),
+    ("app-mis-servicios.png", "App: mis servicios asignados", "360px"),
+    ("app-servicio-asignado-sin-red.png", "App: servicio asignado, sin conexión", "360px"),
+    ("app-inspeccion.png", "App: inspección antes de salir", "360px"),
+    ("app-servicio-cierre-sin-red.png", "App: cierre con odómetro final, sin conexión", "360px"),
+    ("app-servicio-finalizado-pendiente.png", "App: servicio finalizado y pendiente de envío", "360px"),
+    ("app-mis-servicios-final.png", "App: al volver la red, el servidor confirma «Finalizado»", "360px"),
+]
+parts.append('<h2 id="servicios">7. Servicios y flota (Sprint 03)</h2><p>Capturas reales: el despachador programa y asigna en el panel; el conductor inspecciona, sale, recoge y cierra el servicio sin señal; al volver la red todo queda confirmado en el servidor.</p><main>')
+for f, cap, w in S3:
+    parts.append(f'<section><h3>{esc(cap)}</h3><img src="sprint-03/evidencias/{f}" alt="{esc(cap)}" loading="lazy" style="width:100%;max-width:{w};border-radius:12px;border:1px solid var(--bd)"></section>')
 parts.append('</main></body></html>')
 open(OUT,"w",encoding="utf-8").write("".join(parts))
 print("ok", uid[0], "ayudas")

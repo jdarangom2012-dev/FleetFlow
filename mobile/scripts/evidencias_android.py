@@ -102,7 +102,7 @@ def main():
     tap("Guardar novedad", exact=True)
     time.sleep(2)
     shot("app-novedad-pendiente-sin-red")
-    tap("Sincronización", exact=True)
+    tap("Sincronizar", exact=True)
     shot("app-centro-sincronizacion-sin-red")
 
     network(True)

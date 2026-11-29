@@ -30,11 +30,36 @@ def _err(request, exc: BusinessError):
 
 
 class VehicleForm(forms.Form):
-    plate = forms.CharField(label="Placa", max_length=10, help_text="Sin espacios. Ejemplo: ABC123. Única en tu empresa.", widget=forms.TextInput(attrs={"class": INPUT}))
-    type = forms.ChoiceField(label="Tipo", choices=VehicleType.choices, help_text="Clase de vehículo.", widget=forms.Select(attrs={"class": INPUT}))
-    brand_model = forms.CharField(label="Marca y línea", max_length=80, required=False, help_text="Ejemplo: Renault Master.", widget=forms.TextInput(attrs={"class": INPUT}))
-    capacity = forms.IntegerField(label="Capacidad (pasajeros)", min_value=1, max_value=80, help_text="Puestos para pasajeros, sin contar al conductor.", widget=forms.NumberInput(attrs={"class": INPUT}))
-    odometer_km = forms.IntegerField(label="Odómetro (km)", min_value=0, initial=0, help_text="Lectura actual del tablero.", widget=forms.NumberInput(attrs={"class": INPUT}))
+    plate = forms.CharField(
+        label="Placa",
+        max_length=10,
+        help_text="Sin espacios. Ejemplo: ABC123. Única en tu empresa.",
+        widget=forms.TextInput(attrs={"class": INPUT}),
+    )
+    type = forms.ChoiceField(
+        label="Tipo", choices=VehicleType.choices, help_text="Clase de vehículo.", widget=forms.Select(attrs={"class": INPUT})
+    )
+    brand_model = forms.CharField(
+        label="Marca y línea",
+        max_length=80,
+        required=False,
+        help_text="Ejemplo: Renault Master.",
+        widget=forms.TextInput(attrs={"class": INPUT}),
+    )
+    capacity = forms.IntegerField(
+        label="Capacidad (pasajeros)",
+        min_value=1,
+        max_value=80,
+        help_text="Puestos para pasajeros, sin contar al conductor.",
+        widget=forms.NumberInput(attrs={"class": INPUT}),
+    )
+    odometer_km = forms.IntegerField(
+        label="Odómetro (km)",
+        min_value=0,
+        initial=0,
+        help_text="Lectura actual del tablero.",
+        widget=forms.NumberInput(attrs={"class": INPUT}),
+    )
 
 
 @tenant_required(action="fleet.view", module="CORE")
@@ -86,11 +111,35 @@ def vehicle_status(request, pk):
 
 
 class DriverForm(forms.Form):
-    full_name = forms.CharField(label="Nombre completo", max_length=150, help_text="Como aparece en la licencia.", widget=forms.TextInput(attrs={"class": INPUT}))
-    user = forms.ChoiceField(label="Cuenta en la app", required=False, help_text="Persona invitada con el rol Conductor. Sin cuenta, no podrá usar la app.", widget=forms.Select(attrs={"class": INPUT}))
-    phone = forms.CharField(label="Teléfono", max_length=20, required=False, help_text="Para emergencias en ruta.", widget=forms.TextInput(attrs={"class": INPUT}))
-    license_category = forms.CharField(label="Categoría de licencia", max_length=4, required=False, help_text="Ejemplo: C1, C2.", widget=forms.TextInput(attrs={"class": INPUT}))
-    license_expiry = forms.DateField(label="Vencimiento de la licencia", required=False, help_text="FleetFlow avisa a 30, 15 y 7 días; no certifica su validez legal.", widget=forms.DateInput(attrs={"class": INPUT, "type": "date"}))
+    full_name = forms.CharField(
+        label="Nombre completo", max_length=150, help_text="Como aparece en la licencia.", widget=forms.TextInput(attrs={"class": INPUT})
+    )
+    user = forms.ChoiceField(
+        label="Cuenta en la app",
+        required=False,
+        help_text="Persona invitada con el rol Conductor. Sin cuenta, no podrá usar la app.",
+        widget=forms.Select(attrs={"class": INPUT}),
+    )
+    phone = forms.CharField(
+        label="Teléfono",
+        max_length=20,
+        required=False,
+        help_text="Para emergencias en ruta.",
+        widget=forms.TextInput(attrs={"class": INPUT}),
+    )
+    license_category = forms.CharField(
+        label="Categoría de licencia",
+        max_length=4,
+        required=False,
+        help_text="Ejemplo: C1, C2.",
+        widget=forms.TextInput(attrs={"class": INPUT}),
+    )
+    license_expiry = forms.DateField(
+        label="Vencimiento de la licencia",
+        required=False,
+        help_text="FleetFlow avisa a 30, 15 y 7 días; no certifica su validez legal.",
+        widget=forms.DateInput(attrs={"class": INPUT, "type": "date"}),
+    )
 
     def __init__(self, *args, user_choices=(), **kwargs):
         super().__init__(*args, **kwargs)
@@ -114,17 +163,49 @@ def drivers(request):
         Driver.objects.create(**data)
         messages.success(request, f"Conductor {data['full_name']} registrado.")
         return redirect("panel:drivers")
-    return render(request, "panel/drivers.html", {"form": form, "drivers": Driver.objects.filter(deleted_at__isnull=True).select_related("user"), "can_manage": can_manage, "today": timezone.localdate()})
+    return render(
+        request,
+        "panel/drivers.html",
+        {
+            "form": form,
+            "drivers": Driver.objects.filter(deleted_at__isnull=True).select_related("user"),
+            "can_manage": can_manage,
+            "today": timezone.localdate(),
+        },
+    )
 
 
 # ------------------------------------------------------------------ Clientes
 
 
 class CustomerForm(forms.Form):
-    name = forms.CharField(label="Nombre o razón social", max_length=150, help_text="Ejemplo: Colegio Ficticio de Envigado.", widget=forms.TextInput(attrs={"class": INPUT}))
-    contact_name = forms.CharField(label="Persona de contacto", max_length=150, required=False, help_text="Quien coordina los servicios.", widget=forms.TextInput(attrs={"class": INPUT}))
-    phone = forms.CharField(label="Teléfono", max_length=20, required=False, help_text="Contacto mínimo necesario.", widget=forms.TextInput(attrs={"class": INPUT}))
-    nit = forms.CharField(label="NIT", max_length=20, required=False, help_text="Opcional; se usará en facturación.", widget=forms.TextInput(attrs={"class": INPUT}))
+    name = forms.CharField(
+        label="Nombre o razón social",
+        max_length=150,
+        help_text="Ejemplo: Colegio Ficticio de Envigado.",
+        widget=forms.TextInput(attrs={"class": INPUT}),
+    )
+    contact_name = forms.CharField(
+        label="Persona de contacto",
+        max_length=150,
+        required=False,
+        help_text="Quien coordina los servicios.",
+        widget=forms.TextInput(attrs={"class": INPUT}),
+    )
+    phone = forms.CharField(
+        label="Teléfono",
+        max_length=20,
+        required=False,
+        help_text="Contacto mínimo necesario.",
+        widget=forms.TextInput(attrs={"class": INPUT}),
+    )
+    nit = forms.CharField(
+        label="NIT",
+        max_length=20,
+        required=False,
+        help_text="Opcional; se usará en facturación.",
+        widget=forms.TextInput(attrs={"class": INPUT}),
+    )
 
 
 @tenant_required(action="fleet.view", module="CORE")
@@ -135,7 +216,11 @@ def customers(request):
         Customer.objects.create(**form.cleaned_data)
         messages.success(request, f"Cliente {form.cleaned_data['name']} registrado.")
         return redirect("panel:customers")
-    return render(request, "panel/customers.html", {"form": form, "customers": Customer.objects.filter(deleted_at__isnull=True), "can_manage": can_manage})
+    return render(
+        request,
+        "panel/customers.html",
+        {"form": form, "customers": Customer.objects.filter(deleted_at__isnull=True), "can_manage": can_manage},
+    )
 
 
 # ----------------------------------------------------------------- Servicios
@@ -143,14 +228,54 @@ def customers(request):
 
 class ServiceForm(forms.Form):
     customer = forms.ChoiceField(label="Cliente", help_text="Quién solicita el servicio.", widget=forms.Select(attrs={"class": INPUT}))
-    scheduled_start = forms.DateTimeField(label="Inicio", help_text="Hora de recogida (hora de Colombia).", widget=forms.DateTimeInput(attrs={"class": INPUT, "type": "datetime-local"}))
-    scheduled_end = forms.DateTimeField(label="Fin estimado", help_text="Se usa para evitar asignar el mismo conductor o vehículo en horarios cruzados.", widget=forms.DateTimeInput(attrs={"class": INPUT, "type": "datetime-local"}))
-    pickup = forms.CharField(label="Recogida", max_length=200, help_text="Dirección de recogida. Ejemplo: Aeropuerto JMC, Rionegro.", widget=forms.TextInput(attrs={"class": INPUT}))
-    destination = forms.CharField(label="Destino", max_length=200, help_text="Dirección de destino.", widget=forms.TextInput(attrs={"class": INPUT}))
-    passengers_count = forms.IntegerField(label="Pasajeros", min_value=1, max_value=80, initial=1, help_text="Solo la cantidad; no se registran datos personales de pasajeros.", widget=forms.NumberInput(attrs={"class": INPUT}))
-    fare_cop = forms.IntegerField(label="Tarifa (COP)", min_value=0, initial=0, help_text="Valor acordado con el cliente, en pesos sin decimales.", widget=forms.NumberInput(attrs={"class": INPUT}))
-    reference = forms.CharField(label="Referencia", max_length=60, required=False, help_text="Código del cliente o de la reserva.", widget=forms.TextInput(attrs={"class": INPUT}))
-    notes = forms.CharField(label="Indicaciones", max_length=500, required=False, help_text="Lo que el conductor debe saber. Ejemplo: esperar en la puerta 3.", widget=forms.Textarea(attrs={"class": INPUT, "rows": 2}))
+    scheduled_start = forms.DateTimeField(
+        label="Inicio",
+        help_text="Hora de recogida (hora de Colombia).",
+        widget=forms.DateTimeInput(attrs={"class": INPUT, "type": "datetime-local"}),
+    )
+    scheduled_end = forms.DateTimeField(
+        label="Fin estimado",
+        help_text="Se usa para evitar asignar el mismo conductor o vehículo en horarios cruzados.",
+        widget=forms.DateTimeInput(attrs={"class": INPUT, "type": "datetime-local"}),
+    )
+    pickup = forms.CharField(
+        label="Recogida",
+        max_length=200,
+        help_text="Dirección de recogida. Ejemplo: Aeropuerto JMC, Rionegro.",
+        widget=forms.TextInput(attrs={"class": INPUT}),
+    )
+    destination = forms.CharField(
+        label="Destino", max_length=200, help_text="Dirección de destino.", widget=forms.TextInput(attrs={"class": INPUT})
+    )
+    passengers_count = forms.IntegerField(
+        label="Pasajeros",
+        min_value=1,
+        max_value=80,
+        initial=1,
+        help_text="Solo la cantidad; no se registran datos personales de pasajeros.",
+        widget=forms.NumberInput(attrs={"class": INPUT}),
+    )
+    fare_cop = forms.IntegerField(
+        label="Tarifa (COP)",
+        min_value=0,
+        initial=0,
+        help_text="Valor acordado con el cliente, en pesos sin decimales.",
+        widget=forms.NumberInput(attrs={"class": INPUT}),
+    )
+    reference = forms.CharField(
+        label="Referencia",
+        max_length=60,
+        required=False,
+        help_text="Código del cliente o de la reserva.",
+        widget=forms.TextInput(attrs={"class": INPUT}),
+    )
+    notes = forms.CharField(
+        label="Indicaciones",
+        max_length=500,
+        required=False,
+        help_text="Lo que el conductor debe saber. Ejemplo: esperar en la puerta 3.",
+        widget=forms.Textarea(attrs={"class": INPUT, "rows": 2}),
+    )
 
     def __init__(self, *args, customers=(), **kwargs):
         super().__init__(*args, **kwargs)
@@ -194,10 +319,25 @@ def services_list(request):
             except BusinessError as exc:
                 _err(request, exc)
     status = request.GET.get("estado", "")
-    qs = Service.objects.select_related("customer").prefetch_related("assignments__driver", "assignments__vehicle").order_by("scheduled_start")
+    qs = (
+        Service.objects.select_related("customer")
+        .prefetch_related("assignments__driver", "assignments__vehicle")
+        .order_by("scheduled_start")
+    )
     if status:
         qs = qs.filter(status=status)
-    return render(request, "panel/services.html", {"form": form, "services": qs[:200], "can_manage": can_manage, "statuses": ServiceStatus.choices, "status": status, "no_customers": not customers_qs.exists()})
+    return render(
+        request,
+        "panel/services.html",
+        {
+            "form": form,
+            "services": qs[:200],
+            "can_manage": can_manage,
+            "statuses": ServiceStatus.choices,
+            "status": status,
+            "no_customers": not customers_qs.exists(),
+        },
+    )
 
 
 @tenant_required(action="services.view", module="CORE")
@@ -215,7 +355,13 @@ def service_detail(request, pk):
             elif action == "cancel":
                 odo = request.POST.get("odometer_km")
                 dispatch.transition(
-                    service, ServiceStatus.CANCELLED, actor=request.user, actor_roles=request.roles, reason=request.POST.get("reason", ""), odometer_km=int(odo) if odo else None, request=request
+                    service,
+                    ServiceStatus.CANCELLED,
+                    actor=request.user,
+                    actor_roles=request.roles,
+                    reason=request.POST.get("reason", ""),
+                    odometer_km=int(odo) if odo else None,
+                    request=request,
                 )
                 messages.success(request, "Servicio cancelado.")
         except BusinessError as exc:

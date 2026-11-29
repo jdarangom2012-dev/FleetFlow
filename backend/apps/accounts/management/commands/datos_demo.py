@@ -97,7 +97,59 @@ class Command(BaseCommand):
         member("auditor@transportes-ejemplo.test", tenant, ["AUDITOR"])
         member("conductor@viajes-ficticios.test", suspended, ["DRIVER"])
 
+        self._flota(tenant)
+
         out = settings.BASE_DIR / ".demo"
         out.mkdir(exist_ok=True)
         Path(out / "credenciales.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
         self.stdout.write(self.style.SUCCESS(f"Datos ficticios listos. Credenciales en {out / 'credenciales.txt'} (ignorado por Git)."))
+
+    def _flota(self, tenant):
+        """Sprint 03: vehículos, conductores vinculados, clientes y servicios ficticios."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.dispatch import services as dispatch
+        from apps.dispatch.models import Service
+        from apps.fleet import services as fleet
+        from apps.fleet.models import Customer, Driver, Vehicle
+
+        owner = User.objects.get(email="dueno@transportes-ejemplo.test")
+        conductor = User.objects.get(email="conductor@transportes-ejemplo.test")
+        with context.tenant_context(tenant.id, user_id=owner.pk):
+            if not Vehicle.objects.exists():
+                for plate, kind, cap, odo in [
+                    ("ABC123", "VAN", 15, 45230),
+                    ("DEF456", "MICROBUS", 24, 120400),
+                    ("GHI789", "AUTOMOVIL", 4, 30210),
+                ]:
+                    fleet.create_vehicle(tenant_id=tenant.id, actor=owner, plate=plate, type=kind, capacity=cap, odometer_km=odo)
+            if not Driver.objects.exists():
+                Driver.objects.create(full_name="Persona Ficticia", user=conductor, license_category="C2", phone="3000000000")
+                Driver.objects.create(full_name="Conductor Suplente Ficticio", license_category="C1")
+            if not Customer.objects.exists():
+                Customer.objects.create(name="Colegio Ficticio de Envigado", contact_name="Coordinación de transporte")
+                Customer.objects.create(name="Hotel Demo El Poblado")
+            if not Service.objects.exists():
+                van, driver = Vehicle.objects.get(plate="ABC123"), Driver.objects.get(user=conductor)
+                cust = list(Customer.objects.all())
+                base = timezone.now().replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+                trips = [
+                    ("Aeropuerto JMC, Rionegro", "Hotel Demo El Poblado", 0, 6),
+                    ("Calle 10 # 43-12, El Poblado", "Colegio Ficticio de Envigado", 4, 12),
+                ]
+                for pickup, dest, offset, pax in trips:
+                    s = dispatch.create_service(
+                        tenant_id=tenant.id,
+                        actor=owner,
+                        stops=[{"address": pickup}, {"address": dest}],
+                        customer=cust[1] if offset == 0 else cust[0],
+                        scheduled_start=base + timedelta(hours=offset),
+                        scheduled_end=base + timedelta(hours=offset + 2),
+                        passengers_count=pax,
+                        fare_cop=280000,
+                        notes="Esperar en la puerta principal",
+                    )
+                    dispatch.transition(s, "PROGRAMADO", actor=owner, actor_roles={"OWNER"})
+                    dispatch.assign(s, driver=driver, vehicle=van, actor=owner)

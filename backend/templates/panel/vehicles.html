@@ -1,4 +1,5 @@
 {% extends "panel/base.html" %}
+{% load ff %}
 {% block title %}Vehículos{% endblock %}
 {% block content %}
 <h1 class="mb-1 text-2xl font-semibold">Vehículos</h1>
@@ -27,7 +28,7 @@
           <td class="py-2 pr-3 font-semibold">{{ v.plate }}<br><span class="font-normal text-muted">{{ v.brand_model }}</span></td>
           <td class="py-2 pr-3">{{ v.get_type_display }}</td>
           <td class="py-2 pr-3">{{ v.capacity }}</td>
-          <td class="py-2 pr-3">{{ v.odometer_km }} km</td>
+          <td class="py-2 pr-3">{{ v.odometer_km|km }}</td>
           <td class="py-2">
             {% if can_manage %}
             <form method="post" action="{% url 'panel:vehicle-status' v.id %}" class="flex items-center gap-2">{% csrf_token %}

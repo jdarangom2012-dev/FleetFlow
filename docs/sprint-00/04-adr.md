@@ -163,3 +163,17 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
 - **Consecuencias**:
   - Servicios y gastos (Sprints 03–04) se conectan registrando su manejador.
   - Las reglas financieras (nunca last-write-wins) se implementan en esos manejadores.
+
+## ADR-022 Integridad operativa en la base de datos (Sprint 03)
+- **Fecha**: 2026-11-29 · **Estado**: Aceptado.
+- **Decisiones**:
+  - **Licencias**: el trigger `ff_enforce_vehicle_license` bloquea la fila de la suscripción con `FOR UPDATE` y rechaza altas o reactivaciones que superen el máximo. Es una segunda capa, además del servicio `reserve_vehicle_slot`. El bloqueo y el conteo se hacen en alcance `system`, porque la RLS no deja a la empresa bloquear su propia suscripción.
+  - **Solapes**: dos `ExclusionConstraint` (btree_gist) sobre el `tstzrange` de las asignaciones VIGENTE: uno por conductor y otro por vehículo. La concurrencia la resuelve PostgreSQL, no la aplicación.
+  - **Transiciones**: el servidor es la única autoridad (`dispatch.services.ALLOWED`).
+    - El conductor solo avanza servicios propios.
+    - Una gestión en su nombre exige motivo.
+    - Cancelar exige motivo, y odómetro si el viaje estaba abierto.
+    - Para salir se requiere una inspección del mismo vehículo y conductor en las últimas 12 h, sin hallazgo crítico pendiente.
+  - **Reasignación con el conductor sin señal**: su avance llega como `conflict` con el registro del servidor. El pull le entrega un borrado (tombstone) y su copia local queda para revisión.
+  - **FK compuestas `(tenant_id, …)`** en todas las relaciones de flota, servicios e inspecciones.
+- **Consecuencias**: la ventana de 12 h para la inspección queda configurable a futuro mediante `TenantSettings`.

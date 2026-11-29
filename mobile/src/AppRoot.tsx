@@ -17,6 +17,7 @@ import { HomeScreen, MoreScreen } from "./features/home/screens";
 import { IncidentForm } from "./features/incidents/IncidentForm";
 import { IncidentList } from "./features/incidents/IncidentList";
 import { listIncidents } from "./features/incidents/repository";
+import { InspectionForm, ServiceDetail, ServicesList } from "./features/services/screens";
 import { SyncCenter } from "./features/sync/SyncCenter";
 import { SyncEngine, type SyncStatus } from "./sync/engine";
 import { listForReview } from "./sync/outbox";
@@ -28,7 +29,7 @@ const newId = () => Crypto.randomUUID();
 
 type Tenant = { tenant_id: string; name: string; roles: string[]; entitlements: Entitlements | null };
 type Stage = "boot" | "login" | "mfa" | "tenant" | "main";
-type Tab = "home" | "incidents" | "sync" | "more" | "new-incident";
+type Tab = "home" | "services" | "service" | "inspection" | "incidents" | "sync" | "more" | "new-incident";
 
 export function AppRoot() {
   const theme = useTheme();
@@ -47,6 +48,7 @@ export function AppRoot() {
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [tab, setTab] = useState<Tab>("home");
   const [tick, setTick] = useState(0);
+  const [serviceId, setServiceId] = useState<string | null>(null);
   const online = useRef(true);
 
   /** Abre la base cifrada de (usuario, empresa) y arranca el motor. Funciona sin conexión. */
@@ -156,8 +158,9 @@ export function AppRoot() {
 
   const tabs: { key: Tab; label: string }[] = [
     { key: "home", label: "Inicio" },
+    { key: "services", label: "Servicios" },
     { key: "incidents", label: "Novedades" },
-    { key: "sync", label: "Sincronización" },
+    { key: "sync", label: "Sincronizar" },
     { key: "more", label: "Más" },
   ];
   return (
@@ -166,6 +169,40 @@ export function AppRoot() {
       <SyncBar status={status} onPress={() => setTab("sync")} />
       <View style={{ flex: 1 }} key={tick}>
         {tab === "home" && <HomeScreen userName={user?.full_name || user?.email || ""} tenantName={tenantName} entitlements={engine.entitlements()} onReport={() => setTab("new-incident")} />}
+        {tab === "services" && (
+          <ServicesList
+            db={db}
+            onOpen={(id) => {
+              setServiceId(id);
+              setTab("service");
+            }}
+          />
+        )}
+        {tab === "service" && serviceId && (
+          <ServiceDetail
+            db={db}
+            id={serviceId}
+            newId={newId}
+            onBack={() => setTab("services")}
+            onInspect={() => setTab("inspection")}
+            onChanged={() => {
+              setTick((t) => t + 1);
+              engine.sync();
+            }}
+          />
+        )}
+        {tab === "inspection" && serviceId && (
+          <InspectionForm
+            db={db}
+            serviceId={serviceId}
+            newId={newId}
+            onCancel={() => setTab("service")}
+            onDone={() => {
+              setTab("service");
+              engine.sync();
+            }}
+          />
+        )}
         {tab === "incidents" && <IncidentList items={listIncidents(db)} onNew={() => setTab("new-incident")} />}
         {tab === "new-incident" && (
           <IncidentForm

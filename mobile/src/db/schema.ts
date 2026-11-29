@@ -39,6 +39,26 @@ const MIGRATIONS: string[] = [
    );`,
   `CREATE INDEX outbox_status_seq ON outbox(status, seq);`,
   `CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+  // Sprint 03: servicios asignados (solo lectura + avance local) e inspecciones
+  `CREATE TABLE services (
+     id TEXT PRIMARY KEY,
+     data TEXT NOT NULL,               -- registro del servidor (cliente, paradas, vehículo)
+     status TEXT NOT NULL,             -- estado visible (incluye avance local pendiente)
+     server_status TEXT NOT NULL,
+     scheduled_start TEXT NOT NULL,
+     local_state TEXT NOT NULL,        -- synced | pending | conflict
+     removed INTEGER NOT NULL DEFAULT 0
+   );`,
+  `CREATE TABLE inspections (
+     id TEXT PRIMARY KEY,
+     vehicle_id TEXT NOT NULL,
+     service_id TEXT,
+     performed_at TEXT NOT NULL,
+     result TEXT NOT NULL,             -- OK | HALLAZGOS | CRITICA (el servidor recalcula)
+     resolved INTEGER NOT NULL DEFAULT 0,
+     items TEXT NOT NULL,
+     local_state TEXT NOT NULL
+   );`,
 ];
 
 export function migrate(db: SqlDb): void {

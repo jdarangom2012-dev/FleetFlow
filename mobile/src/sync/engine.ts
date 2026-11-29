@@ -13,6 +13,7 @@ import { ApiError, type Entitlements, type PushEvent, type PushResult, type Sync
 import { getState, setState } from "../db/schema";
 import type { SqlDb } from "../db/types";
 import { deleteFromServer, markConflict, upsertFromServer } from "../features/incidents/repository";
+import { markServiceConflict, removeService, upsertInspectionFromServer, upsertServiceFromServer } from "../features/services/repository";
 import { countByStatus, pendingCount, recoverSending, systemClock, type Clock, type OutboxRow } from "./outbox";
 
 export const BATCH_SIZE = 100;
@@ -52,6 +53,14 @@ export function backoffMs(attempts: number, random: () => number = Math.random):
 
 const APPLY: Record<string, { upsert: (db: SqlDb, d: Record<string, unknown>) => void; remove: (db: SqlDb, id: string) => void; conflict: (db: SqlDb, id: string) => void }> = {
   incident: { upsert: upsertFromServer, remove: deleteFromServer, conflict: markConflict },
+  service: { upsert: upsertServiceFromServer, remove: removeService, conflict: markServiceConflict },
+  // El avance devuelve el servicio actualizado; en conflicto se marca el servicio (no el evento).
+  service_transition: {
+    upsert: upsertServiceFromServer,
+    remove: () => undefined,
+    conflict: (db, _id) => undefined,
+  },
+  inspection: { upsert: upsertInspectionFromServer, remove: () => undefined, conflict: () => undefined },
 };
 
 export class SyncEngine {
@@ -231,6 +240,11 @@ export class SyncEngine {
       case "conflict":
         store("conflict", res.message ?? "Conflicto de versión");
         handler?.conflict(db, row.entity_id);
+        if (row.entity === "service_transition") {
+          markServiceConflict(db, String(JSON.parse(row.payload).service_id));
+          if (res.server_record) upsertServiceFromServer(db, res.server_record);
+          markServiceConflict(db, String(JSON.parse(row.payload).service_id));
+        }
         break;
       case "retry":
         store("retry", res.code ?? null);
@@ -238,6 +252,7 @@ export class SyncEngine {
       default:
         store("dead_letter", res.message ?? res.code ?? "Rechazado");
         handler?.conflict(db, row.entity_id);
+        if (row.entity === "service_transition") markServiceConflict(db, String(JSON.parse(row.payload).service_id));
     }
   }
 
