@@ -2,7 +2,7 @@
  * Cliente HTTP de la API v1. Inyecta el token y la empresa activa (X-Tenant-ID),
  * refresca el token UNA vez ante un 401 (con una sola renovación en curso) y normaliza errores.
  */
-import { ApiError, type BootstrapResponse, type PullResponse, type PushEvent, type PushResult, type SyncApi } from "./types";
+import { ApiError, type BootstrapResponse, type PullResponse, type PushEvent, type PushResult, type ReceiptUpload, type SyncApi } from "./types";
 
 export interface TokenStore {
   getAccess(): Promise<string | null>;
@@ -27,7 +27,8 @@ export class HttpClient implements SyncApi {
   async request<T>(method: string, path: string, body?: unknown, opts: { auth?: boolean; retry?: boolean } = {}): Promise<T> {
     const { auth = true, retry = true } = opts;
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+    if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
     if (auth) {
       const access = await this.tokens.getAccess();
       if (access) headers.Authorization = `Bearer ${access}`;
@@ -38,7 +39,7 @@ export class HttpClient implements SyncApi {
     const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
     let res: Response;
     try {
-      res = await this.fetchFn(this.baseUrl + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctrl.signal });
+      res = await this.fetchFn(this.baseUrl + path, { method, headers, body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body), signal: ctrl.signal });
     } catch {
       throw new ApiError(0, "network", "Sin conexión con el servidor");
     } finally {
@@ -94,6 +95,18 @@ export class HttpClient implements SyncApi {
 
   bootstrap(page: string | null): Promise<BootstrapResponse> {
     return this.request<BootstrapResponse>("GET", `/sync/bootstrap${page ? `?page=${encodeURIComponent(page)}` : ""}`);
+  }
+
+  /** Comprobante vía backend (verifica tipo, tamaño y SHA-256). Idempotente por id y por hash. */
+  async uploadReceipt(r: ReceiptUpload): Promise<void> {
+    const form = new FormData();
+    form.append("attachment_id", r.id);
+    form.append("expense_id", r.expense_id);
+    form.append("sha256", r.sha256);
+    const ext = r.mime === "application/pdf" ? "pdf" : r.mime === "image/png" ? "png" : "jpg";
+    // React Native acepta { uri, name, type } como archivo dentro de FormData.
+    form.append("file", { uri: r.local_uri, name: `comprobante.${ext}`, type: r.mime } as unknown as Blob);
+    await this.request("POST", "/attachments", form);
   }
 
   registerDevice(device: { id: string; platform: string; app_version: string; model_name: string }) {

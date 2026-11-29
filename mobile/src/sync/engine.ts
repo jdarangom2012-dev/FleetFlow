@@ -13,6 +13,7 @@ import { ApiError, type Entitlements, type PushEvent, type PushResult, type Sync
 import { getState, setState } from "../db/schema";
 import type { SqlDb } from "../db/types";
 import { deleteFromServer, markConflict, upsertFromServer } from "../features/incidents/repository";
+import { markExpenseConflict, pendingReceipts, receiptsToUpload, upsertAdvanceFromServer, upsertExpenseFromServer } from "../features/expenses/repository";
 import { markServiceConflict, removeService, upsertInspectionFromServer, upsertServiceFromServer } from "../features/services/repository";
 import { countByStatus, pendingCount, recoverSending, systemClock, type Clock, type OutboxRow } from "./outbox";
 
@@ -61,6 +62,8 @@ const APPLY: Record<string, { upsert: (db: SqlDb, d: Record<string, unknown>) =>
     conflict: (db, _id) => undefined,
   },
   inspection: { upsert: upsertInspectionFromServer, remove: () => undefined, conflict: () => undefined },
+  expense: { upsert: upsertExpenseFromServer, remove: () => undefined, conflict: markExpenseConflict },
+  advance: { upsert: upsertAdvanceFromServer, remove: () => undefined, conflict: () => undefined },
 };
 
 export class SyncEngine {
@@ -111,7 +114,7 @@ export class SyncEngine {
     const c = countByStatus(this.deps.db);
     return {
       phase,
-      pending: pendingCount(this.deps.db),
+      pending: pendingCount(this.deps.db) + pendingReceipts(this.deps.db),
       sentInRun: 0,
       totalInRun: 0,
       held: c.held,
@@ -136,6 +139,7 @@ export class SyncEngine {
     this.forceNow = false;
     try {
       await this.pushAll();
+      await this.uploadReceipts();
       await this.refreshHeld();
       await this.pullAll();
       setState(db, "last_sync_at", this.clock.now().toISOString());
@@ -253,6 +257,30 @@ export class SyncEngine {
         store("dead_letter", res.message ?? res.code ?? "Rechazado");
         handler?.conflict(db, row.entity_id);
         if (row.entity === "service_transition") markServiceConflict(db, String(JSON.parse(row.payload).service_id));
+    }
+  }
+
+  /** Comprobantes: se suben cuando su gasto ya existe en el servidor. Errores de red reintentan; archivos inválidos van a revisión. */
+  private async uploadReceipts() {
+    const { db, api } = this.deps;
+    if (!api.uploadReceipt) return;
+    for (const r of receiptsToUpload(db, this.clock.now())) {
+      try {
+        await api.uploadReceipt(r);
+        db.run("UPDATE receipts SET status = 'uploaded', last_error = NULL WHERE id = ?", [r.id]);
+      } catch (e) {
+        if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) {
+          db.run("UPDATE receipts SET status = 'failed', last_error = ? WHERE id = ?", [e.message, r.id]);
+          continue;
+        }
+        const wait = backoffMs(r.attempts + 1, this.random);
+        db.run("UPDATE receipts SET attempts = attempts + 1, next_attempt_at = ?, last_error = ? WHERE id = ?", [
+          new Date(this.clock.now().getTime() + wait).toISOString(),
+          e instanceof Error ? e.message : "Error",
+          r.id,
+        ]);
+        if (e instanceof ApiError && (e.status === 0 || e.status === 401)) throw e;
+      }
     }
   }
 

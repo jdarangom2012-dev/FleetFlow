@@ -67,7 +67,17 @@ export class ApiError extends Error {
   }
 }
 
+export interface ReceiptUpload {
+  id: string;
+  expense_id: string;
+  local_uri: string;
+  sha256: string;
+  mime: string;
+}
+
 export interface SyncApi {
+  /** Sube un comprobante (multipart). Opcional: servidores sin comprobantes no lo implementan. */
+  uploadReceipt?(r: ReceiptUpload): Promise<void>;
   push(deviceId: string, pendingCount: number, events: PushEvent[]): Promise<PushResult[]>;
   results(eventIds: string[]): Promise<PushResult[]>;
   pull(cursor: string | null, limit?: number): Promise<PullResponse>;

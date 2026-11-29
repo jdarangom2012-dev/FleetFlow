@@ -59,6 +59,34 @@ const MIGRATIONS: string[] = [
      items TEXT NOT NULL,
      local_state TEXT NOT NULL
    );`,
+  // Sprint 04: gastos, comprobantes locales y anticipos
+  `CREATE TABLE expenses (
+     id TEXT PRIMARY KEY,
+     data TEXT NOT NULL,               -- forma del servidor o la local equivalente
+     status TEXT NOT NULL,             -- BORRADOR | PENDIENTE | APROBADO | RECHAZADO | ANULADO
+     amount_cop INTEGER NOT NULL,
+     occurred_at TEXT NOT NULL,
+     local_state TEXT NOT NULL,        -- synced | pending | conflict
+     server_version INTEGER
+   );`,
+  `CREATE TABLE receipts (
+     id TEXT PRIMARY KEY,
+     expense_id TEXT NOT NULL,
+     local_uri TEXT NOT NULL,          -- copia persistente en el almacenamiento de la app
+     sha256 TEXT NOT NULL,
+     mime TEXT NOT NULL,
+     status TEXT NOT NULL,             -- pending | uploaded | failed
+     attempts INTEGER NOT NULL DEFAULT 0,
+     next_attempt_at TEXT,
+     last_error TEXT,
+     created_at TEXT NOT NULL
+   );`,
+  `CREATE TABLE advances (
+     id TEXT PRIMARY KEY,
+     amount_cop INTEGER NOT NULL,
+     delivered_at TEXT NOT NULL,
+     status TEXT NOT NULL
+   );`,
 ];
 
 export function migrate(db: SqlDb): void {

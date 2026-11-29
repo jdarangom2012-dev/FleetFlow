@@ -13,6 +13,8 @@ import { Session, type StoredUser } from "./auth/session";
 import { openEncryptedDb } from "./db/expoDb";
 import type { SqlDb } from "./db/types";
 import { LoginScreen, MfaScreen, TenantSelect } from "./features/auth/screens";
+import { captureReceipt } from "./features/expenses/receipts";
+import { ExpenseForm, ExpensesScreen } from "./features/expenses/screens";
 import { HomeScreen, MoreScreen } from "./features/home/screens";
 import { IncidentForm } from "./features/incidents/IncidentForm";
 import { IncidentList } from "./features/incidents/IncidentList";
@@ -29,7 +31,7 @@ const newId = () => Crypto.randomUUID();
 
 type Tenant = { tenant_id: string; name: string; roles: string[]; entitlements: Entitlements | null };
 type Stage = "boot" | "login" | "mfa" | "tenant" | "main";
-type Tab = "home" | "services" | "service" | "inspection" | "incidents" | "sync" | "more" | "new-incident";
+type Tab = "home" | "services" | "service" | "inspection" | "expenses" | "new-expense" | "incidents" | "sync" | "more" | "new-incident";
 
 export function AppRoot() {
   const theme = useTheme();
@@ -159,6 +161,7 @@ export function AppRoot() {
   const tabs: { key: Tab; label: string }[] = [
     { key: "home", label: "Inicio" },
     { key: "services", label: "Servicios" },
+    { key: "expenses", label: "Gastos" },
     { key: "incidents", label: "Novedades" },
     { key: "sync", label: "Sincronizar" },
     { key: "more", label: "Más" },
@@ -199,6 +202,19 @@ export function AppRoot() {
             onCancel={() => setTab("service")}
             onDone={() => {
               setTab("service");
+              engine.sync();
+            }}
+          />
+        )}
+        {tab === "expenses" && <ExpensesScreen db={db} onNew={() => setTab("new-expense")} />}
+        {tab === "new-expense" && (
+          <ExpenseForm
+            db={db}
+            newId={newId}
+            capture={captureReceipt}
+            onCancel={() => setTab("expenses")}
+            onSaved={() => {
+              setTab("expenses");
               engine.sync();
             }}
           />

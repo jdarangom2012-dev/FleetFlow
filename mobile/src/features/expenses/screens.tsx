@@ -1,0 +1,184 @@
+import { useState } from "react";
+import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
+
+import type { SqlDb } from "../../db/types";
+import { Button, Card, Choice, Field, HelpButton, Screen } from "../../ui/components";
+import { useTheme } from "../../ui/theme";
+import { listServices } from "../services/repository";
+import {
+  addReceipt,
+  CATEGORIES,
+  createExpense,
+  estimatedBalance,
+  ExpenseValidationError,
+  formatCop,
+  FUEL_TYPES,
+  listExpenses,
+  type LocalExpense,
+} from "./repository";
+
+const STATUS: Record<string, { label: string; tone: "success" | "error" | "info" | "text-muted" }> = {
+  PENDIENTE: { label: "● Pendiente de aprobación", tone: "info" },
+  APROBADO: { label: "✓ Aprobado", tone: "success" },
+  RECHAZADO: { label: "✕ Rechazado", tone: "error" },
+  ANULADO: { label: "⊘ Anulado", tone: "text-muted" },
+};
+
+export function ExpensesScreen({ db, onNew }: { db: SqlDb; onNew: () => void }) {
+  const { c } = useTheme();
+  const items = listExpenses(db);
+  const b = estimatedBalance(db);
+  return (
+    <Screen title="Gastos">
+      <Card>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <Text style={{ color: c.text, fontWeight: "700", flex: 1 }}>Saldo estimado: {formatCop(b.balance)}</Text>
+          <HelpButton
+            title="Saldo estimado"
+            text="Anticipos recibidos menos gastos aprobados. Si es positivo, devuelves ese valor; si es negativo, la empresa te reembolsa. La liquidación oficial la hace el área financiera."
+          />
+        </View>
+        <Text style={{ color: c["text-muted"] }}>
+          Anticipos {formatCop(b.advances)} · Aprobados {formatCop(b.approved)} · Pendientes {formatCop(b.pending)}
+        </Text>
+      </Card>
+      <Button label="+ Registrar gasto" onPress={onNew} testID="expense-new" />
+      <FlatList
+        data={items}
+        keyExtractor={(e) => e.id}
+        ListEmptyComponent={<Text style={{ color: c["text-muted"], marginTop: 12 }}>Aún no hay gastos. Gasto = dinero pagado en la operación.</Text>}
+        renderItem={({ item }) => <ExpenseRow e={item} />}
+      />
+    </Screen>
+  );
+}
+
+function ExpenseRow({ e }: { e: LocalExpense }) {
+  const { c } = useTheme();
+  const st = e.local_state === "conflict" ? { label: "⚠ Requiere revisión", tone: "error" as const } : STATUS[e.status];
+  const cat = CATEGORIES.find((x) => x.code === e.data.category)?.label ?? e.data.category;
+  return (
+    <Card>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        <Text style={{ color: c.text, fontWeight: "700", fontSize: 18 }}>{formatCop(e.data.amount_cop)}</Text>
+        <Text style={{ color: c[st.tone], fontWeight: "700" }}>{e.local_state === "pending" ? "● Pendiente de envío" : st.label}</Text>
+      </View>
+      <Text style={{ color: c.text }}>
+        {cat}
+        {e.data.vendor_name ? ` · ${e.data.vendor_name}` : ""}
+      </Text>
+      {e.data.fuel ? <Text style={{ color: c["text-muted"] }}>⛽ {e.data.fuel.quantity} {e.data.fuel.unit === "GAL" ? "gal" : "L"} · {e.data.fuel.odometer_km} km</Text> : null}
+      <Text style={{ color: c["text-muted"] }}>
+        {new Date(e.data.occurred_at).toLocaleString("es-CO", { timeZone: "America/Bogota" })} · {e.receiptsLocal || e.data.receipts ? "📎 con comprobante" : "sin comprobante"}
+      </Text>
+      {e.data.status_reason ? <Text style={{ color: c.error, marginTop: 4 }}>Motivo: {e.data.status_reason}</Text> : null}
+    </Card>
+  );
+}
+
+export function ExpenseForm({
+  db,
+  newId,
+  onSaved,
+  onCancel,
+  capture,
+}: {
+  db: SqlDb;
+  newId: () => string;
+  onSaved: () => void;
+  onCancel: () => void;
+  capture: (source: "camera" | "library", id: string) => Promise<{ localUri: string; sha256: string; mime: string } | null>;
+}) {
+  const { c } = useTheme();
+  const vehicles = [...new Map(listServices(db).filter((s) => s.data.vehicle).map((s) => [s.data.vehicle!.id, s.data.vehicle!])).values()];
+  const [vehicleId, setVehicleId] = useState<string | null>(vehicles[0]?.id ?? null);
+  const [category, setCategory] = useState<string | null>(null);
+  const [amount, setAmount] = useState("");
+  const [vendor, setVendor] = useState("");
+  const [fuelType, setFuelType] = useState<string | null>(null);
+  const [quantity, setQuantity] = useState("");
+  const [unit, setUnit] = useState<"GAL" | "L">("GAL");
+  const [odometer, setOdometer] = useState("");
+  const [fullTank, setFullTank] = useState(false);
+  const [receipt, setReceipt] = useState<{ localUri: string; sha256: string; mime: string } | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<string | null>(null);
+  const isFuel = category === "COMBUSTIBLE";
+
+  if (!vehicles.length) {
+    return (
+      <Screen title="Registrar gasto">
+        <Text style={{ color: c.text }}>No tienes un vehículo asignado en tus servicios. Pide al despachador que te asigne uno.</Text>
+        <Button label="Volver" kind="secondary" onPress={onCancel} />
+      </Screen>
+    );
+  }
+
+  const takePhoto = async (source: "camera" | "library") => {
+    try {
+      const r = await capture(source, newId());
+      if (r) setReceipt(r);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "No se pudo tomar la foto.");
+    }
+  };
+
+  const save = () => {
+    try {
+      const exp = createExpense(
+        db,
+        {
+          vehicleId: vehicleId!,
+          category: category ?? "",
+          amountText: amount,
+          vendorName: vendor,
+          fuel: isFuel ? { fuelType: fuelType ?? "", quantityText: quantity, unit, odometerText: odometer, fullTank } : null,
+        },
+        { newId },
+      );
+      if (receipt) addReceipt(db, { expenseId: exp.id, ...receipt }, { newId });
+      onSaved();
+    } catch (e) {
+      if (e instanceof ExpenseValidationError) setErrors(e.fields);
+      else throw e;
+    }
+  };
+
+  return (
+    <Screen title="Registrar gasto">
+      <ScrollView keyboardShouldPersistTaps="handled">
+        <Text style={{ color: c["text-muted"], marginBottom: 8 }}>Regístralo con el vehículo detenido. Se guarda en el teléfono aunque no tengas señal.</Text>
+        {vehicles.length > 1 ? <Choice label="Vehículo" options={vehicles.map((v) => ({ value: v.id, label: v.plate }))} value={vehicleId} onChange={setVehicleId} /> : <Text style={{ color: c.text, marginBottom: 8 }}>Vehículo: {vehicles[0].plate}</Text>}
+        <Choice label="Categoría" help="En qué se gastó el dinero." options={CATEGORIES.map((x) => ({ value: x.code, label: x.label }))} value={category} onChange={setCategory} error={errors.category} />
+        <Field label="Valor pagado (COP)" help="Dinero pagado, en pesos sin decimales. Ejemplo: 120.000" value={amount} onChangeText={(t) => setAmount(t.replace(/[^\d.]/g, ""))} keyboardType="number-pad" error={errors.amount} testID="expense-amount" />
+        {isFuel ? (
+          <View>
+            <Choice label="Combustible" options={FUEL_TYPES.map((f) => ({ value: f.value, label: f.label }))} value={fuelType} onChange={setFuelType} error={errors.fuelType} />
+            <Field label="Cantidad" help="Galones o litros, tal como aparece en el recibo. Ejemplo: 8,5" value={quantity} onChangeText={setQuantity} keyboardType="decimal-pad" error={errors.quantity} testID="fuel-quantity" />
+            <Choice label="Unidad" options={[{ value: "GAL" as const, label: "Galones" }, { value: "L" as const, label: "Litros" }]} value={unit} onChange={setUnit} />
+            <Field label="Odómetro (km)" help="Lectura del tablero al tanquear. Sirve para calcular el rendimiento." value={odometer} onChangeText={(t) => setOdometer(t.replace(/\D/g, ""))} keyboardType="number-pad" error={errors.odometer} testID="fuel-odometer" />
+            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: fullTank }} onPress={() => setFullTank((v) => !v)} style={{ minHeight: 48, justifyContent: "center" }}>
+              <Text style={{ color: c.text, fontSize: 16 }}>{fullTank ? "☑" : "☐"} Tanque lleno</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        <Field label="Proveedor (opcional)" help="Nombre de la estación, peaje o establecimiento." value={vendor} onChangeText={setVendor} />
+        <View style={{ flexDirection: "row", alignItems: "center", marginTop: 4 }}>
+          <Text style={{ color: c.text, fontWeight: "600", flex: 1 }}>{receipt ? "📎 Comprobante listo (se sube cuando haya señal)" : "Comprobante"}</Text>
+          <HelpButton title="Comprobante" text="Foto de la factura o recibo. Algunas categorías lo exigen para aprobar el gasto. Se guarda en el teléfono y se envía automáticamente cuando hay conexión." />
+        </View>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Button label="📷 Tomar foto" kind="secondary" onPress={() => takePhoto("camera")} testID="receipt-camera" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button label="🖼 Galería" kind="secondary" onPress={() => takePhoto("library")} />
+          </View>
+        </View>
+        {notice ? <Text style={{ color: c.warning }}>{notice}</Text> : null}
+        <Button label="Guardar gasto" onPress={save} testID="expense-save" />
+        <Button label="Cancelar" kind="secondary" onPress={onCancel} />
+      </ScrollView>
+    </Screen>
+  );
+}
