@@ -1,0 +1,21 @@
+{% extends "panel/base.html" %}
+{% block title %}Clientes{% endblock %}
+{% block content %}
+<h1 class="mb-1 text-2xl font-semibold">Clientes</h1>
+<p class="mb-4 text-muted">Empresas o personas que solicitan servicios. Guarda solo el contacto necesario.</p>
+<div class="grid gap-4 lg:grid-cols-3">
+  <section class="ff-card lg:col-span-2">
+    {% if customers %}
+    <ul class="divide-y divide-divider">{% for c in customers %}
+      <li class="py-2"><span class="font-semibold">{{ c.name }}</span> <span class="text-muted">· {{ c.contact_name|default:"" }} {{ c.phone|default:"" }}</span></li>{% endfor %}
+    </ul>
+    {% else %}<p class="text-muted">Aún no hay clientes. Registra el primero para poder crear servicios.</p>{% endif %}
+  </section>
+  {% if can_manage %}
+  <section class="ff-card">
+    <h2 class="mb-3 font-semibold">Registrar cliente</h2>
+    <form method="post" novalidate>{% csrf_token %}{% for field in form %}{% include "panel/partials/field.html" %}{% endfor %}<button class="ff-btn-primary w-full">Agregar cliente</button></form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

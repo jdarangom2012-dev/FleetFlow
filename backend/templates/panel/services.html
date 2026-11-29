@@ -1,0 +1,40 @@
+{% extends "panel/base.html" %}
+{% block title %}Servicios{% endblock %}
+{% block content %}
+<h1 class="mb-1 text-2xl font-semibold">Servicios</h1>
+<p class="mb-4 text-muted">Programa servicios y asígnales conductor y vehículo. El sistema impide asignar el mismo conductor o vehículo en horarios cruzados.</p>
+<div class="grid gap-4 lg:grid-cols-3">
+  <section class="ff-card lg:col-span-2" aria-labelledby="lista">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h2 id="lista" class="font-semibold">Agenda</h2>
+      <form method="get" class="flex items-center gap-2"><label for="f-estado" class="text-sm text-muted">Estado</label>
+        <select id="f-estado" name="estado" class="ff-input !min-h-9 !w-auto !py-1" onchange="this.form.submit()">
+          <option value="">Todos</option>{% for val, label in statuses %}<option value="{{ val }}" {% if status == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select><noscript><button class="ff-btn-secondary">Filtrar</button></noscript></form>
+    </div>
+    {% if services %}
+    <ul class="divide-y divide-divider">
+    {% for s in services %}
+      <li class="flex flex-wrap items-center justify-between gap-2 py-3">
+        <div>
+          <a class="font-semibold text-primary underline" href="{% url 'panel:service-detail' s.id %}">{{ s.scheduled_start|date:"d/m H:i" }} · {{ s.customer.name }}</a>
+          <p class="text-sm text-muted">{{ s.reference|default:"Sin referencia" }} · {{ s.passengers_count }} pasajeros
+          {% for a in s.assignments.all %}{% if a.status == "VIGENTE" %} · {{ a.driver.full_name }} · {{ a.vehicle.plate }}{% endif %}{% endfor %}</p>
+        </div>
+        {% include "panel/partials/service_status.html" with status=s.status label=s.get_status_display %}
+      </li>
+    {% endfor %}
+    </ul>
+    {% else %}<p class="text-muted">No hay servicios {% if status %}en ese estado{% endif %}.</p>{% endif %}
+  </section>
+  {% if can_manage %}
+  <section class="ff-card" aria-labelledby="nuevo">
+    <h2 id="nuevo" class="mb-3 font-semibold">Nuevo servicio</h2>
+    {% if no_customers %}<p class="text-muted">Primero registra un <a class="text-primary underline" href="{% url 'panel:customers' %}">cliente</a>.</p>
+    {% else %}
+    <form method="post" novalidate>{% csrf_token %}{% for field in form %}{% include "panel/partials/field.html" %}{% endfor %}<button class="ff-btn-primary w-full">Programar servicio</button></form>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

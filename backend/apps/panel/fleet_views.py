@@ -1,0 +1,259 @@
+"""Panel empresarial: vehículos, conductores, clientes, servicios e inspecciones (Sprint 03)."""
+
+from datetime import timedelta
+
+from django import forms
+from django.contrib import messages
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+
+from apps.accounts.models import Membership, MembershipRole
+from apps.accounts.permissions import can
+from apps.core.errors import BusinessError
+from apps.dispatch import services as dispatch
+from apps.dispatch.models import Service, ServiceStatus
+from apps.fleet import services as fleet
+from apps.fleet.models import Customer, Driver, Vehicle, VehicleStatus, VehicleType
+from apps.inspections import services as inspections
+from apps.inspections.models import Inspection, InspectionResult
+from apps.licensing import services as licensing
+
+from .decorators import tenant_required
+from .forms import INPUT
+
+
+def _err(request, exc: BusinessError):
+    messages.error(request, str(exc.detail))
+
+
+# ---------------------------------------------------------------- Vehículos
+
+
+class VehicleForm(forms.Form):
+    plate = forms.CharField(label="Placa", max_length=10, help_text="Sin espacios. Ejemplo: ABC123. Única en tu empresa.", widget=forms.TextInput(attrs={"class": INPUT}))
+    type = forms.ChoiceField(label="Tipo", choices=VehicleType.choices, help_text="Clase de vehículo.", widget=forms.Select(attrs={"class": INPUT}))
+    brand_model = forms.CharField(label="Marca y línea", max_length=80, required=False, help_text="Ejemplo: Renault Master.", widget=forms.TextInput(attrs={"class": INPUT}))
+    capacity = forms.IntegerField(label="Capacidad (pasajeros)", min_value=1, max_value=80, help_text="Puestos para pasajeros, sin contar al conductor.", widget=forms.NumberInput(attrs={"class": INPUT}))
+    odometer_km = forms.IntegerField(label="Odómetro (km)", min_value=0, initial=0, help_text="Lectura actual del tablero.", widget=forms.NumberInput(attrs={"class": INPUT}))
+
+
+@tenant_required(action="fleet.view", module="CORE")
+def vehicles(request):
+    can_manage = can(request.roles, "vehicles.manage")
+    form = VehicleForm(request.POST or None)
+    if request.method == "POST":
+        if not can_manage:
+            messages.error(request, "Tu rol no permite registrar vehículos.")
+        elif form.is_valid():
+            try:
+                fleet.create_vehicle(tenant_id=request.tenant_id, actor=request.user, request=request, **form.cleaned_data)
+                messages.success(request, f"Vehículo {form.cleaned_data['plate'].upper()} registrado.")
+                return redirect("panel:vehicles")
+            except BusinessError as exc:
+                _err(request, exc)
+    sub = licensing.current_subscription(request.tenant_id)
+    used = licensing.vehicles_in_use(request.tenant_id)
+    mx = sub.max_vehicles if sub else 0
+    return render(
+        request,
+        "panel/vehicles.html",
+        {
+            "form": form,
+            "vehicles": Vehicle.objects.filter(deleted_at__isnull=True).order_by("plate"),
+            "used": used,
+            "max": mx,
+            "pct": int(used * 100 / mx) if mx else 100,
+            "at_limit": used >= mx,
+            "can_manage": can_manage,
+            "statuses": VehicleStatus.choices,
+        },
+    )
+
+
+@tenant_required(action="vehicles.manage", write=True)
+def vehicle_status(request, pk):
+    if request.method == "POST":
+        v = get_object_or_404(Vehicle, pk=pk, deleted_at__isnull=True)
+        try:
+            fleet.change_vehicle_status(v, request.POST.get("status", ""), actor=request.user, request=request)
+            messages.success(request, f"{v.plate}: estado actualizado.")
+        except BusinessError as exc:
+            _err(request, exc)
+    return redirect("panel:vehicles")
+
+
+# --------------------------------------------------------------- Conductores
+
+
+class DriverForm(forms.Form):
+    full_name = forms.CharField(label="Nombre completo", max_length=150, help_text="Como aparece en la licencia.", widget=forms.TextInput(attrs={"class": INPUT}))
+    user = forms.ChoiceField(label="Cuenta en la app", required=False, help_text="Persona invitada con el rol Conductor. Sin cuenta, no podrá usar la app.", widget=forms.Select(attrs={"class": INPUT}))
+    phone = forms.CharField(label="Teléfono", max_length=20, required=False, help_text="Para emergencias en ruta.", widget=forms.TextInput(attrs={"class": INPUT}))
+    license_category = forms.CharField(label="Categoría de licencia", max_length=4, required=False, help_text="Ejemplo: C1, C2.", widget=forms.TextInput(attrs={"class": INPUT}))
+    license_expiry = forms.DateField(label="Vencimiento de la licencia", required=False, help_text="FleetFlow avisa a 30, 15 y 7 días; no certifica su validez legal.", widget=forms.DateInput(attrs={"class": INPUT, "type": "date"}))
+
+    def __init__(self, *args, user_choices=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["user"].choices = [("", "— Sin cuenta —"), *user_choices]
+
+
+def _driver_user_choices(tenant_id):
+    taken = set(Driver.objects.filter(user__isnull=False, deleted_at__isnull=True).values_list("user_id", flat=True))
+    ids = MembershipRole.objects.filter(role="DRIVER").values_list("membership__user_id", flat=True)
+    users = Membership.objects.filter(user_id__in=ids, status="ACTIVA").select_related("user")
+    return [(str(m.user_id), m.user.email) for m in users if m.user_id not in taken]
+
+
+@tenant_required(action="fleet.view", module="CORE")
+def drivers(request):
+    can_manage = can(request.roles, "drivers.manage")
+    form = DriverForm(request.POST or None, user_choices=_driver_user_choices(request.tenant_id))
+    if request.method == "POST" and can_manage and request.subscription_operative and form.is_valid():
+        data = dict(form.cleaned_data)
+        data["user_id"] = data.pop("user") or None
+        Driver.objects.create(**data)
+        messages.success(request, f"Conductor {data['full_name']} registrado.")
+        return redirect("panel:drivers")
+    return render(request, "panel/drivers.html", {"form": form, "drivers": Driver.objects.filter(deleted_at__isnull=True).select_related("user"), "can_manage": can_manage, "today": timezone.localdate()})
+
+
+# ------------------------------------------------------------------ Clientes
+
+
+class CustomerForm(forms.Form):
+    name = forms.CharField(label="Nombre o razón social", max_length=150, help_text="Ejemplo: Colegio Ficticio de Envigado.", widget=forms.TextInput(attrs={"class": INPUT}))
+    contact_name = forms.CharField(label="Persona de contacto", max_length=150, required=False, help_text="Quien coordina los servicios.", widget=forms.TextInput(attrs={"class": INPUT}))
+    phone = forms.CharField(label="Teléfono", max_length=20, required=False, help_text="Contacto mínimo necesario.", widget=forms.TextInput(attrs={"class": INPUT}))
+    nit = forms.CharField(label="NIT", max_length=20, required=False, help_text="Opcional; se usará en facturación.", widget=forms.TextInput(attrs={"class": INPUT}))
+
+
+@tenant_required(action="fleet.view", module="CORE")
+def customers(request):
+    can_manage = can(request.roles, "customers.manage")
+    form = CustomerForm(request.POST or None)
+    if request.method == "POST" and can_manage and request.subscription_operative and form.is_valid():
+        Customer.objects.create(**form.cleaned_data)
+        messages.success(request, f"Cliente {form.cleaned_data['name']} registrado.")
+        return redirect("panel:customers")
+    return render(request, "panel/customers.html", {"form": form, "customers": Customer.objects.filter(deleted_at__isnull=True), "can_manage": can_manage})
+
+
+# ----------------------------------------------------------------- Servicios
+
+
+class ServiceForm(forms.Form):
+    customer = forms.ChoiceField(label="Cliente", help_text="Quién solicita el servicio.", widget=forms.Select(attrs={"class": INPUT}))
+    scheduled_start = forms.DateTimeField(label="Inicio", help_text="Hora de recogida (hora de Colombia).", widget=forms.DateTimeInput(attrs={"class": INPUT, "type": "datetime-local"}))
+    scheduled_end = forms.DateTimeField(label="Fin estimado", help_text="Se usa para evitar asignar el mismo conductor o vehículo en horarios cruzados.", widget=forms.DateTimeInput(attrs={"class": INPUT, "type": "datetime-local"}))
+    pickup = forms.CharField(label="Recogida", max_length=200, help_text="Dirección de recogida. Ejemplo: Aeropuerto JMC, Rionegro.", widget=forms.TextInput(attrs={"class": INPUT}))
+    destination = forms.CharField(label="Destino", max_length=200, help_text="Dirección de destino.", widget=forms.TextInput(attrs={"class": INPUT}))
+    passengers_count = forms.IntegerField(label="Pasajeros", min_value=1, max_value=80, initial=1, help_text="Solo la cantidad; no se registran datos personales de pasajeros.", widget=forms.NumberInput(attrs={"class": INPUT}))
+    fare_cop = forms.IntegerField(label="Tarifa (COP)", min_value=0, initial=0, help_text="Valor acordado con el cliente, en pesos sin decimales.", widget=forms.NumberInput(attrs={"class": INPUT}))
+    reference = forms.CharField(label="Referencia", max_length=60, required=False, help_text="Código del cliente o de la reserva.", widget=forms.TextInput(attrs={"class": INPUT}))
+    notes = forms.CharField(label="Indicaciones", max_length=500, required=False, help_text="Lo que el conductor debe saber. Ejemplo: esperar en la puerta 3.", widget=forms.Textarea(attrs={"class": INPUT, "rows": 2}))
+
+    def __init__(self, *args, customers=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["customer"].choices = [(str(c.id), c.name) for c in customers]
+
+    def clean(self):
+        d = super().clean()
+        if d.get("scheduled_start") and d.get("scheduled_end") and d["scheduled_end"] <= d["scheduled_start"]:
+            self.add_error("scheduled_end", "Debe ser posterior al inicio.")
+        return d
+
+
+@tenant_required(action="services.view", module="CORE")
+def services_list(request):
+    can_manage = can(request.roles, "services.manage")
+    customers_qs = Customer.objects.filter(deleted_at__isnull=True)
+    initial = {"scheduled_start": timezone.localtime() + timedelta(hours=2), "scheduled_end": timezone.localtime() + timedelta(hours=4)}
+    form = ServiceForm(request.POST or None, customers=customers_qs, initial=initial)
+    if request.method == "POST":
+        if not can_manage or not request.subscription_operative:
+            messages.error(request, "No puedes crear servicios.")
+        elif form.is_valid():
+            d = form.cleaned_data
+            try:
+                s = dispatch.create_service(
+                    tenant_id=request.tenant_id,
+                    actor=request.user,
+                    request=request,
+                    stops=[{"kind": "RECOGIDA", "address": d["pickup"]}, {"kind": "DESTINO", "address": d["destination"]}],
+                    customer=customers_qs.get(pk=d["customer"]),
+                    scheduled_start=d["scheduled_start"],
+                    scheduled_end=d["scheduled_end"],
+                    passengers_count=d["passengers_count"],
+                    fare_cop=d["fare_cop"],
+                    reference=d["reference"],
+                    notes=d["notes"],
+                )
+                dispatch.transition(s, ServiceStatus.SCHEDULED, actor=request.user, actor_roles=request.roles, request=request)
+                messages.success(request, "Servicio programado. Ahora asígnale conductor y vehículo.")
+                return redirect("panel:service-detail", pk=s.pk)
+            except BusinessError as exc:
+                _err(request, exc)
+    status = request.GET.get("estado", "")
+    qs = Service.objects.select_related("customer").prefetch_related("assignments__driver", "assignments__vehicle").order_by("scheduled_start")
+    if status:
+        qs = qs.filter(status=status)
+    return render(request, "panel/services.html", {"form": form, "services": qs[:200], "can_manage": can_manage, "statuses": ServiceStatus.choices, "status": status, "no_customers": not customers_qs.exists()})
+
+
+@tenant_required(action="services.view", module="CORE")
+def service_detail(request, pk):
+    service = get_object_or_404(Service.objects.select_related("customer"), pk=pk)
+    can_manage = can(request.roles, "services.manage")
+    if request.method == "POST" and can_manage and request.subscription_operative:
+        action = request.POST.get("action")
+        try:
+            if action == "assign":
+                driver = get_object_or_404(Driver, pk=request.POST.get("driver"), deleted_at__isnull=True)
+                vehicle = get_object_or_404(Vehicle, pk=request.POST.get("vehicle"), deleted_at__isnull=True)
+                dispatch.assign(service, driver=driver, vehicle=vehicle, actor=request.user, request=request)
+                messages.success(request, f"Asignado a {driver.full_name} con {vehicle.plate}.")
+            elif action == "cancel":
+                odo = request.POST.get("odometer_km")
+                dispatch.transition(
+                    service, ServiceStatus.CANCELLED, actor=request.user, actor_roles=request.roles, reason=request.POST.get("reason", ""), odometer_km=int(odo) if odo else None, request=request
+                )
+                messages.success(request, "Servicio cancelado.")
+        except BusinessError as exc:
+            _err(request, exc)
+        return redirect("panel:service-detail", pk=pk)
+    assignment = dispatch.current_assignment(service)
+    return render(
+        request,
+        "panel/service_detail.html",
+        {
+            "s": service,
+            "assignment": assignment,
+            "stops": service.stops.order_by("sequence"),
+            "events": service.events.select_related("actor").order_by("occurred_at"),
+            "trip": service.trips.order_by("-started_at").first(),
+            "drivers": Driver.objects.filter(deleted_at__isnull=True, status="ACTIVO"),
+            "vehicles": Vehicle.objects.filter(deleted_at__isnull=True, status=VehicleStatus.ACTIVE),
+            "can_manage": can_manage,
+            "can_assign": can_manage and service.status in (ServiceStatus.SCHEDULED, ServiceStatus.ASSIGNED),
+            "can_cancel": can_manage and service.status not in (ServiceStatus.FINISHED, ServiceStatus.CANCELLED),
+        },
+    )
+
+
+# ------------------------------------------------------------- Inspecciones
+
+
+@tenant_required(action="inspection.view", module="INSPECTIONS")
+def inspections_list(request):
+    can_resolve = can(request.roles, "inspection.resolve")
+    if request.method == "POST" and can_resolve:
+        insp = get_object_or_404(Inspection, pk=request.POST.get("inspection"))
+        try:
+            inspections.resolve(insp, actor=request.user, note=request.POST.get("note", ""), request=request)
+            messages.success(request, f"Hallazgo de {insp.vehicle.plate} resuelto: el vehículo puede salir.")
+        except BusinessError as exc:
+            _err(request, exc)
+        return redirect("panel:inspections")
+    qs = Inspection.objects.select_related("vehicle", "driver").prefetch_related("items").order_by("-performed_at")[:100]
+    pending = [i for i in qs if i.result == InspectionResult.CRITICAL and i.resolved_at is None]
+    return render(request, "panel/inspections.html", {"pending": pending, "recent": qs, "can_resolve": can_resolve})

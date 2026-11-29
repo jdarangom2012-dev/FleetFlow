@@ -1,0 +1,56 @@
+{% extends "panel/base.html" %}
+{% block title %}Servicio{% endblock %}
+{% block content %}
+<a href="{% url 'panel:services' %}" class="text-sm text-primary underline">← Servicios</a>
+<div class="mb-4 mt-2 flex flex-wrap items-center gap-3">
+  <h1 class="text-2xl font-semibold">{{ s.customer.name }} · {{ s.scheduled_start|date:"d/m/Y H:i" }}</h1>
+  {% include "panel/partials/service_status.html" with status=s.status label=s.get_status_display %}
+</div>
+<div class="grid gap-4 lg:grid-cols-3">
+  <section class="ff-card lg:col-span-2">
+    <h2 class="mb-2 font-semibold">Recorrido</h2>
+    <ol class="mb-4 space-y-2">
+      {% for st in stops %}<li class="flex items-center gap-2"><span class="ff-badge {% if st.status == 'COMPLETADO' %}bg-success-tint text-success{% else %}bg-surface-2 text-text{% endif %}">{% if st.status == 'COMPLETADO' %}✓{% else %}{{ st.sequence }}{% endif %}</span>
+        <span><strong>{{ st.get_kind_display }}:</strong> {{ st.address }}</span></li>{% endfor %}
+    </ol>
+    <dl class="grid grid-cols-2 gap-2 text-sm">
+      <div><dt class="text-muted">Pasajeros</dt><dd class="font-semibold">{{ s.passengers_count }}</dd></div>
+      <div><dt class="text-muted">Tarifa</dt><dd class="font-semibold">${{ s.fare_cop }}</dd></div>
+      <div><dt class="text-muted">Fin estimado</dt><dd class="font-semibold">{{ s.scheduled_end|date:"d/m H:i" }}</dd></div>
+      <div><dt class="text-muted">Referencia</dt><dd class="font-semibold">{{ s.reference|default:"—" }}</dd></div>
+      {% if trip %}<div><dt class="text-muted">Odómetro</dt><dd class="font-semibold">{{ trip.odometer_start }} → {{ trip.odometer_end|default:"en curso" }} km</dd></div>{% endif %}
+      {% if s.cancel_reason %}<div><dt class="text-muted">Motivo de cancelación</dt><dd class="font-semibold">{{ s.cancel_reason }}</dd></div>{% endif %}
+    </dl>
+    <h2 class="mb-2 mt-5 flex items-center gap-2 font-semibold">Historial <button type="button" class="ff-help" aria-label="Ayuda: Historial" data-ff-tip="Cada cambio de estado con hora y quién lo hizo. «App» indica que lo registró el conductor, aun sin conexión (se muestra la hora original).">?</button></h2>
+    <ol class="space-y-1 text-sm">{% for e in events %}
+      <li>{{ e.occurred_at|date:"d/m H:i" }} · <strong>{{ e.to_status }}</strong> · {{ e.actor.email }} · <span class="text-muted">{{ e.source|capfirst }}{% if e.note %} · {{ e.note }}{% endif %}</span></li>{% endfor %}
+    </ol>
+  </section>
+  <div class="space-y-4">
+    <section class="ff-card">
+      <h2 class="mb-2 flex items-center gap-2 font-semibold">Asignación <button type="button" class="ff-help" aria-label="Ayuda: Asignación" data-ff-tip="Solo conductores y vehículos activos. No se puede asignar a quien ya tiene otro servicio en ese horario. Reasignar avisa al conductor anterior en su app.">?</button></h2>
+      {% if assignment %}<p><strong>{{ assignment.driver.full_name }}</strong> · {{ assignment.vehicle.plate }}</p>{% else %}<p class="text-muted">Sin asignar.</p>{% endif %}
+      {% if can_assign %}
+      <form method="post" class="mt-3 space-y-2">{% csrf_token %}<input type="hidden" name="action" value="assign">
+        <label class="block font-semibold" for="driver">Conductor</label>
+        <select id="driver" name="driver" class="ff-input">{% for d in drivers %}<option value="{{ d.id }}">{{ d.full_name }}</option>{% endfor %}</select>
+        <label class="block font-semibold" for="vehicle">Vehículo</label>
+        <select id="vehicle" name="vehicle" class="ff-input">{% for v in vehicles %}<option value="{{ v.id }}">{{ v.plate }} · {{ v.capacity }} puestos</option>{% endfor %}</select>
+        <button class="ff-btn-primary w-full">{% if assignment %}Reasignar{% else %}Asignar{% endif %}</button>
+      </form>
+      {% endif %}
+    </section>
+    {% if can_cancel %}
+    <section class="ff-card">
+      <h2 class="mb-2 font-semibold">Cancelar servicio</h2>
+      <form method="post" class="space-y-2">{% csrf_token %}<input type="hidden" name="action" value="cancel">
+        <label class="block font-semibold" for="reason">Motivo *</label>
+        <input id="reason" name="reason" class="ff-input" maxlength="300" required>
+        {% if trip and not trip.odometer_end %}<label class="block font-semibold" for="odo">Odómetro final *</label><input id="odo" name="odometer_km" type="number" min="0" class="ff-input">{% endif %}
+        <button class="ff-btn-danger w-full" data-ff-confirm="¿Cancelar este servicio? Queda en el historial con el motivo.">Cancelar servicio</button>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

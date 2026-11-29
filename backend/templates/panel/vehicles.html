@@ -1,0 +1,59 @@
+{% extends "panel/base.html" %}
+{% block title %}Vehículos{% endblock %}
+{% block content %}
+<h1 class="mb-1 text-2xl font-semibold">Vehículos</h1>
+<p class="mb-4 text-muted">Cada vehículo activo o en taller ocupa una licencia. Inactivar un vehículo libera su cupo sin borrar su historial.</p>
+<section class="ff-card mb-4" aria-labelledby="lic">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 id="lic" class="flex items-center gap-2 font-semibold">Licencias: {{ used }} de {{ max }} en uso
+      <button type="button" class="ff-help" aria-label="Ayuda: Licencias" data-ff-tip="Cupos contratados con NautilusTech. El límite lo valida el servidor aunque dos personas registren al mismo tiempo.">?</button></h2>
+    {% if pct >= 80 and not at_limit %}<span class="ff-badge bg-warning-tint text-warning">! Más del 80 % en uso</span>{% endif %}
+    {% if at_limit %}<span class="ff-badge bg-error-tint text-error">⛔ Límite alcanzado</span>{% endif %}
+  </div>
+  <div class="mt-3 h-3 w-full overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin="0" aria-valuemax="{{ max }}" aria-valuenow="{{ used }}" aria-label="Licencias en uso">
+    <div class="h-full {% if at_limit %}bg-error{% elif pct >= 80 %}bg-warning{% else %}bg-primary{% endif %}" style="width: {{ pct }}%"></div>
+  </div>
+  {% if at_limit %}<p class="mt-2 text-sm">Para registrar otro vehículo, inactiva uno o <a class="text-primary underline" href="{% url 'panel:subscription' %}">solicita más licencias</a>.</p>{% endif %}
+</section>
+<div class="grid gap-4 lg:grid-cols-3">
+  <section class="ff-card lg:col-span-2" aria-labelledby="lista">
+    <h2 id="lista" class="mb-3 font-semibold">Flota</h2>
+    {% if vehicles %}
+    <div class="overflow-x-auto"><table class="w-full text-left text-sm">
+      <thead><tr class="border-b border-divider text-muted"><th class="py-2 pr-3">Placa</th><th class="py-2 pr-3">Tipo</th><th class="py-2 pr-3">Capacidad</th><th class="py-2 pr-3">Odómetro</th><th class="py-2">Estado</th></tr></thead>
+      <tbody>
+      {% for v in vehicles %}
+        <tr class="border-b border-divider">
+          <td class="py-2 pr-3 font-semibold">{{ v.plate }}<br><span class="font-normal text-muted">{{ v.brand_model }}</span></td>
+          <td class="py-2 pr-3">{{ v.get_type_display }}</td>
+          <td class="py-2 pr-3">{{ v.capacity }}</td>
+          <td class="py-2 pr-3">{{ v.odometer_km }} km</td>
+          <td class="py-2">
+            {% if can_manage %}
+            <form method="post" action="{% url 'panel:vehicle-status' v.id %}" class="flex items-center gap-2">{% csrf_token %}
+              <label class="sr-only" for="st-{{ v.id }}">Estado de {{ v.plate }}</label>
+              <select id="st-{{ v.id }}" name="status" class="ff-input !min-h-9 !w-auto !py-1">
+                {% for val, label in statuses %}<option value="{{ val }}" {% if v.status == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+              <button class="ff-btn-secondary !min-h-9 text-sm">Guardar</button>
+            </form>
+            {% else %}{{ v.get_status_display }}{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<p class="text-muted">Aún no hay vehículos.</p>{% endif %}
+  </section>
+  {% if can_manage %}
+  <section class="ff-card" aria-labelledby="nuevo">
+    <h2 id="nuevo" class="mb-3 font-semibold">Registrar vehículo</h2>
+    <form method="post" novalidate>{% csrf_token %}
+      {% for field in form %}{% include "panel/partials/field.html" %}{% endfor %}
+      <button class="ff-btn-primary w-full" {% if at_limit %}disabled aria-disabled="true"{% endif %}>Agregar vehículo</button>
+      {% if at_limit %}<p class="mt-2 text-sm text-muted">Deshabilitado: no hay licencias disponibles.</p>{% endif %}
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

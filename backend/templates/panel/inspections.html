@@ -1,0 +1,26 @@
+{% extends "panel/base.html" %}
+{% block title %}Inspecciones{% endblock %}
+{% block content %}
+<h1 class="mb-1 text-2xl font-semibold">Inspecciones</h1>
+<p class="mb-4 text-muted">El conductor revisa el vehículo antes de salir. Un hallazgo crítico (llantas, frenos o cinturones) impide iniciar el servicio hasta que el Dueño o el Administrador lo resuelvan.</p>
+<section class="ff-card mb-4" aria-labelledby="criticas">
+  <h2 id="criticas" class="mb-3 font-semibold">Hallazgos críticos por resolver</h2>
+  {% for i in pending %}
+  <div class="mb-3 rounded-lg border border-error bg-error-tint p-3">
+    <p class="font-semibold text-error">⛔ {{ i.vehicle.plate }} · {{ i.driver.full_name }} · {{ i.performed_at|date:"d/m H:i" }}</p>
+    <ul class="mt-1 text-sm">{% for it in i.items.all %}{% if not it.ok %}<li>{% if it.critical %}⛔{% else %}!{% endif %} {{ it.label }}{% if it.note %}: {{ it.note }}{% endif %}</li>{% endif %}{% endfor %}</ul>
+    {% if can_resolve %}
+    <form method="post" class="mt-2 flex flex-wrap items-end gap-2">{% csrf_token %}<input type="hidden" name="inspection" value="{{ i.id }}">
+      <div class="flex-1"><label class="block text-sm font-semibold" for="n-{{ i.id }}">¿Cómo se resolvió? *</label><input id="n-{{ i.id }}" name="note" class="ff-input" required maxlength="300" placeholder="Ejemplo: se cambiaron las pastillas de freno"></div>
+      <button class="ff-btn-primary">Marcar resuelto</button>
+    </form>
+    {% endif %}
+  </div>
+  {% empty %}<p class="text-muted">✓ No hay hallazgos críticos pendientes.</p>{% endfor %}
+</section>
+<section class="ff-card"><h2 class="mb-3 font-semibold">Recientes</h2>
+  <ul class="divide-y divide-divider text-sm">{% for i in recent %}
+    <li class="py-2">{{ i.performed_at|date:"d/m H:i" }} · {{ i.vehicle.plate }} · {{ i.driver.full_name }} · {{ i.get_result_display }}{% if i.resolved_at %} · <span class="text-success">✓ resuelto</span>{% endif %}</li>
+  {% empty %}<li class="py-2 text-muted">Aún no hay inspecciones.</li>{% endfor %}</ul>
+</section>
+{% endblock %}

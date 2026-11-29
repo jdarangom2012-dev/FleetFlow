@@ -1,0 +1,29 @@
+{% extends "panel/base.html" %}
+{% block title %}Conductores{% endblock %}
+{% block content %}
+<h1 class="mb-1 text-2xl font-semibold">Conductores</h1>
+<p class="mb-4 text-muted">Para que un conductor use la app, invítalo en <a class="text-primary underline" href="{% url 'panel:users' %}">Usuarios</a> con el rol Conductor y vincula aquí su cuenta.</p>
+<div class="grid gap-4 lg:grid-cols-3">
+  <section class="ff-card lg:col-span-2">
+    {% if drivers %}
+    <div class="overflow-x-auto"><table class="w-full text-left text-sm">
+      <thead><tr class="border-b border-divider text-muted"><th class="py-2 pr-3">Nombre</th><th class="py-2 pr-3">Cuenta</th><th class="py-2 pr-3">Licencia</th><th class="py-2">Estado</th></tr></thead>
+      <tbody>{% for d in drivers %}
+        <tr class="border-b border-divider">
+          <td class="py-2 pr-3 font-semibold">{{ d.full_name }}<br><span class="font-normal text-muted">{{ d.phone }}</span></td>
+          <td class="py-2 pr-3">{{ d.user.email|default:"Sin cuenta" }}</td>
+          <td class="py-2 pr-3">{{ d.license_category|default:"—" }}
+            {% if d.license_expiry %}{% if d.license_expiry < today %}<span class="ff-badge bg-error-tint text-error">⛔ Vencida {{ d.license_expiry|date:"d/m/Y" }}</span>{% else %}<span class="text-muted">vence {{ d.license_expiry|date:"d/m/Y" }}</span>{% endif %}{% endif %}</td>
+          <td class="py-2">{{ d.get_status_display }}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="text-muted">Aún no hay conductores.</p>{% endif %}
+  </section>
+  {% if can_manage %}
+  <section class="ff-card">
+    <h2 class="mb-3 font-semibold">Registrar conductor</h2>
+    <form method="post" novalidate>{% csrf_token %}{% for field in form %}{% include "panel/partials/field.html" %}{% endfor %}<button class="ff-btn-primary w-full">Agregar conductor</button></form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

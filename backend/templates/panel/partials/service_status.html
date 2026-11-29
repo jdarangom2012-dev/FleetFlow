@@ -1,0 +1,5 @@
+{% if status == "FINALIZADO" %}<span class="ff-badge bg-success-tint text-success">✓ {{ label }}</span>
+{% elif status == "CANCELADO" %}<span class="ff-badge bg-error-tint text-error">✕ {{ label }}</span>
+{% elif status == "EN_CAMINO" or status == "RECOGIDO" %}<span class="ff-badge bg-info-tint text-info">⟳ {{ label }}</span>
+{% elif status == "ASIGNADO" %}<span class="ff-badge bg-primary-tint text-primary">● {{ label }}</span>
+{% else %}<span class="ff-badge bg-surface-2 text-text">○ {{ label }}</span>{% endif %}

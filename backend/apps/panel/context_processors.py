@@ -5,8 +5,11 @@ NAV = [
         "Operación",
         [
             ("Dashboard", "panel:dashboard", None, None, "Resumen de tu empresa."),
-            ("Servicios", None, None, "CORE", "Disponible en el Sprint 03."),
-            ("Vehículos", None, None, "CORE", "Disponible en el Sprint 03. Cada vehículo activo ocupa una licencia."),
+            ("Servicios", "panel:services", "services.view", "CORE", "Crea, programa y asigna servicios."),
+            ("Vehículos", "panel:vehicles", "fleet.view", "CORE", "Cada vehículo activo o en taller ocupa una licencia."),
+            ("Conductores", "panel:drivers", "fleet.view", "CORE", "Personas que conducen y su licencia."),
+            ("Clientes", "panel:customers", "fleet.view", "CORE", "Quienes solicitan servicios."),
+            ("Inspecciones", "panel:inspections", "inspection.view", "INSPECTIONS", "Hallazgos críticos que impiden salir."),
             ("Mapa", None, None, "GPS", "Disponible en el Sprint 06 (plan Profesional)."),
         ],
     ),
