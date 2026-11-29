@@ -170,15 +170,15 @@ El teléfono crea y edita gastos por sincronización. La aprobación, el rechazo
 | `POST /attachments` | Multipart: `attachment_id` (UUID del teléfono), `expense_id`, `sha256`, `file`. Respuesta `201` con `{id, sha256, mime, size, status}`; reenviar el mismo id o el mismo hash devuelve el adjunto existente sin duplicarlo (idempotente). Errores: `413 file_too_large` (más de 10 MB), `415 unsupported_file` (la firma no es JPEG, PNG ni PDF), `422 empty_file`, `422 checksum_mismatch`, `404` si el gasto no es visible. Permiso `sync.use` y, salvo `expenses.view_all`, solo gastos propios |
 | `GET /attachments/{id}` | Descarga el archivo a través del backend con su tipo MIME real. `404` si es de otra empresa o de otro conductor |
 
-## 8. Modelo comercial y entitlements (v0.3, ADR-024 propuesto; sin implementar)
+## 8. Modelo comercial y entitlements (ADR-024; implementado en el Sprint 05)
 Fuente: `docs/06-modelo-comercial-licenciamiento.md`. **La administración comercial no se expone en la API pública**: planes, precios, descuentos, promociones, cuotas, periodos de cobro y pagos se gestionan solo en la consola Jazzmin. La API entrega a la empresa lo que necesita para operar y consultar.
 
 | Elemento | Contrato |
 |---|---|
 | `entitlements` (en `GET /me/tenants`, `GET /sync/bootstrap` y `GET /sync/pull`) | `{plan: "PROFESIONAL", plan_name: "Profesional", modules: ["CORE", …], quotas: {IA_OCR_PAGINAS: {limit: 200, used: 35, period: "2026-12"}}, subscription_status: "PENDIENTE_PAGO", grace_ends_at: "2026-12-10", licenses: {used: 18, max: 25}, fetched_at}`. Es informativo: el servidor valida en cada operación. El móvil lo considera vigente 72 h |
-| `GET /tenant/subscription` | Solo lectura (Dueño, Administrador, Auditor; Financiero con montos). Plan, módulos incluidos, módulos del plan siguiente que se habilitarían, licencias usadas/contratadas, `unit_price_cop`, descuento vigente, valor mensual estimado antes de impuestos, estado, vigencia, días de gracia |
-| `GET /tenant/billing-periods` | Estado de cuenta interno: periodos (bruto, descuento, neto, estado, vencimiento) y pagos registrados. No es factura electrónica |
-| `POST /tenant/subscription/change-requests` | Solo Dueño. `{kind: PLAN\|LICENCIAS\|OTRO, desired_plan?, desired_vehicles?, message}` → `201`. No modifica nada: crea una solicitud que NautilusTech atiende en la consola, auditada |
+| `GET /tenant/subscription` | Solo lectura (Dueño, Administrador, Financiero, Auditor). Los `entitlements` más `unit_price_cop` y `monthly_estimate: {vehicles, gross_cop, discount_cop, net_cop, benefit, before_taxes}` |
+| `GET /tenant/billing-periods` | Dueño, Financiero y Auditor. Estado de cuenta interno: periodos (bruto, descuento, neto, estado, vencimiento) y pagos registrados. No es factura electrónica |
+| `POST /tenant/subscription/change-requests` | Solo Dueño. `{message}` → `202`. No modifica nada: crea una solicitud que NautilusTech atiende en la consola, auditada |
 | Errores nuevos | `403 subscription_expired` (prueba terminada o gracia cumplida: solo lectura y exportación, sync `held`) · `429 quota_exceeded` con `{metric, limit, used, resets_at}` (la captura manual sigue disponible) · `403 module_not_in_plan` ahora incluye `{module, available_in: ["PROFESIONAL", "INTELIGENTE"]}` para que la ayuda diga qué plan lo habilita |
-| Sync de un módulo retirado | Evento con `occurred_at` anterior al cambio de plan → se aplica. Evento posterior → `held` con `code: module_not_in_plan` para revisión (hoy es `rejected`). Así no se pierden datos capturados offline con una copia vigente de los entitlements |
+| Sync de un módulo retirado | Evento con `occurred_at` anterior al cambio de plan → se aplica. Evento posterior → `held` con `code: module_not_in_plan`. La fecha la pone el teléfono, así que lo "anterior" solo se acepta hasta 72 h después del retiro; después también queda `held`. Un módulo que la empresa nunca tuvo → `rejected` |
 | Registro de consumo | Cada llamada a IA o a servicios de mapas facturables escribe `UsageRecord` en la misma transacción que su resultado; es idempotente por la referencia del trabajo |

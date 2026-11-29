@@ -10,6 +10,8 @@ from apps.accounts.models import Invitation, Membership, MembershipRole, Members
 from apps.accounts.permissions import can
 from apps.audit import services as audit
 from apps.audit.models import AuditEvent, Category, Scope
+from apps.billing import services as billing
+from apps.billing.models import BillingPeriod
 from apps.core.errors import BusinessError
 from apps.licensing import services as licensing
 from apps.tenancy.models import Tenant, TenantSettings
@@ -107,7 +109,64 @@ class SubscriptionView(TenantAPIView):
     @extend_schema(summary="Suscripción, plan, módulos y licencias de la empresa")
     def get(self, request):
         ent = licensing.entitlements(request.tenant_id)
-        return Response(ent.as_dict() if ent else {})
+        if ent is None:
+            return Response({})
+        q = billing.quote(licensing.current_subscription(request.tenant_id))
+        return Response(
+            {
+                **ent.as_dict(),
+                "unit_price_cop": q.unit_price_cop,
+                "monthly_estimate": {
+                    "vehicles": q.vehicles,
+                    "gross_cop": q.gross_cop,
+                    "discount_cop": q.discount_cop,
+                    "net_cop": q.net_cop,
+                    "benefit": q.benefit_label,
+                    "before_taxes": True,
+                },
+            }
+        )
+
+
+class BillingPeriodSerializer(serializers.ModelSerializer):
+    paid_cop = serializers.SerializerMethodField()
+    balance_cop = serializers.SerializerMethodField()
+
+    class Meta:
+        model = BillingPeriod
+        fields = [
+            "id",
+            "period_start",
+            "period_end",
+            "plan_code",
+            "unit_price_cop",
+            "vehicles_billed",
+            "gross_cop",
+            "discount_cop",
+            "net_cop",
+            "benefit_label",
+            "status",
+            "due_date",
+            "paid_cop",
+            "balance_cop",
+        ]
+
+    def get_paid_cop(self, obj) -> int:
+        return billing.paid_amount(obj)
+
+    def get_balance_cop(self, obj) -> int:
+        return billing.balance(obj)
+
+
+class BillingPeriodsView(TenantAPIView):
+    """Estado de cuenta interno con NautilusTech. No es factura electrónica."""
+
+    action_perms = {"GET": "billing.view"}
+
+    @extend_schema(responses=BillingPeriodSerializer(many=True), summary="Estado de cuenta (periodos y pagos registrados)")
+    def get(self, request):
+        rows = BillingPeriod.objects.filter(tenant_id=request.tenant_id)[:36]
+        return Response(BillingPeriodSerializer(rows, many=True).data)
 
 
 class ChangeRequestSerializer(serializers.Serializer):

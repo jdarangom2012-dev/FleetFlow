@@ -17,8 +17,9 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from apps.core.errors import BusinessError
 from apps.licensing import services as licensing
-from apps.licensing.models import OPERATIVE_STATUSES
+from apps.licensing.models import OPERATIVE_STATUSES, SubscriptionStatus
 
 from . import registry
 from .models import ChangeLog, Device, SyncEvent, SyncResult
@@ -85,8 +86,8 @@ def _record_change(ctx: SyncContext, handler, obj, op: str):
     )
 
 
-def apply_event(ctx: SyncContext, ev: dict) -> dict:
-    """Aplica un evento ya validado en forma. Devuelve el cuerpo de resultado (acked/conflict/rejected)."""
+def apply_event(ctx: SyncContext, ev: dict, received_at=None) -> dict:
+    """Aplica un evento ya validado en forma. Devuelve el cuerpo de resultado (acked/held/conflict/rejected)."""
     handler = registry.get(ev["entity"])
     if handler is None:
         code = "not_syncable_offline" if ev["entity"] in registry.NOT_SYNCABLE_OFFLINE else "unknown_entity"
@@ -95,7 +96,20 @@ def apply_event(ctx: SyncContext, ev: dict) -> dict:
     if ev["operation"] not in handler.operations:
         return _result(ev["event_id"], SyncResult.REJECTED, code="invalid_operation", message="Operación no permitida.")
     if not licensing.has_module(ctx.tenant_id, handler.module):
-        return _result(ev["event_id"], SyncResult.REJECTED, code="module_not_in_plan", message="Esta función no está incluida en tu plan.")
+        decision = licensing.withdrawn_module_decision(
+            ctx.tenant_id, handler.module, parse_datetime(str(ev.get("occurred_at") or "")), received_at or timezone.now()
+        )
+        if decision == "hold":
+            return _result(
+                ev["event_id"],
+                SyncResult.HELD,
+                code="module_not_in_plan",
+                message="Recibido y guardado para revisión: esta función ya no está en el plan de tu empresa.",
+            )
+        if decision == "reject":
+            return _result(
+                ev["event_id"], SyncResult.REJECTED, code="module_not_in_plan", message="Esta función no está incluida en tu plan."
+            )
     try:
         with transaction.atomic():
             obj = handler.apply(
@@ -156,10 +170,11 @@ def push(ctx: SyncContext, events: list[dict]) -> list[dict]:
         if operative:
             body = apply_event(ctx, ev)
         else:
+            expired = bool(sub_status and sub_status.subscription_status == SubscriptionStatus.EXPIRED)
             body = _result(
                 ev["event_id"],
                 SyncResult.HELD,
-                code="subscription_suspended",
+                code="subscription_expired" if expired else "subscription_suspended",
                 message="Recibido y guardado; se aplicará al reactivar la suscripción.",
             )
         with transaction.atomic():
@@ -196,7 +211,11 @@ def apply_held_events(tenant_id) -> dict:
     """Aplica en orden los eventos retenidos de una empresa reactivada (ADR-016)."""
     from apps.accounts.permissions import roles_in
 
-    applied = failed = 0
+    try:
+        licensing.assert_operative(tenant_id)
+    except BusinessError:
+        return {"applied": 0, "needs_review": 0, "still_held": 0}  # volvió a vencerse antes de correr la tarea
+    applied = failed = still_held = 0
     for ev in (
         SyncEvent.objects.filter(tenant_id=tenant_id, result=SyncResult.HELD)
         .select_related("actor", "device")
@@ -212,8 +231,16 @@ def apply_held_events(tenant_id) -> dict:
                 "operation": ev.operation,
                 "base_version": ev.base_version,
                 "payload": ev.payload,
+                "occurred_at": ev.occurred_at.isoformat(),
             },
+            received_at=ev.received_at,
         )
+        if body["status"] == SyncResult.HELD:
+            still_held += 1
+            if body != ev.result_body:
+                ev.result_body = body
+                ev.save(update_fields=["result_body"])
+            continue
         body["was_held"] = True
         ev.result = body["status"]
         ev.result_body = body
@@ -221,7 +248,7 @@ def apply_held_events(tenant_id) -> dict:
         ev.save(update_fields=["result", "result_body", "applied_at"])
         applied += body["status"] == SyncResult.ACKED
         failed += body["status"] != SyncResult.ACKED
-    return {"applied": applied, "needs_review": failed}
+    return {"applied": applied, "needs_review": failed, "still_held": still_held}
 
 
 # ---------------------------------------------------------------------- pull
@@ -283,9 +310,7 @@ def bootstrap(ctx: SyncContext, page_token: str | None, page_size: int = 200) ->
     entity_index, after = state["entity_index"], state["after"]
     while entity_index < len(handlers):
         handler = handlers[entity_index]
-        if not licensing.has_module(ctx.tenant_id, handler.module):
-            entity_index, after = entity_index + 1, None
-            continue
+        # Sin filtro por módulo: al bajar de plan, lo ya registrado se conserva en lectura (doc 06 §6).
         qs = handler.visible_queryset(ctx).order_by("pk")
         if after:
             qs = qs.filter(pk__gt=after)

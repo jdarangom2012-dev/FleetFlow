@@ -17,7 +17,7 @@
     <p class="mt-1 text-2xl font-semibold">{{ active_users }}</p>
   </div>
   <div class="ff-card">
-    <p class="flex items-center gap-2 text-sm text-muted">Estado <button type="button" class="ff-help" aria-label="Ayuda: Estado" data-ff-tip="ACTIVA o PRUEBA: operación normal. SUSPENDIDA: solo lectura, sin pérdida de datos.">?</button></p>
+    <p class="flex items-center gap-2 text-sm text-muted">Estado <button type="button" class="ff-help" aria-label="Ayuda: Estado" data-ff-tip="PRUEBA, ACTIVA o PENDIENTE_PAGO: operación normal. VENCIDA o SUSPENDIDA: solo lectura, sin pérdida de datos.">?</button></p>
     <p class="mt-1 text-2xl font-semibold">{{ ff_entitlements.subscription_status|default:"—" }}</p>
   </div>
 </div>

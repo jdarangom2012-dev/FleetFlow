@@ -1,5 +1,5 @@
 # PRD — alcance y reglas
-Versión 0.3 (2026-11-29): modelo comercial obligatorio de `06-modelo-comercial-licenciamiento.md` (ADR-024 propuesto). Versión 0.2 (2026-11-28). Incorpora los requisitos obligatorios de multiempresa, licenciamiento y superadministración de `CLAUDE.md`. Respaldo de v0.1 en `_respaldo/docs-v0.1/`.
+Versión 0.3 (2026-11-29): modelo comercial obligatorio de `06-modelo-comercial-licenciamiento.md` (ADR-024). Versión 0.2 (2026-11-28). Incorpora los requisitos obligatorios de multiempresa, licenciamiento y superadministración de `CLAUDE.md`. Respaldo de v0.1 en `_respaldo/docs-v0.1/`.
 
 ## Objetivo
 Mercado inicial: **Colombia, principalmente Medellín y Valle de Aburrá** (decisión de Juan, 2026-11-29). Idioma español de Colombia, moneda COP, zona horaria America/Bogota.

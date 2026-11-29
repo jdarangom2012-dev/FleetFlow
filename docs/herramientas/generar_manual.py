@@ -181,9 +181,7 @@ JZ = [
 
 ACTIVE = {"j-inicio":"Inicio","j-empresas":"Empresas","j-empresa":"Empresas","j-suscripcion":"Suscripciones y licencias",
           "j-suspender":"Suscripciones y licencias","j-planes":"Planes y módulos","j-invitar":"Invitaciones",
-          "j-staff":"Personal NautilusTech","j-soporte":"Accesos de soporte","j-auditoria":"Auditoría",
-          "c-inicio":"Inicio","c-precios":"Planes y módulos","c-ficha":"Suscripciones y licencias","c-descuentos":"Descuentos y promociones",
-          "c-pagos":"Cobros y pagos","c-cuotas":"Cuotas y consumo"}
+          "j-staff":"Personal NautilusTech","j-soporte":"Accesos de soporte","j-auditoria":"Auditoría"}
 uid = [0]
 def help_btn(label, text):
     uid[0] += 1
@@ -294,7 +292,7 @@ parts = [f'<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name
  'Cada <b>?</b> tiene su propia ayuda: se abre con clic, toque o teclado (Enter/Espacio) y muestra un tooltip al pasar el cursor. '
  'El manual se actualizará con capturas reales en cada sprint. Funciones marcadas con insignia dependen del plan contratado.</p>',
  '<nav class="toc" aria-label="Contenido"><a href="#app">1. App móvil</a><a href="#panel">2. Panel empresarial</a>'
- '<a href="#consola">3. Consola de superadministración (Jazzmin)</a><a href="#glosario">4. Glosario de licencias</a><a href="#capturas">5. Capturas reales (Sprint 01)</a><a href="#movil">6. App móvil real (Sprint 02)</a><a href="#servicios">7. Servicios y flota (Sprint 03)</a><a href="#gastos">8. Gastos, anticipos y liquidaciones (Sprint 04)</a><a href="#comercial">9. Modelo comercial (prototipo)</a></nav>',
+ '<a href="#consola">3. Consola de superadministración (Jazzmin)</a><a href="#glosario">4. Glosario de licencias</a><a href="#capturas">5. Capturas reales (Sprint 01)</a><a href="#movil">6. App móvil real (Sprint 02)</a><a href="#servicios">7. Servicios y flota (Sprint 03)</a><a href="#gastos">8. Gastos, anticipos y liquidaciones (Sprint 04)</a><a href="#comercial">9. Modelo comercial (Sprint 05)</a></nav>',
  '<h2 id="app">1. App móvil (conductor)</h2><main>', *[phone(*s) for s in MOBILE], '</main>',
  '<h2 id="panel">2. Panel empresarial (web)</h2><p>Para Dueño, Administrador, Despachador, Financiero y Auditor. Es independiente de la consola de NautilusTech: los usuarios de empresa no tienen acceso al Django Admin.</p><main>',
  *[phone(*s) for s in PANEL], '</main>',
@@ -390,80 +388,50 @@ for t, d in GLOSARIO_S4:
 parts.append('</dl><main>')
 for f, cap, w in S4:
     parts.append(f'<section><h3>{esc(cap)}</h3><img src="sprint-04/evidencias/{f}" alt="{esc(cap)}" loading="lazy" style="width:100%;max-width:{w};border-radius:12px;border:1px solid var(--bd)"></section>')
-COMERCIAL_JZ = [
-    ("c-inicio", "Inicio comercial", "Indicadores del negocio de NautilusTech. No muestra datos operativos de las empresas.", "Inicio", "dashboard", [
-        ("Ingreso recurrente mensual: $ 4.230.000", "MRR: suma del valor mensual neto de las suscripciones activas y con pago pendiente. No incluye pruebas gratuitas ni es lo mismo que pagos recibidos."),
-        ("Ingreso recurrente anual: $ 50.760.000", "ARR = MRR × 12."),
-        ("Empresas activas: 14", "Suscripciones ACTIVA o con pago pendiente."),
-        ("En prueba: 3", "Empresas en los 30 días de prueba. Dos terminan esta semana."),
-        ("Suspendidas o vencidas: 1", "Solo lectura; sus datos y pendientes se conservan."),
-        ("Vehículos contratados: 186", "Suma de cupos contratados. Activos: 171; cupos libres: 15."),
-        ("Pagos pendientes: $ 640.000", "Periodos vencidos sin pago, dentro de la gracia."),
-        ("Consumo IA y mapas: $ 182.000", "Costo estimado del mes según el consumo registrado."),
-    ]),
-    ("c-precios", "Planes, precios y módulos", "Cada plan define sus módulos y su precio por vehículo. El precio se versiona: una versión usada nunca se edita.", "Planes y módulos › Profesional", "form", {
-        "tabs": ["Datos", "Módulos", "Precios", "Historial"],
-        "fields": [
-            ("Nombre del plan", "Profesional", "Así lo ven las empresas en su panel."),
-            ("Precio por vehículo vigente", "$ 30.000 / mes desde 01/12/2026", "Valor mensual de cada cupo. Para cambiarlo, crea una versión nueva con fecha de inicio y motivo; las anteriores quedan en el historial."),
-            ("Módulos incluidos", "Núcleo, Inspecciones, Documentos, Mantenimiento, Reportes, Anticipos y liquidaciones, Reportes avanzados, GPS, Geocercas, Enlace a pasajero", "Funciones que se habilitan con este plan. Quitar un módulo deja los datos existentes en solo lectura."),
-            ("Días de prueba", "30", "Duración de la prueba gratuita para nuevas empresas. Configurable."),
-            ("Días de gracia", "10", "Días en que la empresa sigue operando normalmente después del vencimiento de un pago."),
-        ]}),
-    ("c-ficha", "Ficha de suscripción", "Plan, precio pactado, cupos, descuentos, cobros, consumo e historial de una empresa. Todo cambio pide motivo y queda en auditoría.", "Suscripciones › Transportes Ejemplo S.A.S.", "form", {
-        "tabs": ["Datos", "Plan y precio", "Licencias", "Descuentos y promociones", "Cobros y pagos", "Consumo", "Historial"],
-        "fields": [
-            ("Plan", "Profesional", "Plan contratado. Un único plan por empresa."),
-            ("Precio por vehículo", "$ 30.000 (lista)", "Precio de lista vigente al contratar, o precio especial autorizado por NautilusTech."),
-            ("Máximo de vehículos", "20", "Cupos contratados: es lo que se cobra cada mes, no los vehículos en uso."),
-            ("Descuento aplicado", "Personalizado autorizado · 5 %", "Solo descuentos aprobados y activos. Se aplica a lo sumo uno por periodo. Los de volumen siguen inactivos."),
-            ("Valor mensual estimado", "$ 570.000 antes de impuestos", "20 × $30.000 = $600.000; menos 5 % = $570.000. Redondeo al peso una vez por periodo."),
-            ("Estado", "ACTIVA", "Prueba, activa, pago pendiente, vencida, suspendida o cancelada. Ninguno borra datos."),
-            ("Motivo del cambio", "", "Obligatorio. Queda en el historial y en la auditoría."),
-        ]}),
-    ("c-descuentos", "Descuentos y promociones", "Los descuentos por volumen y las promociones se crean inactivos. Activarlos requiere aprobación y muestra su impacto.", "Descuentos y promociones", "list", {
-        "cols": ["Nombre", "Tipo", "Vehículos", "Porcentaje", "Estado", "Aprobó"],
-        "rows": [["Volumen 10–24", "Volumen", "10–24", "5 %", "Inactivo", "—"],
-                 ["Volumen 25–49", "Volumen", "25–49", "10 %", "Inactivo", "—"],
-                 ["Lanzamiento Medellín", "Promoción", "—", "1 mes gratis", "Inactivo", "—"]],
-        "help": [("Inactivo", "No se aplica a ningún cobro hasta que se apruebe y active."),
-                 ("Tramos", "Revisa que con más vehículos nunca se pague menos que con el máximo del tramo anterior.")]}),
-    ("c-pagos", "Cobros y pagos", "Estado de cuenta interno por empresa. No es factura electrónica DIAN.", "Cobros y pagos › Transportes Ejemplo S.A.S.", "list", {
-        "cols": ["Periodo", "Vehículos", "Bruto", "Descuento", "Neto", "Estado", "Pagos"],
-        "rows": [["Dic 2026", "20", "$ 600.000", "$ 30.000", "$ 570.000", "Emitido · vence 05/12", "—"],
-                 ["Nov 2026", "20", "$ 600.000", "$ 30.000", "$ 570.000", "Pagado", "Transferencia · ref. 4411"]],
-        "help": [("Periodo de cobro", "Copia inmutable del precio, cupos y descuento aplicados ese mes. No se cobra dos veces el mismo mes."),
-                 ("Registrar pago", "Monto, fecha, método y referencia. Un pago se anula con motivo, nunca se borra.")]}),
-    ("c-cuotas", "Cuotas y consumo", "Consumo de IA y mapas por empresa frente a su cuota mensual.", "Cuotas y consumo", "list", {
-        "cols": ["Empresa", "Plan", "Métrica", "Usado", "Cuota", "Costo estimado"],
-        "rows": [["Viajes Demo S.A.S.", "Inteligente AI", "Lectura de facturas", "312 páginas", "400", "$ 46.800"],
-                 ["Viajes Demo S.A.S.", "Inteligente AI", "Gastos por voz", "95 min", "150", "$ 19.000"]],
-        "help": [("Cuota", "Consumo incluido por mes. Al agotarse, la IA se pausa; el registro manual sigue funcionando."),
-                 ("Valores", "Cuotas pendientes de dimensionar con costos reales.")]}),
+S5 = [
+    ("consola-inicio-comercial.png", "Consola: inicio comercial (MRR, por cobrar, pruebas y distribución por plan)", [
+        ("MRR", "Valor mensual neto de empresas activas y con pago pendiente. No incluye pruebas y no es lo mismo que pagos recibidos."),
+        ("Por cobrar", "Saldo de los periodos emitidos que faltan por pagar.")]),
+    ("consola-precios.png", "Consola: versiones de precio", [
+        ("Versión de precio", "Para cambiar un precio se crea otra versión desde hoy o una fecha futura, con motivo. Las anteriores no se editan ni se borran.")]),
+    ("consola-suscripcion.png", "Consola: ficha de suscripción, plan y licencias", [
+        ("Máximo de vehículos", "Cupos contratados: es lo que se cobra cada mes, no los vehículos en uso."),
+        ("Motivo del cambio", "Obligatorio. Queda en el historial y en la auditoría.")]),
+    ("consola-suscripcion-precio.png", "Consola: ficha de suscripción, precio y cobro", [
+        ("Origen del precio", "De lista o especial, pactado con la empresa. El precio pactado se respeta aunque cambie la lista."),
+        ("Días de gracia", "Días en que la empresa opera normalmente después de vencer un pago.")]),
+    ("consola-descuento-impacto.png", "Consola: activar un descuento muestra su impacto y pide motivo", [
+        ("Descuento por volumen", "Cada vehículo recibe el porcentaje de su tramo, así agregar uno nunca baja el total. Nace inactivo.")]),
+    ("consola-cobros.png", "Consola: periodos de cobro", [
+        ("Periodo de cobro", "Copia fija del precio, los cupos y el beneficio de ese mes. Se anula con motivo, nunca se borra. No es factura electrónica.")]),
+    ("consola-registrar-pago.png", "Consola: registrar un pago, con su ayuda abierta", [
+        ("Referencia", "Número de transacción o recibo. Evita registrar dos veces el mismo pago.")]),
+    ("consola-cuotas.png", "Consola: cuotas de IA y mapas", [
+        ("Cuota", "Límite mensual por vehículo contratado. Al agotarse se pausa la función; el registro manual sigue.")]),
+    ("panel-suscripcion.png", "Panel: suscripción, valor mensual y estado de cuenta del Dueño", [
+        ("Valor mensual estimado", "Vehículos contratados por el precio del plan, menos el beneficio vigente, antes de impuestos."),
+        ("Estado de cuenta", "Meses cobrados y pagos que registró NautilusTech. No es factura electrónica.")]),
+    ("panel-funcion-no-incluida.png", "Panel: función de un plan superior", [
+        ("Candado", "Función de un plan superior. La ayuda dice qué plan la habilita; lo ya registrado se sigue consultando.")]),
 ]
-PANEL_COMERCIAL = [
-    ("p-suscripcion", "Panel: Suscripción y licencias", "Lo que ve el Dueño. Es solo lectura: los cambios se solicitan a NautilusTech.", "Profesional", [
-        ("Plan Profesional · $30.000 por vehículo", "Precio mensual de cada cupo contratado.", "ro"),
-        ("Licencias: 18 de 20 en uso", "Vehículos activos o en taller frente a los cupos contratados.", "ok"),
-        ("Valor mensual estimado: $570.000", "20 × $30.000 − 5 % de descuento autorizado, antes de impuestos.", "ro"),
-        ("Estado de cuenta: diciembre emitido, vence 05/12", "Periodos y pagos registrados por NautilusTech. No es factura electrónica.", "ro"),
-        ("Con Inteligente AI: voz, OCR, asistente", "Funciones que agregaría el plan siguiente.", "field"),
-        ("Solicitar cambio", "Envía tu solicitud a NautilusTech. No cambia nada hasta que la atiendan.", "btn"),
-    ]),
-    ("p-bloqueado", "Panel: función no incluida", "Las funciones de un plan superior se muestran con candado y la ayuda dice qué plan las habilita.", "Esencial", [
-        ("🔒 Anticipos · Disponible en Profesional", "Registrar anticipos y liquidar conductores requiere el plan Profesional o superior.", "warn"),
-        ("🔒 Mapa · Disponible en Profesional", "GPS desde el celular y mapa en vivo requieren el plan Profesional o superior.", "warn"),
-        ("Pago pendiente: gracia hasta el 15/12", "Tu operación sigue normal. Al terminar la gracia, la cuenta queda en solo lectura sin borrar datos.", "warn"),
-    ]),
+ESTADOS = [
+    ("Prueba", "30 días gratis, configurables. Al terminar sin contratar queda vencida."),
+    ("Activa", "Operación normal."),
+    ("Pago pendiente", "Un periodo venció sin pago. Opera normal hasta cumplir los días de gracia; el Dueño y el área financiera ven un aviso."),
+    ("Vencida", "Terminó la prueba, la vigencia o la gracia. Solo lectura y exportación; lo que llegue de los teléfonos se guarda y se aplica al reactivar."),
+    ("Suspendida", "Decisión de NautilusTech, con motivo. Solo lectura. Un pago no la levanta."),
+    ("Cancelada", "Fin del contrato. Nunca hay borrado inmediato."),
 ]
 parts.append('</main>')
-parts.append('<h2 id="comercial">9. Modelo comercial (prototipo, pendiente de aprobación)</h2>'
-             '<p class="note">Prototipos de las pantallas propuestas en ADR-024 a partir de <code>06-modelo-comercial-licenciamiento.md</code>. '
-             '<b>No están implementadas</b>: se reemplazarán por capturas reales cuando se construyan. Datos ficticios.</p><main>')
-for c in COMERCIAL_JZ:
-    parts.append(jz(*c))
-for c in PANEL_COMERCIAL:
-    parts.append(phone(*c))
+parts.append('<h2 id="comercial">9. Modelo comercial (Sprint 05)</h2><p>Capturas reales con datos ficticios. Solo el superadministrador de NautilusTech maneja precios, descuentos, cobros y pagos; el soporte no ve montos. Los precios están configurados, pero no cerrados.</p><dl>')
+for t, d in ESTADOS:
+    parts.append(f'<dt><strong>{esc(t)}</strong></dt><dd>{esc(d)}</dd>')
+parts.append('</dl><main>')
+for f, cap, helps in S5:
+    parts.append(f'<section class="wide"><h3>{esc(cap)}</h3><img src="sprint-05/evidencias/{f}" alt="{esc(cap)}" loading="lazy" style="width:100%;border-radius:12px;border:1px solid var(--bd)"><dl class="jz-help">')
+    for t, d in helps:
+        parts.append(f'<dt>{esc(t)} {help_btn(t, d)}</dt><dd>{esc(d)}</dd>')
+    parts.append('</dl></section>')
 parts.append('</main></body></html>')
 open(OUT,"w",encoding="utf-8").write("".join(parts))
 print("ok", uid[0], "ayudas")

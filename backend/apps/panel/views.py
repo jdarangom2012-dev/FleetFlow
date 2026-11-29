@@ -132,17 +132,32 @@ def subscription(request):
             )
             messages.success(request, "Solicitud enviada a NautilusTech. No cambia nada hasta que la apliquen.")
             return redirect("panel:subscription")
+    from apps.billing import services as billing
+    from apps.billing.models import BillingPeriod
     from apps.licensing.models import Module
+    from apps.licensing.services import current_subscription, plans_with
 
     modules = {m.code: m for m in Module.objects.all()}
     ent = request.entitlements
+    sub = current_subscription(request.tenant_id)
+    can_bill = can(request.roles, "billing.view")
+    periods = [
+        {"p": p, "paid": billing.paid_amount(p), "balance": billing.balance(p)}
+        for p in (BillingPeriod.objects.filter(tenant_id=request.tenant_id)[:12] if can_bill else [])
+    ]
     return render(
         request,
         "panel/subscription.html",
         {
             "form": form,
             "included": [modules[c] for c in (ent.modules if ent else []) if c in modules],
-            "excluded": [m for c, m in modules.items() if not ent or c not in ent.modules],
+            "excluded": [
+                {"m": m, "plan": next((p.name for p in plans_with(c)), "")} for c, m in modules.items() if not ent or c not in ent.modules
+            ],
+            "quote": billing.quote(sub) if sub else None,
+            "sub": sub,
+            "periods": periods,
+            "can_bill": can_bill,
             "can_request": can(request.roles, "subscription.request_change"),
         },
     )

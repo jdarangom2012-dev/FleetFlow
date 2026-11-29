@@ -1,6 +1,6 @@
 # Sprint 00 — Matriz de permisos (RBAC) propuesta
 
-Estado: **propuesta** · v0.3 (2026-11-29): agrega las acciones comerciales de `06-modelo-comercial-licenciamiento.md` (ADR-024 propuesto) · v0.2 (2026-11-28): agrega superadministración, licencias y módulos por plan. Validar con clientes piloto. Principio: **denegar por defecto**.
+Estado: **propuesta** · v0.3 (2026-11-29): agrega las acciones comerciales de `06-modelo-comercial-licenciamiento.md` (ADR-024) · v0.2 (2026-11-28): agrega superadministración, licencias y módulos por plan. Validar con clientes piloto. Principio: **denegar por defecto**.
 
 Orden de evaluación de cada operación de empresa: (1) autenticación, (2) membresía activa en la empresa de `X-Tenant-ID`, (3) estado de suscripción (suspendida → solo lectura/exportación), (4) módulo incluido en el plan, (5) rol, (6) alcance del objeto (p. ej., asignado al conductor), (7) licencia cuando la operación consume cupo.
 
@@ -121,7 +121,10 @@ Notas:
 Reglas transversales: nadie aprueba sus propios gastos; un usuario con varios roles recibe la unión de sus permisos, pero las restricciones de segregación se aplican siempre; cambiar de empresa invalida el contexto de permisos en cliente y servidor; staff y usuarios de empresa son identidades separadas; las pruebas de Sprint 01 deben recorrer estas tablas celda por celda (pruebas parametrizadas), incluidas las combinaciones de plan y estado de suscripción.
 
 
-## 4. Cambios v0.3 por el modelo comercial (ADR-024, propuesto)
+## 4. Cambios del Sprint 05 (implementados)
+El panel deja consultar los anticipos y liquidaciones ya registrados cuando la empresa pierde `SETTLEMENTS`; escribir responde 403 con el plan que los habilita. `billing.view` (Dueño, Financiero, Auditor) da acceso al estado de cuenta.
+
+### Cambios v0.3 por el modelo comercial (ADR-024)
 - **Anticipos y liquidaciones** pasan de `CORE` a `SETTLEMENTS` (Profesional en adelante), según la matriz del documento 06. Los gastos, el combustible, los peajes y la alimentación siguen en `CORE`, en todos los planes. En Esencial, el Financiero aprueba gastos, pero no registra anticipos ni liquida. Los anticipos y liquidaciones ya registrados quedan en lectura.
 - **Mantenimiento preventivo** (`MAINTENANCE`) se incluye en Esencial.
 - **Módulos nuevos**: `REPORTS_ADVANCED`, `ANOMALIES` y `SMART_REPORTS`. Alertas de velocidad dentro de `GEOFENCES`; control de paradas por GPS dentro de `PASSENGER_LINK`. Las paradas básicas del servicio siguen en `CORE`.

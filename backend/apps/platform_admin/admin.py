@@ -15,12 +15,42 @@ from apps.accounts import services as account_services
 from apps.accounts.models import Invitation, InvitationKind, StaffUser, SupportAccessGrant
 from apps.audit import services as audit
 from apps.audit.models import AuditEvent, Category
+from apps.billing import services as billing
+from apps.billing.models import (
+    BillingPeriod,
+    DiscountKind,
+    DiscountRule,
+    DiscountTier,
+    Payment,
+    Promotion,
+    PromotionAssignment,
+    UsageQuota,
+    UsageRecord,
+)
+from apps.core.errors import BusinessError
 from apps.licensing import services as licensing
-from apps.licensing.models import Module, Plan, PlanModule, PlanStatus, Subscription, SubscriptionChange, SubscriptionStatus
+from apps.licensing.models import (
+    Module,
+    Plan,
+    PlanModule,
+    PlanPrice,
+    PlanStatus,
+    PriceSource,
+    Subscription,
+    SubscriptionChange,
+    SubscriptionStatus,
+)
 from apps.tenancy import services as tenancy_services
 from apps.tenancy.models import Tenant
 
 from .site import site
+
+STATUS_CSS = {"ACTIVA": "success", "PRUEBA": "info", "PENDIENTE_PAGO": "warning", "VENCIDA": "danger", "SUSPENDIDA": "danger"}
+
+
+def cop(value) -> str:
+    return f"${value:,}".replace(",", ".") if value is not None else "—"
+
 
 REASON_HELP = "Obligatorio. Se guarda con el valor anterior y el nuevo en el historial y la auditoría."
 
@@ -100,7 +130,9 @@ class TenantCreateForm(forms.ModelForm):
         help_text="PRUEBA o ACTIVA. Podrás suspender o reactivar después.",
     )
     starts_at = forms.DateField(label="Inicio de vigencia", initial=timezone.localdate, help_text="Formato AAAA-MM-DD.")
-    ends_at = forms.DateField(label="Fin de vigencia", required=False, help_text="Opcional. Al vencer, la suscripción pasa a SUSPENDIDA.")
+    ends_at = forms.DateField(
+        label="Fin de vigencia", required=False, help_text="Opcional. Al pasar esta fecha queda VENCIDA (solo lectura)."
+    )
     owner_email = forms.EmailField(
         label="Correo del Dueño",
         help_text="Recibirá un enlace de un solo uso (72 h) para crear la primera cuenta de la empresa. No puede ser una cuenta interna.",
@@ -161,7 +193,7 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
         if not sub:
             return "Sin suscripción"
         status = licensing.effective_status(sub)
-        css = {"ACTIVA": "success", "PRUEBA": "info", "SUSPENDIDA": "danger"}.get(status, "secondary")
+        css = STATUS_CSS.get(status, "secondary")
         return format_html('<span class="badge badge-{}">{}</span>', css, SubscriptionStatus(status).label)
 
     @admin.display(description="Licencias (en uso / máx.)")
@@ -247,7 +279,18 @@ class SubscriptionForm(forms.ModelForm):
 
     class Meta:
         model = Subscription
-        fields = ["plan", "max_vehicles", "starts_at", "ends_at", "status"]
+        fields = [
+            "plan",
+            "max_vehicles",
+            "price_source",
+            "unit_price_cop",
+            "starts_at",
+            "ends_at",
+            "trial_ends_at",
+            "billing_starts_at",
+            "grace_days",
+            "status",
+        ]
 
     def clean(self):
         data = super().clean()
@@ -256,6 +299,8 @@ class SubscriptionForm(forms.ModelForm):
             used = licensing.vehicles_in_use(self.instance.tenant_id)
             if new_max < used and not data.get("confirm_below_usage"):
                 self.add_error("confirm_below_usage", f"El uso actual es {used}. Confirma para continuar.")
+        if data.get("price_source") == PriceSource.SPECIAL and not data.get("unit_price_cop"):
+            self.add_error("unit_price_cop", "Escribe el precio especial por vehículo.")
         plan = data.get("plan")
         if plan and plan.status != PlanStatus.ACTIVE and plan.pk != self.instance.plan_id:
             self.add_error("plan", "No se puede asignar un plan retirado.")
@@ -265,24 +310,40 @@ class SubscriptionForm(forms.ModelForm):
 @admin.register(Subscription, site=site)
 class SubscriptionAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
     form = SubscriptionForm
-    list_display = ("tenant", "plan", "status_badge", "licenses", "starts_at", "ends_at")
+    list_display = ("tenant", "plan", "status_badge", "licenses", "price_label", "estimate_label", "ends_at")
     list_filter = ("status", "plan")
     search_fields = ("tenant__name",)
     search_help_text = "Buscar por nombre de empresa"
-    readonly_fields = ("tenant", "suspended_at", "suspension_reason", "version")
-    fields = (
-        "tenant",
-        "plan",
-        "max_vehicles",
-        "starts_at",
-        "ends_at",
-        "status",
-        "reason",
-        "confirm_below_usage",
-        "suspended_at",
-        "suspension_reason",
-        "version",
+    readonly_fields = ("tenant", "estimate_label", "suspended_at", "suspension_reason", "version")
+    fieldsets = (
+        ("Plan y licencias", {"fields": ("tenant", "plan", "max_vehicles", "confirm_below_usage", "status", "reason")}),
+        ("Precio y cobro", {"fields": ("price_source", "unit_price_cop", "estimate_label", "billing_starts_at", "grace_days")}),
+        ("Vigencia", {"fields": ("starts_at", "ends_at", "trial_ends_at", "suspended_at", "suspension_reason", "version")}),
     )
+    AMOUNT_FIELDS = {"unit_price_cop", "price_label", "estimate_label"}
+
+    def get_list_display(self, request):
+        return self.list_display if request.user.is_superuser else tuple(f for f in self.list_display if f not in self.AMOUNT_FIELDS)
+
+    def get_fieldsets(self, request, obj=None):
+        if request.user.is_superuser:
+            return self.fieldsets
+        # Soporte: ve si está al día, pero no montos. Tampoco campos del formulario que no puede editar.
+        hide = self.AMOUNT_FIELDS | {"reason", "confirm_below_usage"}
+        return tuple((t, {"fields": tuple(f for f in o["fields"] if f not in hide)}) for t, o in self.fieldsets)
+
+    @admin.display(description="Precio por vehículo")
+    def price_label(self, obj):
+        return f"{cop(obj.unit_price_cop)} ({obj.get_price_source_display().lower()})"
+
+    @admin.display(description="Valor mensual estimado")
+    def estimate_label(self, obj):
+        if obj is None or obj.pk is None:
+            return "—"
+        q = billing.quote(obj)
+        off = f" − {cop(q.discount_cop)} ({q.benefit_label})" if q.discount_cop else ""
+        return f"{q.vehicles} × {cop(q.unit_price_cop)}{off} = {cop(q.net_cop)} antes de impuestos"
+
     actions = ["suspend_selected", "reactivate_selected"]
 
     def has_add_permission(self, request):
@@ -291,7 +352,7 @@ class SubscriptionAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
     @admin.display(description="Estado")
     def status_badge(self, obj):
         status = licensing.effective_status(obj)
-        css = {"ACTIVA": "success", "PRUEBA": "info", "SUSPENDIDA": "danger"}.get(status, "secondary")
+        css = STATUS_CSS.get(status, "secondary")
         return format_html('<span class="badge badge-{}">{}</span>', css, SubscriptionStatus(status).label)
 
     @admin.display(description="Licencias (en uso / máx.)")
@@ -345,8 +406,14 @@ class SubscriptionAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
             return redirect("admin:licensing_subscription_changelist")
         done = 0
         for sub in Subscription.objects.filter(pk__in=ids).exclude(status=SubscriptionStatus.CANCELLED):
-            if sub.status != target:
-                sub.status = target
+            goal = target
+            if target == SubscriptionStatus.ACTIVE:
+                if sub.status in (SubscriptionStatus.TRIAL, SubscriptionStatus.PAST_DUE):
+                    continue  # ya opera: reactivar no convierte pruebas ni borra la mora
+                if sub.status == SubscriptionStatus.SUSPENDED and sub.status_before_suspension:
+                    goal = sub.status_before_suspension  # vuelve al estado anterior
+            if sub.status != goal:
+                sub.status = goal
                 licensing.save_subscription(sub, actor=request.user, reason=reason, request=request)
                 done += 1
         verb = "suspendidas" if target == SubscriptionStatus.SUSPENDED else "reactivadas"
@@ -386,13 +453,23 @@ class PlanModuleInline(admin.TabularInline):
 
 @admin.register(Plan, site=site)
 class PlanAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
-    list_display = ("name", "code", "price_label", "modules_label", "status")
+    list_display = ("name", "code", "price_label", "modules_label", "trial_days", "grace_days", "status")
     inlines = [PlanModuleInline]
-    fields = ("code", "name", "price_per_vehicle_cop", "min_monthly_cop", "ai_monthly_quota", "status")
+    fields = ("code", "name", "sort_order", "trial_days", "grace_days", "payment_due_days", "status")
 
-    @admin.display(description="Precio propuesto")
+    def get_readonly_fields(self, request, obj=None):
+        return ("code",) if obj else ()
+
+    @admin.display(description="Precio de lista vigente")
     def price_label(self, obj):
-        return f"{obj.price_per_vehicle_cop:,} COP/vehículo/mes".replace(",", ".")
+        price = licensing.list_price(obj)
+        return f"{cop(price)} por vehículo al mes" if price else "Sin precio"
+
+    def save_related(self, request, form, formsets, change):
+        before = set(PlanModule.objects.filter(plan=form.instance).values_list("module_id", flat=True))
+        super().save_related(request, form, formsets, change)
+        after = set(PlanModule.objects.filter(plan=form.instance).values_list("module_id", flat=True))
+        licensing.plan_modules_changed(form.instance, before, after, actor=request.user, request=request)
 
     @admin.display(description="Módulos")
     def modules_label(self, obj):
@@ -543,6 +620,368 @@ class AuditEventAdmin(ReadOnlyMixin, admin.ModelAdmin):
     readonly_fields = [f.name for f in AuditEvent._meta.fields]
 
 
+# ------------------------------------------------- Comercial (ADR-024, documento 06)
+
+
+class SuperuserOnlyMixin(PlatformPermissionsMixin):
+    """Montos, precios especiales, descuentos y pagos: solo el superadministrador (soporte no los ve)."""
+
+    def has_module_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_active and request.user.is_superuser
+
+
+def report_error(request, exc):
+    messages.error(request, getattr(exc, "title", None) or str(exc))
+
+
+@admin.register(PlanPrice, site=site)
+class PlanPriceAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
+    list_display = ("plan", "price", "valid_from", "valid_to", "reason", "created_by")
+    list_filter = ("plan",)
+    fields = ("plan", "price_per_vehicle_cop", "valid_from", "reason")
+
+    def has_change_permission(self, request, obj=None):
+        return False  # una versión no se edita: se crea otra
+
+    @admin.display(description="Precio por vehículo")
+    def price(self, obj):
+        return cop(obj.price_per_vehicle_cop)
+
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+
+        class PriceForm(form):
+            def clean(self):
+                data = super().clean()
+                plan, start = data.get("plan"), data.get("valid_from")
+                if start and start < timezone.localdate():
+                    self.add_error("valid_from", "Debe ser hoy o una fecha futura.")
+                elif plan and start and PlanPrice.objects.filter(plan=plan, valid_from__gte=start).exists():
+                    self.add_error("valid_from", "Ya existe una versión desde esa fecha o posterior.")
+                return data
+
+            def validate_constraints(self):
+                """El solape con la versión vigente se resuelve al guardar: se cierra el día anterior."""
+
+        return PriceForm
+
+    def save_model(self, request, obj, form, change):
+        new = licensing.add_price_version(
+            plan=obj.plan,
+            price_cop=obj.price_per_vehicle_cop,
+            valid_from=obj.valid_from,
+            reason=obj.reason,
+            actor=request.user,
+            request=request,
+        )
+        obj.pk, obj._state.adding = new.pk, False
+
+
+class ActivableAdmin(SuperuserOnlyMixin, admin.ModelAdmin):
+    """Descuentos y promociones nacen inactivos. Activar pide motivo y muestra el impacto."""
+
+    actions = ["activate", "deactivate"]
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and not (obj is not None and obj.active)
+
+    def _confirm(self, request, queryset, active):
+        rows = [
+            {"obj": o, "impact": billing.impact(o) if active and isinstance(o, DiscountRule) and not o.active else None} for o in queryset
+        ]
+        return TemplateResponse(
+            request,
+            "platform_admin/confirm_active.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": "¿Activar?" if active else "¿Desactivar?",
+                "rows": rows,
+                "active": active,
+                "ids": ",".join(str(o.pk) for o in queryset),
+                "opts": self.model._meta,
+                "action_url": reverse(f"admin:{self.model._meta.app_label}_{self.model._meta.model_name}_set_active"),
+                "back_url": reverse(f"admin:{self.model._meta.app_label}_{self.model._meta.model_name}_changelist"),
+            },
+        )
+
+    @admin.action(description="Aprobar y activar", permissions=["add"])
+    def activate(self, request, queryset):
+        return self._confirm(request, queryset, True)
+
+    @admin.action(description="Desactivar", permissions=["add"])
+    def deactivate(self, request, queryset):
+        return self._confirm(request, queryset, False)
+
+    def get_urls(self):
+        name = f"{self.model._meta.app_label}_{self.model._meta.model_name}_set_active"
+        return [path("activar/", self.admin_site.admin_view(self.set_active_view), name=name)] + super().get_urls()
+
+    def set_active_view(self, request):
+        back = redirect(f"admin:{self.model._meta.app_label}_{self.model._meta.model_name}_changelist")
+        if request.method != "POST" or not request.user.is_superuser:
+            return back
+        ids = [i for i in request.POST.get("ids", "").split(",") if i]
+        try:
+            with transaction.atomic():
+                for obj in self.model.objects.filter(pk__in=ids):
+                    billing.set_active(
+                        obj, request.POST.get("active") == "1", actor=request.user, reason=request.POST.get("reason", ""), request=request
+                    )
+        except BusinessError as exc:
+            report_error(request, exc)
+            return back
+        messages.success(request, "Cambio guardado. Los periodos ya emitidos no cambian.")
+        return back
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        audit.record(
+            category=Category.BILLING,
+            action=f"{obj._meta.verbose_name.capitalize()} {'editado' if change else 'creado'} (inactivo)",
+            request=request,
+            obj=obj,
+            changes={"campos": form.changed_data, "nombre": str(obj)},
+        )
+
+
+class DiscountTierInline(admin.TabularInline):
+    model = DiscountTier
+    extra = 0
+
+    def _ok(self, request, obj=None):
+        return request.user.is_superuser and not (obj is not None and obj.active)
+
+    has_add_permission = has_change_permission = has_delete_permission = _ok
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+
+@admin.register(DiscountRule, site=site)
+class DiscountRuleAdmin(ActivableAdmin):
+    list_display = ("name", "kind", "tenant", "detail", "valid_from", "valid_to", "active", "approved_by")
+    list_filter = ("active", "kind")
+    inlines = [DiscountTierInline]
+    fields = ("name", "kind", "tenant", "plan", "percent", "valid_from", "valid_to", "priority")
+
+    @admin.display(description="Detalle")
+    def detail(self, obj):
+        if obj.kind == DiscountKind.CUSTOM:
+            return f"{obj.percent} %"
+        return " · ".join(str(t) for t in obj.tiers.all())
+
+
+@admin.register(Promotion, site=site)
+class PromotionAdmin(ActivableAdmin):
+    list_display = ("code", "description", "kind", "value", "active", "approved_by")
+    list_filter = ("active", "kind")
+    fields = ("code", "description", "kind", "value")
+
+
+@admin.register(PromotionAssignment, site=site)
+class PromotionAssignmentAdmin(SuperuserOnlyMixin, admin.ModelAdmin):
+    list_display = ("tenant", "promotion", "starts_on", "ends_on", "reason", "assigned_by")
+    fields = ("subscription", "promotion", "starts_on", "ends_on", "reason")
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "promotion":
+            kwargs["queryset"] = Promotion.objects.filter(active=True)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def save_model(self, request, obj, form, change):
+        obj.tenant_id = obj.subscription.tenant_id
+        obj.assigned_by = request.user
+        super().save_model(request, obj, form, change)
+        audit.record(
+            category=Category.BILLING,
+            action="Promoción asignada",
+            request=request,
+            tenant_id=obj.tenant_id,
+            obj=obj,
+            changes={"promoción": obj.promotion.code, "desde": str(obj.starts_on), "hasta": str(obj.ends_on)},
+            reason=obj.reason,
+        )
+
+
+class VoidableAdmin(SuperuserOnlyMixin, admin.ModelAdmin):
+    """Anular con motivo desde la lista. Nada se borra."""
+
+    actions = ["void_selected"]
+
+    def has_void_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    @admin.action(description="Anular con motivo", permissions=["void"])
+    def void_selected(self, request, queryset):
+        name = f"admin:{self.model._meta.app_label}_{self.model._meta.model_name}"
+        return TemplateResponse(
+            request,
+            "platform_admin/confirm_active.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": "¿Anular?",
+                "rows": [{"obj": o, "impact": None} for o in queryset],
+                "void": True,
+                "ids": ",".join(str(o.pk) for o in queryset),
+                "opts": self.model._meta,
+                "action_url": reverse(name + "_void"),
+                "back_url": reverse(name + "_changelist"),
+            },
+        )
+
+    def get_urls(self):
+        name = f"{self.model._meta.app_label}_{self.model._meta.model_name}_void"
+        return [path("anular/", self.admin_site.admin_view(self.void_view), name=name)] + super().get_urls()
+
+    def void_view(self, request):
+        back = redirect(f"admin:{self.model._meta.app_label}_{self.model._meta.model_name}_changelist")
+        if request.method != "POST" or not request.user.is_superuser:
+            return back
+        try:
+            with transaction.atomic():
+                for obj in self.model.objects.filter(pk__in=[i for i in request.POST.get("ids", "").split(",") if i]):
+                    self.void_fn(obj, reason=request.POST.get("reason", ""), actor=request.user, request=request)
+        except BusinessError as exc:
+            report_error(request, exc)
+            return back
+        messages.success(request, "Anulado. El registro se conserva con su motivo.")
+        return back
+
+
+@admin.register(BillingPeriod, site=site)
+class BillingPeriodAdmin(VoidableAdmin):
+    list_display = ("tenant", "period", "vehicles_billed", "gross", "discount", "net", "balance", "due_date", "status")
+    list_filter = ("status", "plan_code")
+    search_fields = ("tenant__name",)
+    date_hierarchy = "period_start"
+    void_fn = staticmethod(billing.void_period)
+
+    def has_add_permission(self, request):
+        return False  # los emite la tarea diaria
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="Periodo")
+    def period(self, obj):
+        return f"{obj.period_start:%d/%m/%Y} – {obj.period_end:%d/%m/%Y}"
+
+    @admin.display(description="Bruto")
+    def gross(self, obj):
+        return cop(obj.gross_cop)
+
+    @admin.display(description="Descuento")
+    def discount(self, obj):
+        return f"{cop(obj.discount_cop)} {obj.benefit_label}".strip()
+
+    @admin.display(description="Neto")
+    def net(self, obj):
+        return cop(obj.net_cop)
+
+    @admin.display(description="Saldo")
+    def balance(self, obj):
+        return cop(billing.balance(obj))
+
+
+class PaymentForm(forms.ModelForm):
+    class Meta:
+        model = Payment
+        fields = ["period", "amount_cop", "paid_at", "method", "reference", "note"]
+
+    def clean(self):
+        data = super().clean()
+        period, amount = data.get("period"), data.get("amount_cop")
+        if period and amount and amount > billing.balance(period):
+            self.add_error("amount_cop", f"El saldo de este periodo es {cop(billing.balance(period))}.")
+        return data
+
+
+@admin.register(Payment, site=site)
+class PaymentAdmin(VoidableAdmin):
+    form = PaymentForm
+    list_display = ("tenant", "period", "amount", "paid_at", "method", "reference", "registered_by", "voided_at", "void_reason")
+    list_filter = ("method",)
+    search_fields = ("tenant__name", "reference")
+    void_fn = staticmethod(billing.void_payment)
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "period":
+            kwargs["queryset"] = BillingPeriod.objects.filter(status__in=billing.OPEN_PERIODS).select_related("tenant")
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    @admin.display(description="Monto")
+    def amount(self, obj):
+        return cop(obj.amount_cop)
+
+    def save_model(self, request, obj, form, change):
+        pay = billing.register_payment(
+            period=obj.period,
+            amount_cop=obj.amount_cop,
+            paid_at=obj.paid_at,
+            method=obj.method,
+            reference=obj.reference,
+            note=obj.note,
+            actor=request.user,
+            request=request,
+        )
+        obj.pk, obj._state.adding = pay.pk, False
+
+
+@admin.register(UsageQuota, site=site)
+class UsageQuotaAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
+    list_display = ("plan", "metric", "limit_per_vehicle", "on_exceed")
+    list_filter = ("plan", "metric")
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser  # quitar una cuota es dejar la métrica sin límite
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        self._log(request, obj, "Cuota guardada")
+
+    def delete_model(self, request, obj):
+        self._log(request, obj, "Cuota eliminada")
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        for obj in queryset:
+            self._log(request, obj, "Cuota eliminada")
+        super().delete_queryset(request, queryset)
+
+    def _log(self, request, obj, action):
+        audit.record(
+            category=Category.BILLING,
+            action=action,
+            request=request,
+            obj=obj,
+            changes={"cuota": str(obj), "límite por vehículo": obj.limit_per_vehicle, "al agotarse": obj.on_exceed},
+        )
+
+
+@admin.register(UsageRecord, site=site)
+class UsageRecordAdmin(ReadOnlyMixin, admin.ModelAdmin):
+    list_display = ("at", "tenant", "metric", "quantity", "cost", "provider")
+    list_filter = ("metric",)
+    search_fields = ("tenant__name",)
+    fields = ("at", "tenant", "metric", "quantity", "provider", "ref")
+
+    def get_list_display(self, request):
+        return self.list_display if request.user.is_superuser else tuple(f for f in self.list_display if f != "cost")
+
+    @admin.display(description="Costo estimado")
+    def cost(self, obj):
+        return cop(obj.estimated_cost_cop)
+
+
 def platform_index_context(request):
     """Indicadores de plataforma para el inicio de la consola (sin datos operativos)."""
     subs = list(Subscription.objects.exclude(status=SubscriptionStatus.CANCELLED).select_related("plan"))
@@ -550,8 +989,9 @@ def platform_index_context(request):
     today = timezone.localdate()
     statuses = [licensing.effective_status(s) for s in subs]
     return {
-        "kpi_active": sum(1 for s in statuses if s in ("ACTIVA", "PRUEBA")),
-        "kpi_suspended": sum(1 for s in statuses if s == "SUSPENDIDA"),
+        "kpi_active": sum(1 for s in statuses if s in ("ACTIVA", "PRUEBA", "PENDIENTE_PAGO")),
+        "kpi_suspended": sum(1 for s in statuses if s in ("SUSPENDIDA", "VENCIDA")),
+        "commercial": billing.commercial_kpis() if request.user.is_superuser else None,
         "kpi_contracted": sum(s.max_vehicles for s in subs),
         "kpi_in_use": sum(u["vehicles"] for u in usage.values()),
         "kpi_expiring": sum(1 for s in subs if s.ends_at and 0 <= (s.ends_at - today).days <= 30),

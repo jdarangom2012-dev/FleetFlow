@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n static jazzmin %}
+{% load i18n static jazzmin ff %}
 {% block bodyclass %}{{ block.super }} dashboard{% endblock %}
 {% block content_title %}<h1>Inicio de plataforma</h1>{% endblock %}
 {% block breadcrumbs %}{% endblock %}
@@ -8,7 +8,7 @@
 <div class="row">
   {% for kpi in ff_kpis %}
   <div class="col-12 col-sm-6 col-lg">
-    <div class="card ff-kpi">
+    <div class="card ff-kpi mb-3">
       <div class="card-body">
         <div class="ff-kpi-value">{{ kpi.value }}</div>
         <div class="ff-kpi-label">{{ kpi.label }}
@@ -19,12 +19,32 @@
   </div>
   {% endfor %}
 </div>
+{% if ff_commercial_kpis %}
+<h2 class="h4">Comercial</h2>
+<div class="row">
+  {% for kpi in ff_commercial_kpis %}
+  <div class="col-12 col-sm-6 col-lg-3">
+    <div class="card ff-kpi mb-3"><div class="card-body">
+      <div class="ff-kpi-value">{{ kpi.value }}</div>
+      <div class="ff-kpi-label">{{ kpi.label }} <button type="button" class="ff-help" aria-label="Ayuda: {{ kpi.label }}" data-ff-tip="{{ kpi.help }}">?</button></div>
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+{% if ff_commercial %}
+<div class="card mb-3"><div class="card-header"><h2 class="card-title">Distribución por plan</h2></div><div class="card-body table-responsive">
+  <table class="table"><thead><tr><th>Plan</th><th>Empresas</th><th>Vehículos contratados</th><th>MRR</th></tr></thead>
+  <tbody>{% for r in ff_commercial %}<tr><td>{{ r.plan }}</td><td>{{ r.companies }}</td><td>{{ r.vehicles }}</td><td>{{ r.mrr|cop }}</td></tr>{% endfor %}</tbody></table>
+</div></div>
+{% endif %}
+{% endif %}
 <div class="card">
   <div class="card-header"><h2 class="card-title">Accesos rápidos</h2></div>
   <div class="card-body ff-quick">
     <a class="btn btn-primary" href="{% url 'admin:tenancy_tenant_add' %}">+ Crear empresa</a>
     <a class="btn btn-outline-secondary" href="{% url 'admin:tenancy_tenant_changelist' %}">Empresas</a>
     <a class="btn btn-outline-secondary" href="{% url 'admin:licensing_subscription_changelist' %}">Suscripciones y licencias</a>
+    {% if ff_commercial_kpis %}<a class="btn btn-outline-secondary" href="{% url 'admin:billing_payment_add' %}">Registrar pago</a>{% endif %}
     <a class="btn btn-outline-secondary" href="{% url 'admin:audit_auditevent_changelist' %}">Auditoría</a>
   </div>
 </div>

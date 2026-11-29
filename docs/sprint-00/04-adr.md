@@ -218,3 +218,9 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
   - Requiere migraciones de datos sobre lo construido: precios, nombre del plan "Inteligente AI", reparto de módulos, nuevos estados y bloqueo por plan de anticipos y liquidaciones.
   - Una empresa Esencial con anticipos o liquidaciones existentes los conserva en lectura.
   - Deja de existir el mínimo mensual por empresa (25.000 COP), porque el documento prohíbe cobrar por empresa.
+- **Precisiones al implementar (Sprint 05)**:
+  - **Descuento marginal**: cada vehículo recibe el porcentaje de su tramo; agregar uno nunca baja el total. Desde el vehículo 100 no hay descuento automático (se negocia con uno personalizado). Precedencia, sin acumular: promoción, personalizado, volumen. La BD impide tramos solapados.
+  - **Periodos** desde el aniversario de inicio de cobro, para no prorratear. Un cambio de cupo o precio aplica al periodo siguiente. Precios, periodos y pagos son inmutables en la BD; se anulan con motivo.
+  - **Retiro de módulo** (`ModuleWithdrawal`): decide si un evento offline se aplica, se retiene o se rechaza. La hora del teléfono no es confiable, por eso lo "anterior al retiro" se acepta solo 72 h.
+  - **Suspensión** administrativa: un pago nunca la levanta; reactivar vuelve al estado anterior.
+  - **Trigger de vehículos**: reconoce PENDIENTE_PAGO y la prueba terminada, con la fecha de Colombia.

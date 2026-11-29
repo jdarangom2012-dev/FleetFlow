@@ -1,6 +1,6 @@
 # Sprint 00 — Modelo de datos propuesto (ERD lógico)
 
-Estado: **propuesta para aprobación** · v0.3 (2026-11-29): integra el modelo comercial de `06-modelo-comercial-licenciamiento.md` (ADR-024 propuesto) · v0.2 (2026-11-28): incorpora licenciamiento, planes/módulos, superadministración y no registro público. Base: `docs/03-datos-api.md`, ampliado con los vacíos detectados en `00-informe-hallazgos.md`.
+Estado: **propuesta para aprobación** · v0.3 (2026-11-29): integra el modelo comercial de `06-modelo-comercial-licenciamiento.md` (ADR-024) · v0.2 (2026-11-28): incorpora licenciamiento, planes/módulos, superadministración y no registro público. Base: `docs/03-datos-api.md`, ampliado con los vacíos detectados en `00-informe-hallazgos.md`.
 
 ## 1. Convenciones obligatorias
 
@@ -125,7 +125,7 @@ erDiagram
 | SyncEvent | tenant_id, event_id, device_id, actor_id, entity, entity_id, operation, base_version, schema_version, occurred_at, payload, payload_hash, result (ACKED/HELD/CONFLICT/REJECTED), result_body, applied_at? | `UNIQUE(tenant_id, event_id)`; mismo id con hash distinto → rejected; `HELD` guarda el payload íntegro mientras la empresa está suspendida y se aplica al reactivar |
 | ChangeLog | tenant_id, seq BIGSERIAL, entity, entity_id, version, operation (UPSERT/DELETE), changed_at | Cursor opaco = (tenant, seq) firmado; base de pull y tombstones |
 
-### licensing (plataforma; gestionado solo desde la consola Jazzmin) — v0.3, ADR-024 propuesto
+### licensing (plataforma; gestionado solo desde la consola Jazzmin) — v0.3, ADR-024
 Fuente comercial: `docs/06-modelo-comercial-licenciamiento.md`. Las tarifas, el reparto de funcionalidades, las cuotas, los descuentos y las promociones son **datos editables en la consola**, nunca constantes del código. El código solo define qué módulos existen (cada uno necesita su implementación) y cómo se verifican.
 
 Mapeo con los nombres del documento 06 (no se duplican entidades): Company → `Tenant` · Feature → `Module` · PlanFeature → `PlanModule` · SubscriptionHistory → `SubscriptionChange` · AuditLog → `AuditEvent` · VehicleLicense → no es tabla: `Subscription.max_vehicles` + conteo transaccional (ADR-014) + auditoría de estados del vehículo.

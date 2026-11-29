@@ -11,7 +11,7 @@ export function syncLabel(s: SyncStatus, locale = "es-CO"): { text: string; tone
   if (s.phase === "offline") return { text: `⚠ Sin conexión · ${plural(s.pending, "pendiente", "pendientes")}`, tone: "warn" };
   if (s.phase === "stopped") return { text: "⛔ Sincronización detenida · toca para ver", tone: "error" };
   if (s.review > 0) return { text: `⚠ ${s.review} para revisión · toca para ver`, tone: "error" };
-  if (s.held > 0) return { text: `⏸ ${plural(s.held, "retenido", "retenidos")} por suspensión`, tone: "warn" };
+  if (s.held > 0) return { text: `⏸ ${plural(s.held, "retenido", "retenidos")} en el servidor`, tone: "warn" };
   if (s.phase === "error") return { text: `⟳ ${plural(s.pending, "pendiente", "pendientes")} · reintento automático`, tone: "warn" };
   if (s.pending > 0) return { text: `● ${plural(s.pending, "pendiente", "pendientes")}`, tone: "info" };
   if (s.lastSyncAt) {

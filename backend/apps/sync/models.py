@@ -33,7 +33,7 @@ class Device(TenantScopedModel):
 
 class SyncResult(models.TextChoices):
     ACKED = "acked", "Aplicado"
-    HELD = "held", "Retenido por suspensión"
+    HELD = "held", "Retenido"
     CONFLICT = "conflict", "Conflicto"
     REJECTED = "rejected", "Rechazado"
 

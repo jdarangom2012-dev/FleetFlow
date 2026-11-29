@@ -8,7 +8,7 @@ from django.db import connection, transaction
 
 from apps.audit.models import AuditEvent
 from apps.core import context
-from apps.core.errors import LicenseLimitReached, ModuleNotInPlan, SubscriptionSuspended
+from apps.core.errors import LicenseLimitReached, ModuleNotInPlan, SubscriptionExpired, SubscriptionSuspended
 from apps.licensing import services
 from apps.licensing.models import Subscription, SubscriptionChange, SubscriptionStatus
 
@@ -20,7 +20,7 @@ pytestmark = pytest.mark.django_db
 @pytest.mark.parametrize(
     ("plan", "incluidos", "excluidos"),
     [
-        ("ESENCIAL", {"CORE", "INSPECTIONS", "DOCUMENTS", "REPORTS"}, {"GPS", "VOICE", "MAINTENANCE"}),
+        ("ESENCIAL", {"CORE", "INSPECTIONS", "DOCUMENTS", "REPORTS", "MAINTENANCE"}, {"GPS", "VOICE", "SETTLEMENTS"}),
         ("PROFESIONAL", {"GPS", "GEOFENCES", "MAINTENANCE", "PASSENGER_LINK"}, {"VOICE", "OCR", "ASSISTANT"}),
         ("INTELIGENTE", {"VOICE", "OCR", "ASSISTANT", "GPS", "CORE"}, set()),
     ],
@@ -36,11 +36,11 @@ def test_modulos_segun_plan(plan, incluidos, excluidos):
                 services.assert_module(t.id, code)
 
 
-def test_suscripcion_vencida_se_trata_como_suspendida():
+def test_suscripcion_fuera_de_vigencia_se_trata_como_vencida():
     t = make_tenant(ends_at=date.today() - timedelta(days=1))
     with context.tenant_context(t.id):
-        assert services.entitlements(t.id).subscription_status == SubscriptionStatus.SUSPENDED
-        with pytest.raises(SubscriptionSuspended):
+        assert services.entitlements(t.id).subscription_status == SubscriptionStatus.EXPIRED
+        with pytest.raises(SubscriptionExpired):
             services.assert_operative(t.id)
 
 

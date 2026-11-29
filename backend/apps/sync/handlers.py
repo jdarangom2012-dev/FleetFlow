@@ -451,7 +451,7 @@ class AdvanceHandler(EntityHandler):
     """Solo lectura en el teléfono: el conductor ve sus anticipos para conocer su saldo."""
 
     def __init__(self):
-        super().__init__(entity="advance", module="CORE", operations=())
+        super().__init__(entity="advance", module="SETTLEMENTS", operations=())
 
     def visible_queryset(self, ctx):
         from apps.expenses.models import Advance

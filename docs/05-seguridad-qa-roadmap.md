@@ -1,5 +1,5 @@
 # Seguridad, calidad y entregas
-Versión 0.3 (2026-11-29): pruebas y roadmap del modelo comercial (ADR-024 propuesto). Versión 0.2 (2026-11-28). Incorpora licenciamiento, superadministración y pruebas obligatorias asociadas.
+Versión 0.3 (2026-11-29): pruebas y roadmap del modelo comercial (ADR-024). Versión 0.2 (2026-11-28). Incorpora licenciamiento, superadministración y pruebas obligatorias asociadas.
 
 TLS, hash Argon2, MFA para personal NautilusTech (obligatorio) y administradores de empresa, rate limits login/API, refresh rotation y revocación, cookies HttpOnly/SameSite/CSRF web, CSP, CORS allowlist, validación de archivos MIME/tamaño/malware, URLs firmadas, backups cifrados. RBAC deny-by-default, aislamiento tenant en queryset, tareas, cache, objetos, WebSocket, exportaciones y pruebas; RLS como defensa adicional (ADR-004). Logs sin tokens, audio ni datos sensibles; auditoría de acceso y cambios. Política de privacidad, finalidad, autorización/base jurídica, derechos de titulares, retención y eliminación según Ley 1581/2012 y revisión jurídica colombiana; no afirmar cumplimiento certificado. Compartir GPS solo durante servicio, enlace aleatorio revocable y expiración, sin historial ni otros vehículos. Proceso de incidentes, rotación secretos, restauración probada; objetivos iniciales RPO 24h/RTO 4h sujetos a aprobación. Métricas latencia, error, cola sync, eventos retenidos por suspensión, antigüedad GPS, costo IA/vehículo, almacenamiento, batería, licencias usadas/contratadas. Alertas operativas y runbook.
 
@@ -25,7 +25,7 @@ Unitarias reglas dinero/estados; integración API, tenant A no accede a B por ID
 Objetivos piloto propuestos: cero duplicados/pérdida en pruebas, p95 API ordinaria <500ms bajo carga definida, actualización GPS online <60s en condiciones normales, medir batería y costo; no SLA comercial hasta validación.
 
 ## Sprints y puertas
-**Roadmap v0.3 propuesto (2026-11-29, pendiente de aprobación)**. Sprints 00 a 04 entregados. Se propone adelantar el modelo comercial, porque el reparto de módulos y los estados que define cambian lo que verifica cada sprint posterior:
+**Roadmap v0.3 (orden aprobado 2026-11-29)**. Sprints 00 a 05 entregados. El modelo comercial se adelantó, porque el reparto de módulos y los estados que define cambian lo que verifica cada sprint posterior:
 - **05 Comercial y licenciamiento v2**: corrección del catálogo (precios 15.000/30.000/50.000, "Inteligente AI", módulos SETTLEMENTS/REPORTS_ADVANCED/ANOMALIES/SMART_REPORTS, mantenimiento en Esencial); PlanPrice versionado; estados PENDIENTE_PAGO y VENCIDA con gracia y tarea diaria; entitlements centralizados y offline; descuentos y promociones (inactivos); periodos de cobro y registro de pagos; dashboard comercial en Jazzmin; pantalla de suscripción con valor mensual en el panel; pruebas de doc 06 §13; manual.
 - **06** Dashboard, rentabilidad por vehículo y viaje, reportes y Excel (+ reportes avanzados en Profesional).
 - **07** GPS, mapa, historial, geocercas y alertas de velocidad.

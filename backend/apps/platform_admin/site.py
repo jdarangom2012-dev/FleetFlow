@@ -92,9 +92,13 @@ class PlatformAdminSite(OTPAdminSite):
         extra_context = {
             **(extra_context or {}),
             "ff_kpis": [
-                {"label": "Empresas activas", "value": k["kpi_active"], "help": "Empresas con suscripción ACTIVA o PRUEBA."},
                 {
-                    "label": "Suspendidas",
+                    "label": "Empresas activas",
+                    "value": k["kpi_active"],
+                    "help": "Empresas en prueba, activas o con pago pendiente (operan con normalidad).",
+                },
+                {
+                    "label": "Suspendidas o vencidas",
                     "value": k["kpi_suspended"],
                     "help": "Empresas en solo lectura. Sus datos y pendientes se conservan.",
                 },
@@ -107,6 +111,28 @@ class PlatformAdminSite(OTPAdminSite):
                 {"label": "Vencen en 30 días", "value": k["kpi_expiring"], "help": "Suscripciones cuya vigencia termina pronto."},
             ],
         }
+        c = k["commercial"]
+        if c:
+            from .admin import cop
+
+            extra_context["ff_commercial"] = c["by_plan"]
+            extra_context["ff_commercial_kpis"] = [
+                {
+                    "label": "Ingreso mensual (MRR)",
+                    "value": cop(c["mrr"]),
+                    "help": "Valor mensual neto de empresas activas y con pago pendiente. Excluye pruebas; no son pagos recibidos.",
+                },
+                {"label": "Ingreso anual (ARR)", "value": cop(c["arr"]), "help": "MRR × 12."},
+                {"label": "Recibido este mes", "value": cop(c["received"]), "help": "Pagos registrados este mes, sin los anulados."},
+                {"label": "Por cobrar", "value": cop(c["pending"]), "help": "Saldo de periodos emitidos sin pagar."},
+                {"label": "En prueba", "value": c["trial"], "help": f"{c['trials_ending']} terminan en 7 días. No suman al MRR."},
+                {"label": "Pago pendiente", "value": c["past_due"], "help": "Operan con aviso hasta cumplir los días de gracia."},
+                {
+                    "label": "Costo externo del mes",
+                    "value": cop(c["external_cost"]),
+                    "help": "Costo estimado de IA y mapas según el consumo registrado.",
+                },
+            ]
         return super().index(request, extra_context)
 
 

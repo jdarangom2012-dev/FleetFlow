@@ -26,6 +26,14 @@ def test_consola_solo_registra_modelos_de_plataforma():
         "licensing.SubscriptionChange",
         "licensing.Plan",
         "licensing.Module",
+        "licensing.PlanPrice",
+        "billing.BillingPeriod",
+        "billing.Payment",
+        "billing.DiscountRule",
+        "billing.Promotion",
+        "billing.PromotionAssignment",
+        "billing.UsageQuota",
+        "billing.UsageRecord",
         "accounts.Invitation",
         "accounts.StaffUser",
         "accounts.SupportAccessGrant",
@@ -128,7 +136,14 @@ def test_cambio_de_licencias_exige_motivo_y_guarda_historial():
     with context.platform_context():
         sub = Subscription.objects.get(tenant=t)
     url = ADMIN + f"licensing/subscription/{sub.pk}/change/"
-    data = {"plan": sub.plan_id, "max_vehicles": 20, "starts_at": sub.starts_at.isoformat(), "ends_at": "", "status": "ACTIVA"}
+    data = {
+        "plan": sub.plan_id,
+        "max_vehicles": 20,
+        "price_source": "LISTA",
+        "starts_at": sub.starts_at.isoformat(),
+        "ends_at": "",
+        "status": "ACTIVA",
+    }
     r = c.post(url, data)
     assert r.status_code == 200  # sin motivo: el formulario se rechaza
     r = c.post(url, {**data, "reason": "Ampliación aprobada"})

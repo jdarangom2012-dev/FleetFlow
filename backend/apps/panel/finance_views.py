@@ -88,7 +88,7 @@ class AdvanceForm(forms.Form):
         self.fields["driver"].choices = [(str(d.id), d.full_name) for d in drivers]
 
 
-@tenant_required(action="advances.view_all", module="CORE")
+@tenant_required(action="advances.view_all", module="SETTLEMENTS", read_if=lambda: Advance.objects.exists())
 def advances(request):
     can_manage = can(request.roles, "advances.manage")
     drivers = Driver.objects.filter(deleted_at__isnull=True)
@@ -142,7 +142,7 @@ class SettlementForm(forms.Form):
         self.fields["driver"].choices = [(str(d.id), d.full_name) for d in drivers]
 
 
-@tenant_required(action="settlements.view_all", module="CORE")
+@tenant_required(action="settlements.view_all", module="SETTLEMENTS", read_if=lambda: Settlement.objects.exists())
 def settlements(request):
     can_prepare = can(request.roles, "settlements.prepare")
     drivers = Driver.objects.filter(deleted_at__isnull=True)
@@ -176,7 +176,7 @@ def settlements(request):
     )
 
 
-@tenant_required(action="settlements.view_all", module="CORE")
+@tenant_required(action="settlements.view_all", module="SETTLEMENTS", read_if=lambda: Settlement.objects.exists())
 def settlement_detail(request, pk):
     st = get_object_or_404(Settlement.objects.select_related("driver", "closed_by"), pk=pk)
     can_close = can(request.roles, "settlements.close")

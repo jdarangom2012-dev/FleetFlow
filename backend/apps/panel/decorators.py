@@ -30,10 +30,11 @@ def panel_login_required(view):
     return wrapper
 
 
-def tenant_required(action: str | None = None, module: str | None = None, write: bool = False):
+def tenant_required(action: str | None = None, module: str | None = None, write: bool = False, read_if=None):
     """Valida la empresa activa de la sesión y fija el contexto de BD (RLS).
 
     Orden de la matriz RBAC: membresía → suscripción (escrituras) → módulo → rol.
+    `read_if`: si la empresa perdió el módulo pero hay datos, se permite consultarlos (nunca escribir).
     """
 
     def decorator(view):
@@ -58,13 +59,17 @@ def tenant_required(action: str | None = None, module: str | None = None, write:
             request.roles = roles
             request.entitlements = ent
             request.subscription_operative = bool(ent and ent.subscription_status in OPERATIVE_STATUSES)
+            request.module_readonly = False
             if write and request.method == "POST" and not request.subscription_operative:
-                messages.error(request, "La suscripción está suspendida: puedes consultar y exportar; tus datos se conservan.")
+                messages.error(request, "La suscripción no está activa: puedes consultar y exportar; tus datos se conservan.")
                 return redirect(request.path)
-            if module and not (ent and module in ent.modules):
-                return render_403(request, "Esta función no está incluida en tu plan.")
             if action and not can(roles, action):
                 return render_403(request, "Tu rol no permite ver esta sección.")
+            if module and not (ent and module in ent.modules):
+                if request.method not in ("GET", "HEAD") or read_if is None or not read_if():
+                    return render_403(request, module_message(module), title="No incluido en tu plan", plan=True)
+                request.module_readonly, request.subscription_operative = True, False
+                messages.warning(request, "Solo lectura: " + module_message(module) + " Lo que ya registraste se conserva.")
             return view(request, *args, **kwargs)
 
         return wrapper
@@ -72,7 +77,14 @@ def tenant_required(action: str | None = None, module: str | None = None, write:
     return decorator
 
 
-def render_403(request, message):
+def module_message(module: str) -> str:
+    plans = licensing.plans_with(module)
+    if not plans:
+        return "Esta función no está incluida en tu plan."
+    return f"Esta función está disponible desde el plan {plans[0].name}."
+
+
+def render_403(request, message, title="Sin acceso", plan=False):
     from django.shortcuts import render
 
-    return render(request, "panel/403.html", {"message": message}, status=403)
+    return render(request, "panel/403.html", {"message": message, "title": title, "plan": plan}, status=403)

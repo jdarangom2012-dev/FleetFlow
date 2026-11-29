@@ -286,7 +286,7 @@ export class SyncEngine {
     }
   }
 
-  /** Eventos retenidos por suspensión: se consulta si ya se aplicaron tras la reactivación. */
+  /** Eventos retenidos (suspensión, vencimiento o módulo retirado): se consulta si ya se aplicaron tras la reactivación. */
   private async refreshHeld() {
     const { db, api } = this.deps;
     const held = db.all<OutboxRow>("SELECT * FROM outbox WHERE status = 'held' ORDER BY seq");
@@ -316,7 +316,7 @@ export class SyncEngine {
           else if (ch.data) h.upsert(db, ch.data);
         }
         setState(db, "cursor", res.cursor); // misma transacción que los cambios
-        if (res.entitlements) setState(db, "entitlements", JSON.stringify(res.entitlements));
+        if (res.entitlements) setState(db, "entitlements", JSON.stringify({ ...res.entitlements, received_at: this.clock.now().toISOString() }));
       });
       if (!res.has_more) return;
     }
@@ -329,7 +329,7 @@ export class SyncEngine {
       const res = await api.bootstrap(page);
       db.transaction(() => {
         for (const r of res.records) APPLY[r.entity]?.upsert(db, r.data);
-        if (res.entitlements) setState(db, "entitlements", JSON.stringify(res.entitlements));
+        if (res.entitlements) setState(db, "entitlements", JSON.stringify({ ...res.entitlements, received_at: this.clock.now().toISOString() }));
         if (res.cursor) setState(db, "cursor", res.cursor);
       });
       if (!res.next) return;

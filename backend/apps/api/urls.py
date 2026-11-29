@@ -20,6 +20,7 @@ urlpatterns = [
     path("tenant", views.TenantView.as_view(), name="tenant"),
     path("tenant/settings", views.TenantSettingsView.as_view(), name="tenant-settings"),
     path("tenant/subscription", views.SubscriptionView.as_view(), name="tenant-subscription"),
+    path("tenant/billing-periods", views.BillingPeriodsView.as_view(), name="tenant-billing-periods"),
     path("tenant/subscription/change-requests", views.SubscriptionChangeRequestView.as_view(), name="subscription-change-request"),
     path("memberships", views.MembershipListView.as_view(), name="memberships"),
     path("memberships/<uuid:pk>", views.MembershipDetailView.as_view(), name="membership"),

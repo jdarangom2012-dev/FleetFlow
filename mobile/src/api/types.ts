@@ -28,8 +28,11 @@ export interface Entitlements {
   plan: string;
   plan_name: string;
   modules: string[];
-  subscription_status: "PRUEBA" | "ACTIVA" | "SUSPENDIDA" | "CANCELADA";
+  subscription_status: "PRUEBA" | "ACTIVA" | "PENDIENTE_PAGO" | "VENCIDA" | "SUSPENDIDA" | "CANCELADA";
   licenses: { used: number; max: number };
+  quotas?: Record<string, { limit: number; used: number; resets_at: string }>;
+  /** Cuándo los recibió ESTE teléfono (su propio reloj). Informativo: el servidor siempre decide. */
+  received_at?: string;
 }
 
 export interface PullChange {

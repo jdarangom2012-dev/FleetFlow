@@ -11,6 +11,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import Membership, MembershipRole, User
 from apps.core import context
+from apps.licensing import services as licensing
 from apps.licensing.models import Plan, Subscription, SubscriptionStatus
 from apps.tenancy.models import Tenant, TenantSettings
 
@@ -35,7 +36,7 @@ def ensure_catalog():
 
         from django.apps import apps as django_apps
 
-        import_module("apps.licensing.migrations.0002_seed_catalog").seed(django_apps, None)
+        import_module("apps.licensing.migrations.0004_catalogo_comercial").seed_catalog(django_apps)
 
 
 def make_tenant(name=None, plan="PROFESIONAL", max_vehicles=25, status=SubscriptionStatus.ACTIVE, ends_at=None):
@@ -51,6 +52,7 @@ def make_tenant(name=None, plan="PROFESIONAL", max_vehicles=25, status=Subscript
             max_vehicles=max_vehicles,
             starts_at=date.today() - timedelta(days=30),
             ends_at=ends_at,
+            unit_price_cop=licensing.list_price(Plan.objects.get(code=plan)),
         )
     return tenant
 

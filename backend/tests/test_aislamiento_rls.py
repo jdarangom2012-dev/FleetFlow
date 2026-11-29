@@ -47,6 +47,14 @@ TENANT_TABLES = [
     "expenses_advance",
     "expenses_settlement",
     "expenses_settlementline",
+    "licensing_modulewithdrawal",
+    "billing_billingperiod",
+    "billing_payment",
+    "billing_usagerecord",
+    "billing_promotionassignment",
+    "billing_discountrule",
+    "billing_discounttier",
+    "billing_promotion",
 ]
 
 

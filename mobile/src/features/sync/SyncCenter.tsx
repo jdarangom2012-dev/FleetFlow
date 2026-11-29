@@ -10,7 +10,7 @@ import { useTheme } from "../../ui/theme";
 const REVIEW_LABEL: Record<string, string> = {
   conflict: "Conflicto: alguien más cambió este registro",
   dead_letter: "Rechazado por el servidor",
-  held: "Retenido: la suscripción está suspendida",
+  held: "Retenido en el servidor: se aplicará cuando la empresa lo habilite",
 };
 
 type ReceiptRow = { id: string; status: string; attempts: number; last_error: string | null; amount_cop: number; category: string };

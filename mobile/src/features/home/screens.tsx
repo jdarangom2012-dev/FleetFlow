@@ -6,17 +6,18 @@ import { useTheme, type ThemeMode } from "../../ui/theme";
 
 export function HomeScreen({ userName, tenantName, entitlements, onReport }: { userName: string; tenantName: string; entitlements: Entitlements | null; onReport: () => void }) {
   const { c } = useTheme();
-  const suspended = entitlements?.subscription_status === "SUSPENDIDA";
+  const status = entitlements?.subscription_status;
+  const blocked = status === "SUSPENDIDA" || status === "VENCIDA";
   return (
     <Screen title="Inicio">
       <Card>
         <Text style={{ color: c["text-muted"] }}>Empresa</Text>
         <Text style={{ color: c.text, fontSize: 18, fontWeight: "700" }}>{tenantName}</Text>
-        <Text style={{ color: c["text-muted"], marginTop: 6 }}>Hola, {userName}. Tus servicios asignados aparecerán aquí desde el próximo sprint.</Text>
+        <Text style={{ color: c["text-muted"], marginTop: 6 }}>Hola, {userName}. Tus servicios asignados están en la pestaña Servicios.</Text>
       </Card>
-      {suspended ? (
+      {blocked ? (
         <Card>
-          <Text style={{ color: c.warning, fontWeight: "700" }}>⏸ Suscripción suspendida</Text>
+          <Text style={{ color: c.warning, fontWeight: "700" }}>{status === "VENCIDA" ? "⏸ Suscripción vencida" : "⏸ Suscripción suspendida"}</Text>
           <Text style={{ color: c.text, marginTop: 4 }}>Puedes seguir registrando. Lo que envíes se guarda en el servidor y se aplica cuando NautilusTech reactive la cuenta. Nada se borra.</Text>
         </Card>
       ) : null}

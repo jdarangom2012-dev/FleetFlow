@@ -12,6 +12,7 @@ class Category(models.TextChoices):
     SUPPORT_ACCESS = "SUPPORT_ACCESS", "Acceso de soporte"
     AUTH = "AUTH", "Autenticación"
     DATA = "DATA", "Datos de negocio"
+    BILLING = "BILLING", "Comercial y cobros"
 
 
 class Scope(models.TextChoices):

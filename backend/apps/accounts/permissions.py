@@ -14,6 +14,7 @@ MATRIX: dict[str, set[str]] = {
     "tenant_settings.edit": {R.OWNER},
     "subscription.view": {R.OWNER, R.ADMIN, R.FINANCE, R.AUDITOR},
     "subscription.request_change": {R.OWNER},
+    "billing.view": {R.OWNER, R.FINANCE, R.AUDITOR},  # estado de cuenta con NautilusTech
     "users.view": {R.OWNER, R.ADMIN},
     "users.invite": {R.OWNER, R.ADMIN},
     "users.change_roles": {R.OWNER, R.ADMIN},

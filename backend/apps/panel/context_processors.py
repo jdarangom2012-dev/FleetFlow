@@ -10,22 +10,22 @@ NAV = [
             ("Conductores", "panel:drivers", "fleet.view", "CORE", "Personas que conducen y su licencia."),
             ("Clientes", "panel:customers", "fleet.view", "CORE", "Quienes solicitan servicios."),
             ("Inspecciones", "panel:inspections", "inspection.view", "INSPECTIONS", "Hallazgos críticos que impiden salir."),
-            ("Mapa", None, None, "GPS", "Disponible en el Sprint 06 (plan Profesional)."),
+            ("Mapa", None, None, "GPS", "Disponible en el Sprint 07."),
         ],
     ),
     (
         "Finanzas",
         [
             ("Gastos", "panel:expenses", "expenses.view_all", "CORE", "Revisa, aprueba o rechaza los gastos."),
-            ("Anticipos", "panel:advances", "advances.view_all", "CORE", "Dinero entregado a conductores (no es costo)."),
+            ("Anticipos", "panel:advances", "advances.view_all", "SETTLEMENTS", "Dinero entregado a conductores (no es costo)."),
             (
                 "Liquidaciones",
                 "panel:settlements",
                 "settlements.view_all",
-                "CORE",
+                "SETTLEMENTS",
                 "Anticipos menos gastos aprobados por conductor y periodo.",
             ),
-            ("Reportes", None, None, "REPORTS", "Disponible en el Sprint 05."),
+            ("Reportes", None, None, "REPORTS", "Disponible en el Sprint 06."),
         ],
     ),
     (
@@ -59,6 +59,14 @@ NAV = [
 ]
 
 
+def _first_plan(module: str) -> str:
+    """Nombre del primer plan que habilita el módulo (para explicar el candado)."""
+    from apps.licensing.services import plans_with
+
+    plans = plans_with(module)
+    return plans[0].name if plans else ""
+
+
 def panel(request):
     roles = getattr(request, "roles", set())
     ent = getattr(request, "entitlements", None)
@@ -69,10 +77,21 @@ def panel(request):
         for label, url, action, module, help_text in items:
             if action and not can(roles, action):
                 continue
+            locked = ""
             if module and module not in modules:
-                continue
-            entries.append({"label": label, "url": url, "help": help_text, "soon": url is None})
+                if ent is None:
+                    continue
+                locked = _first_plan(module)
+                if not locked:
+                    continue
+            entries.append({"label": label, "url": url, "help": help_text, "soon": url is None, "locked": locked})
         if entries:
             nav.append({"group": group, "items": entries})
     theme = request.COOKIES.get("ff_theme", "auto")
-    return {"ff_nav": nav, "ff_theme": theme if theme in ("light", "dark", "auto") else "auto", "ff_entitlements": ent, "ff_roles": roles}
+    return {
+        "ff_nav": nav,
+        "ff_theme": theme if theme in ("light", "dark", "auto") else "auto",
+        "ff_entitlements": ent,
+        "ff_roles": roles,
+        "ff_actions": {a for a in ("billing.view",) if can(roles, a)},
+    }

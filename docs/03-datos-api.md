@@ -1,5 +1,5 @@
 # Modelo lógico y contrato API inicial
-Versión 0.3 (2026-11-29): modelo comercial de `06-modelo-comercial-licenciamiento.md` (ADR-024 propuesto). Versión 0.2 (2026-11-28). Detalle completo en `sprint-00/01-modelo-datos.md` y `sprint-00/03-contratos-api.md`.
+Versión 0.3 (2026-11-29): modelo comercial de `06-modelo-comercial-licenciamiento.md` (ADR-024). Versión 0.2 (2026-11-28). Detalle completo en `sprint-00/01-modelo-datos.md` y `sprint-00/03-contratos-api.md`.
 
 Todas las entidades empresariales: UUID, tenant_id, created_at, updated_at, version, deleted_at cuando proceda (obligatorio en entidades sincronizables). FK coherentes con tenant mediante constraints compuestos `(tenant_id, id)`. Índices tenant+fecha/estado; dinero entero COP (BIGINT), cantidades NUMERIC, nunca float. Auditoría append-only con actor, acción, objeto, cambios redactados, request_id, timestamp. Las entidades de plataforma (Plan, Module, Subscription) no llevan datos operativos de empresa.
 

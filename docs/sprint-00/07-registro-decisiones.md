@@ -37,13 +37,10 @@ Formato: fecha, decisión, alternativas consideradas, consecuencias, responsable
 ### Pendientes del modelo comercial (v0.3)
 | Decisión | Propuesta | Bloquea |
 |---|---|---|
-| Aprobar ADR-024 y las correcciones al catálogo construido (precios, nombre, reparto de módulos, estados) | Sí, en el Sprint 05 propuesto | Sprint 05 |
-| Anticipos y liquidaciones solo desde Profesional | Sí (matriz del documento 06); en Esencial quedan en lectura | Sprint 05 |
-| Eliminar el mínimo mensual de 25.000 COP por empresa | Sí: el documento 06 prohíbe cobrar por empresa | Sprint 05 |
-| Regla de tramos de los descuentos por volumen | Descuento por tramos marginales, o "nunca cobrar menos que el máximo del tramo anterior" | Activación de descuentos |
-| Periodo de gracia y vigencia de la prueba | 10 días de gracia; prueba de 30 días | Sprint 05 |
-| Precio de las suscripciones existentes al cambiar la lista | Respetar el precio pactado hasta la renovación | Sprint 05 |
-| Soporte plataforma sin acceso a montos | Sí (mínimo privilegio) | Sprint 05 |
+| **Cerrar los precios** con el margen y el equilibrio recalculados (`sprint-05/02-margen-equilibrio.md`) | Confirmar costos fijos y de soporte antes de cerrarlos | Publicación comercial |
+| Activar los descuentos por volumen (construidos, marginales e inactivos) | Decidir con el análisis económico | Publicación comercial |
+| Confirmar gracia (10 días), prueba (30 días) y plazo de pago (5 días) | Construidos y configurables en la consola | Publicación comercial |
+| Cómo y cuándo se renueva el precio pactado | Hoy se respeta hasta que el superadministrador lo cambie, con motivo | Publicación comercial |
 | Impuestos, prorrateo, pasarela y facturación electrónica DIAN | Pendientes de validación (doc 06 §12) | Sprint 11 |
 | Cuotas de IA y mapas por plan | Dimensionar con costos reales | Sprints 07 y 09 |
 | Texto de CLAUDE.md "Los precios … son propuestas" frente al documento 06 "Definido" | Que prevalezca el documento 06 para los precios; Juan decide si edita CLAUDE.md | Ninguno |

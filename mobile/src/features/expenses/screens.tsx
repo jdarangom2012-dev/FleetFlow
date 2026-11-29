@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
 
+import type { Entitlements } from "../../api/types";
 import type { SqlDb } from "../../db/types";
 import { Button, Card, Choice, Field, HelpButton, Screen } from "../../ui/components";
 import { useTheme } from "../../ui/theme";
+import { hasModule } from "../entitlements";
 import { listServices } from "../services/repository";
 import {
   addReceipt,
@@ -26,12 +28,15 @@ const STATUS: Record<string, { label: string; tone: "success" | "error" | "info"
   ANULADO: { label: "⊘ Anulado", tone: "text-muted" },
 };
 
-export function ExpensesScreen({ db, onNew }: { db: SqlDb; onNew: () => void }) {
+export function ExpensesScreen({ db, entitlements, onNew }: { db: SqlDb; entitlements: Entitlements | null; onNew: () => void }) {
   const { c } = useTheme();
   const items = listExpenses(db);
   const b = estimatedBalance(db);
+  // Anticipos: desde el plan Profesional. Si la empresa bajó de plan, lo ya recibido se sigue viendo.
+  const showBalance = hasModule(entitlements, "SETTLEMENTS", new Date()) || b.advances > 0;
   return (
     <Screen title="Gastos">
+      {showBalance ? (
       <Card>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <Text style={{ color: c.text, fontWeight: "700", flex: 1 }}>Saldo estimado: {formatCop(b.balance)}</Text>
@@ -44,6 +49,7 @@ export function ExpensesScreen({ db, onNew }: { db: SqlDb; onNew: () => void }) 
           Anticipos {formatCop(b.advances)} · Aprobados {formatCop(b.approved)} · Pendientes {formatCop(b.pending)}
         </Text>
       </Card>
+      ) : null}
       <Button label="+ Registrar gasto" onPress={onNew} testID="expense-new" />
       <FlatList
         data={items}

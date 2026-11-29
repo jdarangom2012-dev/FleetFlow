@@ -215,7 +215,7 @@ export function AppRoot() {
             }}
           />
         )}
-        {tab === "expenses" && <ExpensesScreen db={db} onNew={() => setTab("new-expense")} />}
+        {tab === "expenses" && <ExpensesScreen db={db} entitlements={engine.entitlements()} onNew={() => setTab("new-expense")} />}
         {tab === "new-expense" && (
           <ExpenseForm
             db={db}

@@ -36,6 +36,18 @@ class SubscriptionSuspended(BusinessError):
     title = "La suscripción está suspendida: puedes consultar y exportar; tus datos se conservan."
 
 
+class SubscriptionExpired(BusinessError):
+    status_code = status.HTTP_403_FORBIDDEN
+    default_code = "subscription_expired"
+    title = "La suscripción está vencida: puedes consultar y exportar; tus datos se conservan."
+
+
+class QuotaExceeded(BusinessError):
+    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+    default_code = "quota_exceeded"
+    title = "Se agotó la cuota de este mes. El registro manual sigue disponible."
+
+
 class LicenseLimitReached(BusinessError):
     status_code = status.HTTP_409_CONFLICT
     default_code = "license_limit_reached"

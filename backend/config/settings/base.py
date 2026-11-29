@@ -4,6 +4,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
+from celery.schedules import crontab
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent  # backend/
 REPO_DIR = BASE_DIR.parent
@@ -37,6 +38,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.tenancy",
     "apps.licensing",
+    "apps.billing",
     "apps.audit",
     "apps.fleet",
     "apps.dispatch",
@@ -199,6 +201,9 @@ CELERY_BROKER_URL = env("REDIS_URL", default="redis://127.0.0.1:6380/0")
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 CELERY_TASK_SERIALIZER = "json"
 CELERY_TIMEZONE = "America/Bogota"
+CELERY_BEAT_SCHEDULE = {
+    "billing-daily": {"task": "billing.run_daily", "schedule": crontab(hour=2, minute=15)},  # 2:15 a. m. en Colombia
+}
 
 LOGGING = {
     "version": 1,

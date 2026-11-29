@@ -69,6 +69,7 @@ class Command(BaseCommand):
                         ends_at=date.today() + timedelta(days=days),
                     )
                     licensing.save_subscription(sub, actor=admin, reason="Datos de demostración")
+        self._comercial(admin)
         tenant = Tenant.objects.none()
         with context.system_context():
             tenant = Tenant.objects.get(name=EMPRESAS[0][0])
@@ -96,6 +97,9 @@ class Command(BaseCommand):
         member("conductor@transportes-ejemplo.test", tenant, ["DRIVER"])
         member("auditor@transportes-ejemplo.test", tenant, ["AUDITOR"])
         member("conductor@viajes-ficticios.test", suspended, ["DRIVER"])
+        with context.system_context():
+            esencial = Tenant.objects.get(name=EMPRESAS[1][0])
+        member("dueno@rutas-demo.test", esencial, ["OWNER"], mfa=True)
 
         self._flota(tenant)
         self._finanzas(tenant)
@@ -104,6 +108,29 @@ class Command(BaseCommand):
         out.mkdir(exist_ok=True)
         Path(out / "credenciales.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
         self.stdout.write(self.style.SUCCESS(f"Datos ficticios listos. Credenciales en {out / 'credenciales.txt'} (ignorado por Git)."))
+
+    def _comercial(self, admin):
+        """Sprint 05: cobro ficticio de la empresa demo (un mes pagado y el actual emitido) y una cuota de ejemplo."""
+        from apps.billing import services as billing
+        from apps.billing.models import BillingPeriod, Metric, UsageQuota
+
+        with context.platform_context(user_id=admin.pk):
+            sub = Subscription.objects.select_related("plan").get(tenant__name=EMPRESAS[0][0])
+            if not BillingPeriod.objects.filter(subscription=sub).exists():
+                sub.billing_starts_at = billing.add_months(date.today(), -1)
+                licensing.save_subscription(sub, actor=admin, reason="Inicio de cobro de demostración")
+                first = billing.issue_periods(sub)[0]
+                billing.register_payment(
+                    period=first,
+                    amount_cop=first.net_cop,
+                    paid_at=date.today() - timedelta(days=25),
+                    method="TRANSFERENCIA",
+                    reference="DEMO-0001",
+                    actor=admin,
+                )
+            UsageQuota.objects.get_or_create(
+                plan=Plan.objects.get(code="INTELIGENTE"), metric=Metric.OCR, defaults={"limit_per_vehicle": 30}
+            )
 
     def _flota(self, tenant):
         """Sprint 03: vehículos, conductores vinculados, clientes y servicios ficticios."""
