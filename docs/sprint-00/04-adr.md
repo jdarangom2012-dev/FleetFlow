@@ -1,0 +1,92 @@
+# Sprint 00 — Registro de decisiones de arquitectura (ADR)
+
+v0.2 (2026-11-28): ADR-002 y ADR-010 ajustados; nuevos ADR-013 a ADR-016 por requisitos obligatorios de CLAUDE.md.
+
+Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. Fecha de todas: 2026-11-28. Responsable de aprobar: Juan (NautilusTech). Estado inicial: **Propuesta**. Aprobaciones de Juan del 2026-11-29 en `07-registro-decisiones.md`; la tabla siguiente resume el estado vigente.
+
+| ADR | Estado |
+|---|---|
+| 001–007, 010, 012 | Aceptado como baseline (aprobación del arranque de Sprint 01, 2026-11-29) |
+| 002 (Django 5.2 LTS), 013, 014, 015, 016 | **Aceptado** 2026-11-29 |
+| 008 Mapas, 009 IA, 011 Privacidad | Pendiente (proveedor / revisión jurídica) |
+| 017 Stack obligatorio y versiones | **Aceptado** (exigido por CLAUDE.md) |
+
+## ADR-001 Monolito modular Django
+- **Contexto**: equipo pequeño, MVP, multiempresa estricta.
+- **Decisión**: un proyecto Django con apps `tenancy, accounts, fleet, dispatch, expenses, maintenance, tracking, sync, billing, ai, audit, notifications`; sin microservicios.
+- **Alternativas**: microservicios (complejidad operativa), FastAPI (menos baterías incluidas para admin/auth).
+- **Consecuencias**: despliegue simple; límites entre apps se cuidan con servicios de dominio y pruebas de importación.
+
+## ADR-002 Versiones y lockfiles
+- **Contexto v0.2**: django-jazzmin 3.0.5 (última, 2026-11-28) declara soporte oficial para Django 4.2, 5.0, 5.1, 5.2 y 6.0; **no declara 6.1**. Al ser obligatorio Jazzmin, la versión de Django queda condicionada.
+- **Decisión**: Python 3.12 (en contenedor `python:3.12-slim`), **Django 5.2 LTS** (soporte de seguridad hasta abril de 2028; alternativa 6.0.x si se prefiere, con fin de soporte más cercano), DRF 3.18.x, django-jazzmin 3.0.x, django-otp, Celery 5.7.x, Channels 4.3.x, PostgreSQL 16 + PostGIS 3.x, Redis 7.x; Expo SDK 58 / RN 0.88, TypeScript estricto. Lockfiles: `uv.lock` (o `requirements.txt` con hashes vía pip-tools) y `package-lock.json`.
+- **Condición**: Sprint 01 empieza con un spike que verifica compatibilidad DRF↔Django 5.2, Jazzmin (incluido tema oscuro y estáticos locales sin CDN), drf-spectacular, GeoDjango y expo-sqlite+SQLCipher; si alguna falla, se baja a la última combinación compatible y se actualiza este ADR.
+- **Consecuencias**: el `python` del PATH del equipo (MSYS2 3.14) no se usa.
+
+## ADR-003 Entorno local en Docker Compose
+- **Decisión**: `postgis/postgis:16-3.x`, `redis:7`, `web` (Django), `worker` (Celery), `beat`, `channels` en Compose. Puerto de Postgres del contenedor publicado en **5433** para no chocar con el PostgreSQL 16 nativo.
+- **Alternativas**: instalar PostGIS/GDAL nativo en Windows (frágil).
+- **Consecuencias**: Docker Desktop debe estar corriendo; consumo de RAM a vigilar con el emulador.
+
+## ADR-004 Aislamiento multiempresa
+- **Decisión**: esquema compartido con `tenant_id`; tres capas: (1) FK compuestas `(tenant_id, id)`, (2) managers/querysets que exigen tenant y fallan si falta, (3) **RLS de PostgreSQL** con `SET LOCAL app.tenant_id` por transacción, usuario de BD sin `BYPASSRLS`. Tareas Celery, caché (prefijo por tenant), WebSocket (grupo por tenant), exportaciones y archivos (prefijo `tenants/{id}/`) llevan tenant explícito. La consola Jazzmin usa un rol de BD distinto, limitado a tablas de plataforma y a la vista agregada `platform_tenant_usage`.
+- **Alternativas**: esquema por empresa (django-tenants) — migraciones lentas con muchas empresas; base por empresa — costo.
+- **Consecuencias**: algo más de complejidad en migraciones; aislamiento verificable con pruebas A↔B.
+
+## ADR-005 Autenticación
+- **Decisión**: Web: sesión Django, cookie HttpOnly/Secure/SameSite=Lax, CSRF, MFA TOTP obligatorio para Dueño/Admin/Financiero. Móvil: access token 15 min + refresh rotativo con detección de reuso, en SecureStore (nunca en SQLite). Hash Argon2. Login offline solo con sesión previa y dentro de `offline_login_hours` (72 h propuesto), desbloqueo local con biometría/PIN.
+- **Consecuencias**: revocación offline no es instantánea (riesgo aceptado y documentado).
+
+## ADR-006 Sincronización offline-first
+- **Decisión**: outbox SQLite transaccional + `/sync/push` idempotente + `/sync/pull` por `ChangeLog` con cursor opaco firmado; una base SQLite por (usuario, empresa). Conflictos: maestros y asignación → servidor gana y la versión local se conserva para revisión; financieros → revisión humana siempre.
+- **Alternativas**: PowerSync/WatermelonDB/ElectricSQL (dependencia externa y costo; posible revisión futura).
+- **Consecuencias**: mayor código propio, control total sobre reglas financieras y multiempresa.
+
+## ADR-007 GPS: motor propio, sin Traccar inicialmente
+- **Decisión**: puntos desde la app (expo-location + task-manager, foreground service en Android) hacia `/tracking/batch`; PostGIS particionado. Traccar solo si se integra hardware GPS dedicado.
+- **Consecuencias**: no se duplica motor; la calidad depende del teléfono (documentado como no antirrobo).
+
+## ADR-008 Mapas
+- **Decisión**: MapLibre (web y móvil) con proveedor de tiles comercial a elegir tras cotizar (MapTiler, Stadia, u OpenMapTiles propio). Prohibido usar tiles públicos de OSM en producción.
+- **Estado**: **Pendiente de decisión** (costos).
+
+## ADR-009 IA (voz, OCR, extracción)
+- **Decisión**: interfaz de adaptadores `SpeechToText`, `ReceiptOCR`, `ExpenseExtractor` con salida JSON schema estricta; proveedor elegido por costo/calidad en es-CO medidos en Sprint 07. Confirmación humana obligatoria; asistente solo con herramientas de consulta predefinidas.
+- **Estado**: **Pendiente** de proveedor.
+
+## ADR-010 Panel empresarial con Django templates + HTMX + Tailwind
+- **Decisión**: panel empresarial (`/app/`) server-rendered, independiente del Django Admin, (HTMX, Alpine mínimo si hace falta), Tailwind con build local, iconos Lucide, fuentes empaquetadas localmente. Mapa como isla JS con MapLibre.
+- **Alternativas**: SPA React (duplicaría lógica de permisos y doble stack de UI).
+
+## ADR-011 Privacidad y retención
+- **Decisión**: minimización (pasajeros: solo número y referencia), GPS solo durante servicio/jornada autorizada, retención configurable (GPS 90 d, audio 7 d tras confirmar), logs sin tokens ni audio.
+- **Estado**: **Pendiente revisión jurídica** (Ley 1581/2012). No se afirmará cumplimiento certificado.
+
+## ADR-012 Almacenamiento de archivos
+- **Decisión**: S3 compatible privado (MinIO en desarrollo), URLs firmadas de corta vida, verificación sha256/MIME/tamaño, escaneo antimalware antes de `VERIFICADO`.
+
+## ADR-013 Superadministración con Django Admin + django-jazzmin (obligatorio)
+- **Contexto**: `CLAUDE.md` exige que solo el Superadministrador de NautilusTech gestione empresas, planes, licencias y suscripciones, mediante Django Admin con Jazzmin y marca FleetFlow AI.
+- **Decisión**: consola en prefijo configurable (`/nt-admin/` por defecto) solo para `is_staff`; MFA obligatorio (django-otp TOTP), sesión 30 min, rate limit, IP allowlist opcional; registra únicamente modelos de plataforma; acciones con motivo y confirmación; personalización con `JAZZMIN_SETTINGS`/`JAZZMIN_UI_TWEAKS`, CSS de la paleta y plantillas propias para tooltips accesibles; etiqueta de entorno visible. Grupos: "Superadministrador" y "Soporte (solo lectura)".
+- **Alternativas**: consola propia en HTMX (más trabajo, sin necesidad), django-unfold (no cumple el requisito).
+- **Consecuencias**: Jazzmin condiciona la versión de Django (ADR-002); actualizaciones de Jazzmin se prueban en staging; se agregan pruebas que garantizan que ningún usuario de empresa entra a la consola.
+
+## ADR-014 Licenciamiento por cantidad de vehículos
+- **Decisión**: `Subscription.max_vehicles` por empresa; ocupan licencia los vehículos no eliminados en ACTIVO o TALLER. Validación en dos capas: servicio de dominio con `SELECT … FOR UPDATE` sobre la suscripción y trigger PostgreSQL que repite la verificación. Vehículos solo se crean/reactivan en línea; no son sincronizables. Reducir el límite no afecta vehículos existentes. Facturación sobre licencias contratadas.
+- **Alternativas**: contador en Redis (no transaccional con la BD), `SERIALIZABLE` global (más reintentos), validar solo en la app (inseguro).
+- **Consecuencias**: altas de vehículos de una misma empresa se serializan (volumen bajo, aceptable). **Aceptado 2026-11-29**: INACTIVO libera cupo; reducir el límite solo bloquea nuevas altas.
+
+## ADR-015 Módulos por plan
+- **Decisión**: catálogo `Module` + `PlanModule`; verificación en backend (`RequiresModule`) en API, panel, sync, Celery, WebSocket y exportaciones; la app recibe `entitlements` en bootstrap/pull y solo los usa para ocultar opciones. Sin excepciones por empresa en el MVP (posible "complemento" futuro mediante ADR).
+- **Consecuencias**: cada módulo nuevo declara su código y pruebas de plan.
+
+## ADR-016 Suspensión sin pérdida de datos
+- **Decisión**: suspensión = solo lectura/exportación; nada se borra. Eventos de sync recibidos durante la suspensión se guardan como `held` (payload íntegro) y se aplican al reactivar con las mismas validaciones; los fallidos van a revisión. El dispositivo nunca borra pendientes por suspensión.
+- **Alternativas**: rechazar con `retry` y dejar los datos solo en el dispositivo (riesgo de pérdida si el teléfono se daña o se cierra sesión).
+- **Estado**: **Aceptado** 2026-11-29.
+
+## ADR-017 Stack obligatorio y restricciones (CLAUDE.md)
+- **Contexto**: el 2026-11-29 `CLAUDE.md` fijó el stack tecnológico y las restricciones obligatorias.
+- **Decisión**: adoptar íntegramente la tabla de stack de `02-arquitectura.md`, con las versiones verificadas en `08-versiones.md`. Lo siguiente queda prohibido sin autorización: sustituir tecnologías, crear microservicios y contratar servicios de pago. Habrá tres ambientes: desarrollo, pruebas y producción. Las pruebas usan pytest + pytest-django (backend), Jest + RNTL (móvil) y Playwright (E2E web).
+- **Consecuencias**: el trabajo con Tailwind en Windows usa el binario standalone mediante django-tailwind-cli, sin Node en producción. Para el CI local se usa el mismo contenedor que en el resto del equipo.
+- **Estado**: Aceptado.

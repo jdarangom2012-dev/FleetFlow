@@ -1,0 +1,147 @@
+# Sprint 00 — Contratos API base (v1)
+
+Estado: **propuesta** · v0.2 (2026-11-28): licencias, planes, suspensión, invitaciones. Esqueleto OpenAPI en `openapi-base.yaml`. Según `03-datos-api.md`, cada módulo debe tener esquemas exactos y ejemplos aprobados **antes** de implementarse; aquí se fijan las convenciones y los contratos transversales (auth, errores, sync).
+
+## 1. Convenciones
+
+- Base: `/api/v1`. JSON UTF-8. Fechas ISO 8601 con zona (`2026-11-28T15:04:05Z`). Dinero en enteros COP (`"amount_cop": 120000`).
+- **Contexto de empresa**: encabezado `X-Tenant-ID` obligatorio en todo endpoint empresarial; el servidor valida membresía activa. Un ID de otra empresa responde **404** (no 403) para no revelar existencia.
+- **Autenticación**: móvil `Authorization: Bearer <access>` (vida 15 min) + refresh rotativo (detección de reutilización revoca la familia). Web: sesión Django + CSRF (ADR-005).
+- **Concurrencia**: `version` en cada recurso; `PATCH` requiere `If-Match: <version>` o campo `version`; desajuste → **409** `version_conflict` con la versión del servidor.
+- **Idempotencia**: `POST` de creación acepta `Idempotency-Key` (UUID) o `id` generado por el cliente.
+- **Paginación**: cursor (`?cursor=…&limit=50`, máx. 200) → `{ "results": [], "next": "…" }`. Filtros explícitos por recurso; orden `?ordering=`.
+- **Límites**: 429 con `Retry-After`.
+- **Errores** (estilo RFC 7807):
+
+```json
+{
+  "type": "https://fleetflow.example/errors/validation",
+  "title": "Datos inválidos",
+  "status": 422,
+  "code": "validation_error",
+  "errors": [{ "field": "odometer_end", "code": "lt_start", "message": "El odómetro final debe ser mayor o igual al inicial." }],
+  "request_id": "01JF…"
+}
+```
+
+Códigos: 400 malformado · 401 no autenticado · 403 sin permiso · 404 inexistente u otra empresa · 409 conflicto de versión/estado · 422 validación · 429 límite · 5xx servidor.
+
+Códigos de negocio de licenciamiento y plan (campo `code`):
+
+| HTTP | code | Cuándo | Ayuda mostrada |
+|---|---|---|---|
+| 409 | `license_limit_reached` | Alta o reactivación de vehículo sin cupo | "Tu empresa usa 25 de 25 licencias. Inactiva un vehículo o solicita más licencias a NautilusTech." (incluye `used`, `max`) |
+| 403 | `module_not_in_plan` | Operación de un módulo no incluido | "Esta función no está incluida en tu plan." (incluye `module`) |
+| 403 | `subscription_suspended` | Escritura con suscripción suspendida | "La suscripción está suspendida: puedes consultar y exportar; tus datos se conservan." |
+| 403 | `subscription_expired` | Fuera de vigencia | Igual a suspendida |
+| 422 | `not_syncable_offline` | Entidad que consume licencia enviada por `/sync/push` | "Los vehículos se registran en línea desde el panel." |
+
+**Alcance de la API**: la API **no expone** operaciones de plataforma (crear empresa, plan, licencias, estado de suscripción). Estas solo existen en la consola Django Admin + Jazzmin. **No hay endpoint de registro público** (`/auth/register`, `/signup` → 404).
+
+## 2. Catálogo de endpoints
+
+| Grupo | Endpoints |
+|---|---|
+| Auth | `POST /auth/login` · `POST /auth/mfa/verify` · `POST /auth/refresh` · `POST /auth/logout` · `POST /auth/password/forgot` · `POST /auth/password/reset` · `GET /auth/invitations/{token}` · `POST /auth/invitations/{token}/accept` · `GET /me` · `GET /me/tenants` (roles, plan, módulos, estado de suscripción, licencias usadas/máximas) |
+| Empresa | `GET/PATCH /tenant` · `GET/PATCH /tenant/settings` · `GET /tenant/subscription` (solo lectura) · `POST /tenant/subscription/change-requests` (solicitud a NautilusTech, no modifica) · `GET/POST /memberships` · `PATCH/DELETE /memberships/{id}` · `GET/POST /invitations` · `POST /invitations/{id}/revoke` · `GET/POST /support-access` · `POST /support-access/{id}/revoke` |
+| Dispositivos | `POST /devices/register` · `GET /devices` · `POST /devices/{id}/revoke` |
+| Vehículos | CRUD `/vehicles` (POST y reactivación sujetas a licencia) · `POST /vehicles/{id}/activate` · `POST /vehicles/{id}/deactivate` · `GET /vehicles/license-usage` → `{used, max, available}` |
+| Maestros (CRUD) | `/drivers` · `/customers` · `/cost-centers` · `/tariffs` · `/vendors` · `/expense-categories` · `/inspection-templates` |
+| Servicios | CRUD `/services` · `POST /services/{id}/transition` · `POST /services/{id}/assign` · `GET/POST /services/{id}/stops` · `POST /services/{id}/share` · `POST /share-tokens/{id}/revoke` |
+| Viajes | `GET /trips` · `GET /trips/{id}` · `POST /trips/{id}/odometer-correction` |
+| Gastos | CRUD `/expenses` (sin DELETE de aprobados) · `POST /expenses/{id}/submit\|approve\|reject\|reverse\|void` · `GET /expenses/duplicates` |
+| Anticipos / liquidaciones | CRUD `/advances` · `POST /advances/{id}/void` · CRUD `/settlements` · `POST /settlements/{id}/submit\|close\|void` |
+| Operación | CRUD `/documents` · `/maintenance-plans` · `/maintenance-orders` · `/inspections` · `POST /inspections/{id}/resolve` · CRUD `/incidents` |
+| Tracking | `POST /tracking/batch` · `GET /tracking/latest` · `GET /tracking/history?vehicle=&from=&to=` · CRUD `/geofences` · `GET /geofence-events` |
+| Archivos | `POST /attachments/init` → URL firmada · `POST /attachments/{id}/complete` (servidor verifica sha256, MIME y tamaño) |
+| IA | `POST /ai/extract` (asíncrono → `AIJob`) · `GET /ai/jobs/{id}` · `POST /assistant/query` (herramientas predefinidas, solo lectura) |
+| Reportes | `GET /dashboard?from=&to=&vehicle=` · `GET /reports/{type}` · `POST /exports` → job · `GET /exports/{id}` |
+| Sync | `GET /sync/bootstrap` · `POST /sync/push` · `GET /sync/pull?cursor=` |
+| Público | `GET /public/tracking/{token}` (sin auth, rate limit, sin historial) |
+| Billing | `GET /billing/subscription` · `GET /billing/invoices` · `POST /billing/webhooks/{provider}` (firma + idempotencia por `provider_event_id`) |
+| Tiempo real | `WS /ws/fleet?ticket=` (ticket de un solo uso 60 s, ligado a tenant y usuario) |
+| Salud | `GET /health/live` · `GET /health/ready` (sin auth, sin datos) |
+
+## 3. Contrato de sincronización (transversal, obligatorio)
+
+### `POST /sync/push`
+Request (máx. 100 eventos; GPS va por `/tracking/batch`):
+```json
+{
+  "device_id": "0193…",
+  "events": [{
+    "event_id": "0193a…",
+    "entity": "expense",
+    "entity_id": "0193b…",
+    "operation": "create",
+    "base_version": null,
+    "schema_version": 1,
+    "occurred_at": "2026-11-28T14:02:11Z",
+    "payload": { "vehicle_id": "…", "category": "COMBUSTIBLE", "amount_cop": 120000 }
+  }]
+}
+```
+Response 200 (resultado por evento; un error no bloquea los demás):
+```json
+{
+  "results": [
+    { "event_id": "0193a…", "status": "acked", "entity_version": 1 },
+    { "event_id": "0193c…", "status": "conflict", "server_version": 4, "server_record": { } },
+    { "event_id": "0193d…", "status": "rejected", "code": "permission_denied" },
+    { "event_id": "0193e…", "status": "retry", "code": "dependency_missing", "retry_after_s": 30 },
+    { "event_id": "0193f…", "status": "held", "code": "subscription_suspended" }
+  ]
+}
+```
+Reglas: `UNIQUE(tenant_id, event_id)`; reenvío con mismo hash devuelve el resultado guardado; mismo id con hash distinto → `rejected/payload_mismatch`; ACK solo tras commit; gastos/anticipos/liquidaciones nunca last-write-wins. `held`: el servidor guardó el evento íntegro pero no lo aplicó porque la suscripción está suspendida; el dispositivo conserva su copia marcada como retenida y el pull posterior informa cuando se aplica. Eventos de un módulo no incluido en el plan: aceptados si `occurred_at` es anterior al cambio de plan; si no, `rejected/module_not_in_plan` y quedan visibles en el centro de sincronización (no se borran). Entidad `vehicle` → `rejected/not_syncable_offline`.
+
+`GET /sync/bootstrap` y `GET /sync/pull` incluyen un bloque `entitlements`:
+```json
+{ "entitlements": { "plan": "PROFESIONAL", "modules": ["CORE","INSPECTIONS","DOCUMENTS","REPORTS","GPS","GEOFENCES","MAINTENANCE","PASSENGER_LINK"],
+  "subscription_status": "ACTIVA", "licenses": { "used": 18, "max": 25 } } }
+```
+
+## 3b. Alta de vehículo con licencia (`POST /vehicles`)
+```json
+{ "id": "0193…", "plate": "ABC123", "type": "VAN", "capacity": 15, "status": "ACTIVO" }
+```
+201 → vehículo creado (`license_usage` actualizado en la respuesta). 409 `license_limit_reached`:
+```json
+{ "type": "https://fleetflow.example/errors/license-limit", "title": "Límite de licencias alcanzado", "status": 409,
+  "code": "license_limit_reached", "used": 25, "max": 25, "request_id": "01JF…" }
+```
+Idempotente por `id`: repetir la misma solicitud devuelve el vehículo ya creado sin consumir otro cupo.
+
+### `GET /sync/pull?cursor=…&limit=500`
+```json
+{ "changes": [{ "entity": "service", "id": "…", "version": 7, "op": "upsert", "data": { } },
+              { "entity": "expense", "id": "…", "version": 3, "op": "delete" }],
+  "cursor": "opaco-firmado", "has_more": true }
+```
+El cliente aplica cambios y guarda el cursor en la misma transacción SQLite.
+
+### `GET /sync/bootstrap`
+Snapshot paginado consistente (mismo `snapshot_cursor` en todas las páginas); al terminar, el cliente continúa con `pull` desde ese cursor. No borra outbox.
+
+### `POST /tracking/batch`
+Hasta 500 puntos con `id` UUID del cliente; idempotente por id; coordenadas inválidas se descartan con motivo; respuesta `{accepted, duplicated, rejected[]}`.
+
+## 4. Transiciones de servicio (`POST /services/{id}/transition`)
+```json
+{ "to": "EN_CAMINO", "version": 5, "occurred_at": "…", "odometer_km": 45230, "reason": null }
+```
+Matriz válida: BORRADOR→PROGRAMADO; PROGRAMADO→ASIGNADO (vía `/assign`); ASIGNADO→EN_CAMINO (requiere inspección sin crítico abierto); EN_CAMINO→RECOGIDO; RECOGIDO→FINALIZADO (requiere odómetro final ≥ inicial); cualquiera salvo FINALIZADO→CANCELADO (motivo obligatorio). Otras → 409 `invalid_transition`.
+
+## 5. Operaciones de la consola de superadministración (no API)
+Implementadas como `ModelAdmin` y acciones de Django Admin + Jazzmin; cada una en transacción, con motivo obligatorio, `SubscriptionChange` y `AuditEvent` (categoría LICENSE, SUBSCRIPTION o ADMIN_ACCESS).
+
+| Operación | Validaciones | Efecto |
+|---|---|---|
+| Crear empresa | nombre obligatorio, NIT único si se informa, zona horaria | Tenant + TenantSettings por defecto + Subscription en PRUEBA o ACTIVA |
+| Asignar / cambiar plan | plan ACTIVO | Módulos nuevos efectivos de inmediato; datos de módulos retirados quedan en lectura |
+| Fijar máximo de vehículos | entero ≥ 0; si es menor que el uso actual, confirmación explícita | No altera vehículos; bloquea altas hasta estar bajo el límite |
+| Modificar vigencia | `ends_at` > `starts_at` | Al vencer, tarea diaria pasa a SUSPENDIDA con motivo "vencimiento" |
+| Suspender | motivo obligatorio; confirmación con resumen de impacto | Solo lectura; sync `held`; no borra nada |
+| Reactivar | suscripción vigente | Aplica eventos `held` en orden mediante tarea Celery |
+| Cancelar | confirmación doble | Inicia retención contractual; no borra |
+| Invitar Dueño inicial | email válido, sin cuenta staff con ese email | Invitation OWNER_INICIAL, correo con enlace de un solo uso |

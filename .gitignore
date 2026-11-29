@@ -1,0 +1,29 @@
+# Secretos y entornos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+# Herramientas
+.idea/
+.vscode/
+*.log
+# Copias locales de trabajo
+_respaldo/
+backend/staticfiles/
+backend/media/

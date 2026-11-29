@@ -1,0 +1,2 @@
+# FleetFlow AI | Documentación inicial v0.1
+Extraer el ZIP en D:\Obras\FleetFlow (evitar carpeta duplicada). Abrir Claude Code en esa ruta y pedir: «Lee CLAUDE.md y todos los documentos; ejecuta únicamente Sprint 00 y entrega informe de hallazgos». No hay código productivo en este paquete. Los prototipos HTML son ilustrativos, sin backend. Abrir docs/manual.html en navegador. Revisar decisiones pendientes antes de contratar servicios.

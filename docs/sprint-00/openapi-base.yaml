@@ -1,0 +1,311 @@
+openapi: 3.1.0
+info:
+  title: FleetFlow AI API
+  version: 0.2.0-draft
+  description: >
+    Esqueleto base del Sprint 00 (propuesta). En Sprint 01 se generará desde el código
+    (drf-spectacular) y se versionará; este archivo fija convenciones transversales.
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Desarrollo local
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+    sessionCookie: { type: apiKey, in: cookie, name: sessionid }
+  parameters:
+    TenantHeader:
+      name: X-Tenant-ID
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code, request_id]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              code: { type: string }
+              message: { type: string }
+        request_id: { type: string }
+    MoneyCOP:
+      type: integer
+      minimum: 0
+      description: Valor en pesos colombianos enteros.
+    BaseRecord:
+      type: object
+      required: [id, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SyncEvent:
+      type: object
+      required: [event_id, entity, entity_id, operation, schema_version, occurred_at, payload]
+      properties:
+        event_id: { type: string, format: uuid }
+        entity: { type: string, enum: [service_transition, trip, expense, fuel_detail, attachment, inspection, incident, stop] }
+        entity_id: { type: string, format: uuid }
+        operation: { type: string, enum: [create, update, delete, transition] }
+        base_version: { type: [integer, "null"] }
+        schema_version: { type: integer }
+        occurred_at: { type: string, format: date-time }
+        payload: { type: object }
+    SyncPushRequest:
+      type: object
+      required: [device_id, events]
+      properties:
+        device_id: { type: string, format: uuid }
+        events:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/SyncEvent' }
+    SyncResult:
+      type: object
+      required: [event_id, status]
+      properties:
+        event_id: { type: string, format: uuid }
+        status: { type: string, enum: [acked, held, retry, conflict, rejected] }
+        code: { type: string }
+        entity_version: { type: integer }
+        server_version: { type: integer }
+        server_record: { type: object }
+        retry_after_s: { type: integer }
+    SyncPullResponse:
+      type: object
+      required: [changes, cursor, has_more]
+      properties:
+        changes:
+          type: array
+          items:
+            type: object
+            required: [entity, id, version, op]
+            properties:
+              entity: { type: string }
+              id: { type: string, format: uuid }
+              version: { type: integer }
+              op: { type: string, enum: [upsert, delete] }
+              data: { type: object }
+        cursor: { type: string }
+        has_more: { type: boolean }
+        entitlements: { $ref: '#/components/schemas/Entitlements' }
+    Entitlements:
+      type: object
+      required: [plan, modules, subscription_status, licenses]
+      properties:
+        plan: { type: string, enum: [ESENCIAL, PROFESIONAL, INTELIGENTE] }
+        modules:
+          type: array
+          items: { type: string, enum: [CORE, INSPECTIONS, DOCUMENTS, REPORTS, GPS, GEOFENCES, MAINTENANCE, PASSENGER_LINK, VOICE, OCR, ASSISTANT] }
+        subscription_status: { type: string, enum: [PRUEBA, ACTIVA, SUSPENDIDA, CANCELADA] }
+        licenses:
+          type: object
+          required: [used, max]
+          properties:
+            used: { type: integer, minimum: 0 }
+            max: { type: integer, minimum: 0 }
+    LicenseLimitProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [used, max]
+          properties:
+            code: { const: license_limit_reached }
+            used: { type: integer }
+            max: { type: integer }
+    VehicleCreate:
+      type: object
+      required: [id, plate, type, capacity]
+      properties:
+        id: { type: string, format: uuid, description: Generado por el cliente; hace la operación idempotente. }
+        plate: { type: string, maxLength: 10 }
+        type: { type: string }
+        capacity: { type: integer, minimum: 1 }
+        status: { type: string, enum: [ACTIVO, TALLER, INACTIVO], default: ACTIVO }
+    ServiceTransition:
+      type: object
+      required: [to, version, occurred_at]
+      properties:
+        to: { type: string, enum: [PROGRAMADO, EN_CAMINO, RECOGIDO, FINALIZADO, CANCELADO] }
+        version: { type: integer }
+        occurred_at: { type: string, format: date-time }
+        odometer_km: { type: integer, minimum: 0 }
+        reason: { type: [string, "null"], maxLength: 500 }
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+paths:
+  /auth/login:
+    post:
+      security: []
+      summary: Inicio de sesión (requiere red la primera vez)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+                device_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Tokens o reto MFA }
+        '401': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /auth/invitations/{token}/accept:
+    post:
+      security: []
+      summary: Aceptar invitación (única vía de alta; no hay registro público)
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                full_name: { type: string }
+                password: { type: string, format: password }
+      responses:
+        '200': { description: Cuenta activada; requiere configurar MFA si el rol lo exige }
+        '410': { $ref: '#/components/responses/Problem' }
+  /me/tenants:
+    get:
+      summary: Empresas a las que pertenece el usuario, con roles y derechos de uso
+      responses:
+        '200':
+          description: Membresías activas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    tenant_id: { type: string, format: uuid }
+                    name: { type: string }
+                    roles: { type: array, items: { type: string, enum: [OWNER, ADMIN, DISPATCHER, FINANCE, DRIVER, AUDITOR] } }
+                    entitlements: { $ref: '#/components/schemas/Entitlements' }
+  /vehicles:
+    post:
+      summary: Registrar vehículo (consume una licencia; validación transaccional)
+      parameters: [{ $ref: '#/components/parameters/TenantHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VehicleCreate' }
+      responses:
+        '201': { description: Vehículo creado }
+        '200': { description: Reintento idempotente; devuelve el vehículo ya creado }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409':
+          description: Límite de licencias alcanzado o conflicto
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/LicenseLimitProblem' }
+  /vehicles/license-usage:
+    get:
+      summary: Licencias usadas y contratadas
+      parameters: [{ $ref: '#/components/parameters/TenantHeader' }]
+      responses:
+        '200':
+          description: Uso de licencias
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  used: { type: integer }
+                  max: { type: integer }
+                  available: { type: integer }
+  /tenant/subscription:
+    get:
+      summary: Suscripción de la empresa (solo lectura; se modifica solo en la consola NautilusTech)
+      parameters: [{ $ref: '#/components/parameters/TenantHeader' }]
+      responses:
+        '200': { description: Plan, módulos, estado, vigencia y licencias }
+  /sync/push:
+    post:
+      summary: Envío por lotes del outbox del dispositivo
+      parameters: [{ $ref: '#/components/parameters/TenantHeader' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SyncPushRequest' }
+      responses:
+        '200':
+          description: Resultado individual por evento
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items: { $ref: '#/components/schemas/SyncResult' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+  /sync/pull:
+    get:
+      summary: Cambios incrementales desde un cursor opaco
+      parameters:
+        - { $ref: '#/components/parameters/TenantHeader' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Cambios y nuevo cursor
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncPullResponse' }
+  /services/{id}/transition:
+    post:
+      summary: Transición de estado validada en servidor
+      parameters:
+        - { $ref: '#/components/parameters/TenantHeader' }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceTransition' }
+      responses:
+        '200': { description: Servicio actualizado }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /health/live:
+    get:
+      security: []
+      summary: Liveness
+      responses:
+        '200': { description: OK }

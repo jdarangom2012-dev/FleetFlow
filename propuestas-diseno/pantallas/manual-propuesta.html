@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FleetFlow AI · Pantallas propuestas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root, :root[data-theme="light"] {
+  --ff-navy: #102B3F;          /* marca, encabezados, sidebar */
+  --ff-bg: #F5F7FA;            /* fondo de la app */
+  --ff-surface: #FFFFFF;       /* tarjetas, hojas, inputs */
+  --ff-surface-2: #EDF1F5;     /* filas alternas, chips inactivos */
+  --ff-text: #172B3A;          /* 13.6:1 sobre bg */
+  --ff-text-muted: #526575;    /* 5.6:1 sobre bg */
+  --ff-divider: #DCE4EA;       /* SOLO separadores decorativos */
+  --ff-border-control: #7A8D9C;/* NUEVO: borde de inputs/checkbox, 3.2:1 */
+  --ff-primary: #087F5B;       /* botones primarios; texto blanco 5.0:1 */
+  --ff-primary-hover: #066A4C; /* NUEVO */
+  --ff-on-primary: #FFFFFF;
+  --ff-primary-tint: #E6F4EE;  /* NUEVO: fondo de selección; texto #066A4C 5.8:1 */
+  --ff-accent: #40D9B1;        /* SOLO sobre fondos oscuros (1.7:1 sobre claro) */
+  --ff-focus: #175CD3;         /* NUEVO: anillo de foco 5.6:1 */
+  --ff-success: #067647;  --ff-success-tint: #ECFDF3;
+  --ff-warning: #946200;  --ff-warning-tint: #FEF7E6;
+  --ff-error:   #B42318;  --ff-error-tint:   #FEF3F2;
+  --ff-info:    #175CD3;  --ff-info-tint:    #EFF4FF;
+}
+:root[data-theme="dark"] {
+  --ff-navy: #0B1A25;
+  --ff-bg: #10202D;
+  --ff-surface: #203747;
+  --ff-surface-2: #2A475A;
+  --ff-text: #F2F6FA;          /* 11.4:1 sobre surface */
+  --ff-text-muted: #A9BBC8;    /* NUEVO: 6.3:1 sobre surface */
+  --ff-divider: #2E4B5E;
+  --ff-border-control: #6F8C9E;/* 3.5:1 sobre surface */
+  --ff-primary: #40D9B1;       /* en oscuro el primario es el menta */
+  --ff-primary-hover: #6BE3C3;
+  --ff-on-primary: #0B2230;    /* 9.2:1 */
+  --ff-primary-tint: #17453F;
+  --ff-accent: #40D9B1;
+  --ff-focus: #84ADFF;         /* 7.4:1 sobre bg */
+  --ff-success: #47CD89;  --ff-success-tint: #12392E;
+  --ff-warning: #FDB022;  --ff-warning-tint: #3D3218;
+  --ff-error:   #FF8A80;  --ff-error-tint:   #45262A;
+  --ff-info:    #84ADFF;  --ff-info-tint:    #1E3354;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ff-navy: #0B1A25; --ff-bg: #10202D; --ff-surface: #203747; --ff-surface-2: #2A475A;
+    --ff-text: #F2F6FA; --ff-text-muted: #A9BBC8; --ff-divider: #2E4B5E; --ff-border-control: #6F8C9E;
+    --ff-primary: #40D9B1; --ff-primary-hover: #6BE3C3; --ff-on-primary: #0B2230; --ff-primary-tint: #17453F;
+    --ff-accent: #40D9B1; --ff-focus: #84ADFF;
+    --ff-success: #47CD89; --ff-success-tint: #12392E; --ff-warning: #FDB022; --ff-warning-tint: #3D3218;
+    --ff-error: #FF8A80; --ff-error-tint: #45262A; --ff-info: #84ADFF; --ff-info-tint: #1E3354;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 Inter,system-ui,sans-serif;background:var(--ff-bg);color:var(--ff-text)}
+h1,h2,h3{font-family:Poppins,Inter,system-ui,sans-serif;line-height:1.2;margin:0}
+.page{max-width:1240px;margin:auto;padding:24px 16px 64px}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-bottom:8px}
+.lead{color:var(--ff-text-muted);max-width:760px}
+.theme{display:inline-flex;border:1px solid var(--ff-border-control);border-radius:12px;overflow:hidden;background:var(--ff-surface)}
+.theme button{border:0;background:none;color:var(--ff-text);font:inherit;padding:10px 14px;min-height:44px;display:flex;gap:6px;align-items:center;cursor:pointer}
+.theme button[aria-pressed=true]{background:var(--ff-primary);color:var(--ff-on-primary);font-weight:600}
+:focus-visible{outline:3px solid var(--ff-focus);outline-offset:2px}
+.sec{margin-top:40px}.sec>p{color:var(--ff-text-muted);margin:6px 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:28px}
+figure{margin:0}figcaption{font-size:13px;color:var(--ff-text-muted);margin-top:10px}
+figcaption b{color:var(--ff-text)}
+/* Teléfono */
+.phone{width:100%;max-width:360px;height:720px;border-radius:32px;border:8px solid var(--ff-navy);background:var(--ff-bg);overflow:hidden;display:flex;flex-direction:column;position:relative;box-shadow:0 10px 30px rgb(16 43 63/.18)}
+.status{display:flex;justify-content:space-between;font-size:12px;padding:6px 18px;color:var(--ff-text-muted)}
+.appbar{display:flex;align-items:center;gap:10px;padding:8px 16px 12px}
+.appbar h3{font-size:19px;flex:1}
+.body{flex:1;overflow:auto;padding:0 16px 16px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--ff-surface);border:1px solid var(--ff-divider);border-radius:16px;padding:14px}
+.muted{color:var(--ff-text-muted);font-size:13px}
+.row{display:flex;align-items:center;gap:10px}
+.sp{flex:1}
+.ico{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;border:0;font:600 15px Inter,system-ui,sans-serif;padding:0 16px;cursor:pointer;width:100%}
+.btn.pri{background:var(--ff-primary);color:var(--ff-on-primary)}
+.btn.pri:hover{background:var(--ff-primary-hover)}
+.btn.sec2{background:var(--ff-surface);color:var(--ff-text);border:1px solid var(--ff-border-control)}
+.btn.ghost{background:none;color:var(--ff-primary);min-height:44px}
+.help{width:32px;height:32px;border-radius:50%;border:1px solid var(--ff-border-control);background:var(--ff-surface);color:var(--ff-text-muted);font:700 14px Inter,sans-serif;cursor:pointer;flex:none;display:grid;place-items:center;padding:0}
+.help::after{content:"";position:absolute;width:44px;height:44px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label,.lbl{font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px}
+.input{min-height:48px;border:1px solid var(--ff-border-control);border-radius:12px;background:var(--ff-surface);color:var(--ff-text);font:inherit;padding:0 14px;display:flex;align-items:center;gap:8px;width:100%}
+.hint{font-size:12.5px;color:var(--ff-text-muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--ff-border-control);background:var(--ff-surface);color:var(--ff-text);display:flex;align-items:center;gap:6px;font:500 14px Inter,sans-serif}
+.chip[aria-pressed=true]{background:var(--ff-primary-tint);border-color:var(--ff-primary);color:var(--ff-text);font-weight:600}
+.chip[aria-pressed=true] .ico{color:var(--ff-primary)}
+.badge{display:inline-flex;white-space:nowrap;align-items:center;gap:4px;font:600 12px Inter,sans-serif;padding:3px 8px;border-radius:999px}
+.ok{background:var(--ff-success-tint);color:var(--ff-success)}
+.warn{background:var(--ff-warning-tint);color:var(--ff-warning)}
+.err{background:var(--ff-error-tint);color:var(--ff-error)}
+.inf{background:var(--ff-info-tint);color:var(--ff-info)}
+.syncbar{display:flex;align-items:center;gap:8px;padding:10px 16px;font-size:13px;font-weight:600}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);background:var(--ff-surface);border-top:1px solid var(--ff-divider);padding:6px 4px 10px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--ff-text-muted);min-height:48px;justify-content:center}
+.tab.on{color:var(--ff-primary);font-weight:700}
+.voice{width:60px;height:60px;border-radius:50%;background:var(--ff-primary);color:var(--ff-on-primary);display:grid;place-items:center;margin:-26px auto 0;box-shadow:0 6px 16px rgb(8 127 91/.35);border:4px solid var(--ff-bg)}
+.voice .ico{width:26px;height:26px}
+.kpi{font:600 22px Poppins,Inter,sans-serif}
+.step{display:flex;gap:12px;align-items:flex-start;position:relative;padding-bottom:14px}
+.step:not(:last-child)::before{content:"";position:absolute;left:13px;top:28px;bottom:0;width:2px;background:var(--ff-divider)}
+.dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;border:2px solid var(--ff-border-control);background:var(--ff-surface)}
+.dot.done{background:var(--ff-primary);border-color:var(--ff-primary);color:var(--ff-on-primary)}
+.dot.now{border-color:var(--ff-primary);color:var(--ff-primary)}
+.dot .ico{width:15px;height:15px;stroke-width:3}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--ff-border-control);border-radius:10px;overflow:hidden}
+.seg span{display:flex;align-items:center;justify-content:center;gap:4px;min-height:40px;font-size:13px;font-weight:600;color:var(--ff-text-muted)}
+.seg .y{background:var(--ff-success-tint);color:var(--ff-success)}
+.seg .n{background:var(--ff-error-tint);color:var(--ff-error)}
+/* Web */
+.web{border:1px solid var(--ff-divider);border-radius:16px;overflow:hidden;display:grid;grid-template-columns:232px 1fr;min-height:620px;background:var(--ff-bg);box-shadow:0 10px 30px rgb(16 43 63/.12)}
+.side{background:var(--ff-navy);color:#E3EBF1;padding:16px 12px;display:flex;flex-direction:column;gap:2px;font-size:14px}
+.side .logo{display:flex;align-items:center;gap:10px;padding:4px 8px 16px;font:600 17px Poppins,sans-serif;color:#F2F6FA}
+.side .logo b{color:#40D9B1}
+.side a{display:flex;align-items:center;gap:10px;padding:10px 10px;border-radius:10px;color:inherit;text-decoration:none}
+.side a.on{background:rgb(64 217 177/.16);color:#FFFFFF;font-weight:600;box-shadow:inset 3px 0 0 #40D9B1}
+.side small{color:#9FB3C2;padding:14px 10px 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.main{padding:20px 24px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.cols{display:grid;grid-template-columns:1.5fr 1fr;gap:12px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--ff-text-muted);font-weight:600;padding:8px 6px;border-bottom:1px solid var(--ff-divider)}
+td{padding:10px 6px;border-bottom:1px solid var(--ff-divider)}
+.bar{fill:var(--ff-primary)}.bar2{fill:var(--ff-border-control)}
+.axis{fill:var(--ff-text-muted);font-size:11px}
+@media (max-width:900px){.web{grid-template-columns:1fr}.side{display:none}.kpis{grid-template-columns:1fr 1fr}.cols{grid-template-columns:1fr}}
+/* Hoja de ayuda */
+dialog{border:0;border-radius:20px 20px 0 0;padding:20px 20px 24px;max-width:520px;width:100%;margin:auto auto 0;background:var(--ff-surface);color:var(--ff-text);box-shadow:0 -8px 30px rgb(0 0 0/.25)}
+dialog::backdrop{background:rgb(11 26 37/.55)}
+dialog h3{font-size:18px;margin-bottom:8px}
+dialog .ex{background:var(--ff-surface-2);border-radius:10px;padding:10px 12px;margin:12px 0 16px;font-size:14px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+ <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></symbol>
+ <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+ <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+ <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></symbol>
+ <symbol id="i-cam" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+ <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 1 0 6 18.7"/><path d="m9 16 2 2 4-4"/></symbol>
+ <symbol id="i-off" viewBox="0 0 24 24"><path d="M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.7M19 12.9a10 10 0 0 0-2.2-1.6M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/></symbol>
+ <symbol id="i-sync" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+ <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></symbol>
+ <symbol id="i-fuel" viewBox="0 0 24 24"><path d="M3 22h12M4 9h10M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.8a2 2 0 0 0-.6-1.4L18 5"/></symbol>
+ <symbol id="i-toll" viewBox="0 0 24 24"><path d="M4 21V8l8-5 8 5v13M9 21v-6h6v6"/></symbol>
+ <symbol id="i-food" viewBox="0 0 24 24"><path d="M3 2v7a3 3 0 0 0 6 0V2M6 2v20M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3zm0 0v7"/></symbol>
+ <symbol id="i-park" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/></symbol>
+ <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+ <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+ <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></symbol>
+ <symbol id="i-auto" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+ <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+ <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 16v-4M12 16V8M17 16v-7"/></symbol>
+ <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 17H3v-5l2-5h14l2 5v5h-2M5 12h14"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/></symbol>
+ <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+ <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></symbol>
+ <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5L22 14l-8 8-2.3-2.3a4 4 0 0 0-5-5L2 10l8-8z"/></symbol>
+ <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></symbol>
+ <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/></symbol>
+</svg>
+
+<div class="page">
+ <div class="top">
+  <div class="row" style="gap:14px">
+   <svg width="48" height="48" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#102B3F"/><path d="M21 41V26.5a9 9 0 0 1 9-9h6" fill="none" stroke="#40D9B1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 32h11" fill="none" stroke="#40D9B1" stroke-width="6.5" stroke-linecap="round"/><circle cx="46" cy="17.5" r="5.5" fill="#FFFFFF"/><circle cx="21" cy="47" r="5" fill="#102B3F" stroke="#40D9B1" stroke-width="3.5"/></svg>
+   <div><h1 style="font-size:26px">Pantallas propuestas</h1><div class="muted">FleetFlow AI · NautilusTech · sistema visual v1.0 aprobado · datos ficticios</div></div>
+  </div>
+  <div class="theme" role="group" aria-label="Tema">
+   <button data-t="light"><svg class="ico"><use href="#i-sun"/></svg>Claro</button>
+   <button data-t="dark"><svg class="ico"><use href="#i-moon"/></svg>Oscuro</button>
+   <button data-t="auto"><svg class="ico"><use href="#i-auto"/></svg>Automático</button>
+  </div>
+ </div>
+ <p class="lead">Mismo contenido funcional del manual actual, rediseñado como pantallas reales: campos, botones y estados distinguibles, una acción principal por pantalla, ayudas "?" con texto específico de cada campo (se abren como hoja inferior, sin depender del hover) y colores que cambian con el tema. Toca cualquier <b>?</b> para probarlo.</p>
+
+ <section class="sec"><h2>App del conductor</h2><p>Pensada para usarse detenido, con una mano y con mala señal: botones de 48 px, textos cortos y el estado de sincronización siempre visible.</p>
+ <div class="grid">
+
+ <!-- LOGIN -->
+ <figure><div class="phone"><div class="status"><span>9:41</span><span>4G · 82%</span></div>
+  <div class="body" style="justify-content:center;gap:16px;padding-top:8px">
+   <div style="text-align:center"><svg width="72" height="72" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#102B3F"/><path d="M21 41V26.5a9 9 0 0 1 9-9h6" fill="none" stroke="#40D9B1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 32h11" fill="none" stroke="#40D9B1" stroke-width="6.5" stroke-linecap="round"/><circle cx="46" cy="17.5" r="5.5" fill="#FFFFFF"/><circle cx="21" cy="47" r="5" fill="#102B3F" stroke="#40D9B1" stroke-width="3.5"/></svg>
+   <h2 style="font-size:22px;margin-top:10px">Bienvenido</h2><div class="muted">Ingresa para ver tus servicios asignados</div></div>
+   <div class="field"><label for="em">Correo</label><div class="input"><span class="muted" style="font-size:15px">nombre@empresa.com</span></div></div>
+   <div class="field"><label>Contraseña</label><div class="input"><span style="letter-spacing:3px">••••••••</span><span class="sp"></span><svg class="ico" aria-label="Mostrar contraseña" style="color:var(--ff-text-muted)"><use href="#i-eye"/></svg></div></div>
+   <div class="field"><label>Empresa <button class="help" data-h="empresa" aria-label="Ayuda: Empresa">?</button></label><div class="input">Transportes Andinos S.A.S.<span class="sp"></span>▾</div></div>
+   <button class="btn pri">Ingresar</button>
+   <button class="btn ghost">¿Olvidaste tu contraseña?</button>
+  </div></div>
+  <figcaption><b>Login.</b> Campos con etiqueta visible (no solo placeholder), mostrar/ocultar contraseña, selector de empresa con ayuda y un único botón primario.</figcaption></figure>
+
+ <!-- INICIO -->
+ <figure><div class="phone"><div class="status"><span>9:41</span><span>4G · 82%</span></div>
+  <div class="syncbar ok"><svg class="ico"><use href="#i-cloud"/></svg>Todo sincronizado · hace 2 min<span class="sp"></span><button class="help" data-h="sync" aria-label="Ayuda: Sincronización" style="width:26px;height:26px">?</button></div>
+  <div class="appbar"><h3>Hola, Carlos</h3><svg class="ico" aria-label="Notificaciones"><use href="#i-bell"/></svg></div>
+  <div class="body">
+   <div class="card" style="border-left:4px solid var(--ff-primary)">
+    <div class="row"><span class="badge inf">EN CAMINO</span><span class="sp"></span><span class="muted">ABC 123</span></div>
+    <div style="font-weight:700;font-size:17px;margin:8px 0 2px">Medellín → Aeropuerto JMC</div>
+    <div class="muted">Recogida 10:30 · 3 pasajeros · Cliente Hotel Dann</div>
+    <button class="btn pri" style="margin-top:12px"><svg class="ico"><use href="#i-check"/></svg>Registrar recogida</button>
+   </div>
+   <div class="row" style="gap:10px">
+    <div class="card" style="flex:1"><div class="muted">Anticipo disponible</div><div class="kpi">$ 33.000</div></div>
+    <div class="card" style="flex:1"><div class="muted">Gastos hoy</div><div class="kpi">$ 167.000</div></div>
+   </div>
+   <div class="card row"><span class="badge warn"><svg class="ico" style="width:14px;height:14px"><use href="#i-alert"/></svg>Aviso</span><span style="font-size:14px">SOAT de ABC 123 vence en 15 días</span></div>
+   <div class="lbl">Registrar gasto rápido</div>
+   <div class="chips"><span class="chip"><svg class="ico"><use href="#i-fuel"/></svg>Combustible</span><span class="chip"><svg class="ico"><use href="#i-toll"/></svg>Peaje</span><span class="chip"><svg class="ico"><use href="#i-food"/></svg>Alimentación</span></div>
+  </div>
+  <nav class="tabs" aria-label="Principal"><span class="tab on"><svg class="ico"><use href="#i-home"/></svg>Inicio</span><span class="tab"><svg class="ico"><use href="#i-route"/></svg>Servicios</span><span class="tab"><span class="voice" aria-label="Registrar gasto por voz"><svg class="ico"><use href="#i-mic"/></svg></span></span><span class="tab"><svg class="ico"><use href="#i-wallet"/></svg>Gastos</span><span class="tab"><svg class="ico"><use href="#i-menu"/></svg>Más</span></nav>
+ </div>
+ <figcaption><b>Inicio conductor.</b> La tarea actual arriba con su siguiente paso como botón; barra de sincronización persistente; botón de voz central destacado (como pide el doc de diseño); alertas con icono + texto, no solo color.</figcaption></figure>
+
+ <!-- GASTO -->
+ <figure><div class="phone"><div class="status"><span>9:41</span><span>4G · 82%</span></div>
+  <div class="appbar"><span aria-label="Volver">←</span><h3>Nuevo gasto</h3><span class="badge warn">Borrador</span></div>
+  <div class="body">
+   <div class="lbl">Categoría</div>
+   <div class="chips"><span class="chip" aria-pressed="true"><svg class="ico"><use href="#i-fuel"/></svg>Combustible</span><span class="chip"><svg class="ico"><use href="#i-toll"/></svg>Peaje</span><span class="chip"><svg class="ico"><use href="#i-food"/></svg>Alimentación</span><span class="chip"><svg class="ico"><use href="#i-park"/></svg>Parqueadero</span><span class="chip">+ Más</span></div>
+   <div class="field"><label>Valor pagado</label><div class="input" style="font-size:22px;font-weight:700">$ 120.000 <span class="sp"></span><span class="muted" style="font-size:13px;font-weight:500">COP</span></div></div>
+   <div class="row" style="gap:10px;align-items:flex-start">
+    <div class="field" style="flex:1"><label>Galones <button class="help" data-h="galones" aria-label="Ayuda: Galones">?</button></label><div class="input">8,4</div></div>
+    <div class="field" style="flex:1.3"><label>Odómetro <button class="help" data-h="odometro" aria-label="Ayuda: Odómetro">?</button></label><div class="input">45.230 km</div></div>
+   </div>
+   <div class="field"><label>Factura o recibo</label>
+    <div class="row" style="gap:10px"><button class="btn sec2"><svg class="ico"><use href="#i-cam"/></svg>Fotografiar</button><button class="btn sec2"><svg class="ico"><use href="#i-mic"/></svg>Dictar</button></div>
+    <span class="hint">La IA llena los campos; tú revisas antes de guardar.</span></div>
+   <div class="field"><label>Servicio (opcional)</label><div class="input">Medellín → Aeropuerto JMC<span class="sp"></span>▾</div></div>
+  </div>
+  <div style="padding:12px 16px 16px;background:var(--ff-surface);border-top:1px solid var(--ff-divider)"><button class="btn pri">Guardar gasto</button><div class="hint" style="text-align:center;margin-top:6px">Se guarda en el teléfono aunque no haya señal</div></div>
+ </div>
+ <figcaption><b>Registrar gasto.</b> Categoría con chips grandes en vez de lista; el valor es lo más visible; botón Guardar fijo abajo al alcance del pulgar y mensaje que tranquiliza sobre el modo sin conexión.</figcaption></figure>
+
+ <!-- VOZ / FACTURA -->
+ <figure><div class="phone"><div class="status"><span>9:41</span><span>Sin señal</span></div>
+  <div class="appbar"><span aria-label="Volver">←</span><h3>Revisa los datos</h3></div>
+  <div class="body">
+   <div class="card row" style="background:var(--ff-surface-2)"><svg class="ico" style="color:var(--ff-primary)"><use href="#i-mic"/></svg><span style="font-size:14px">"Tanqueé ciento veinte mil en la Terpel de Rionegro, ocho galones"</span></div>
+   <div class="card" style="display:flex;flex-direction:column;gap:12px">
+    <div class="row"><span class="muted" style="width:96px">Categoría</span><b>Combustible</b><span class="sp"></span><span class="badge ok"><svg class="ico" style="width:13px;height:13px"><use href="#i-check"/></svg>Seguro</span></div>
+    <div class="row"><span class="muted" style="width:96px">Valor</span><b>$ 120.000</b><span class="sp"></span><span class="badge ok"><svg class="ico" style="width:13px;height:13px"><use href="#i-check"/></svg>Seguro</span></div>
+    <div class="row"><span class="muted" style="width:96px">Galones</span><b>8</b><span class="sp"></span><span class="badge warn"><svg class="ico" style="width:13px;height:13px"><use href="#i-alert"/></svg>Revisar</span></div>
+    <div class="row"><span class="muted" style="width:96px">Proveedor</span><b>Terpel Rionegro</b></div>
+    <div class="row"><span class="muted" style="width:96px">Odómetro</span><span class="badge err"><svg class="ico" style="width:13px;height:13px"><use href="#i-x"/></svg>Falta</span><span class="sp"></span><span style="color:var(--ff-primary);font-weight:600;font-size:14px">Agregar</span></div>
+   </div>
+   <div class="hint">Las marcas "Revisar" y "Falta" indican lo que la IA no entendió con certeza. Nada se guarda sin tu confirmación.</div>
+  </div>
+  <div style="padding:12px 16px 16px;display:flex;gap:10px"><button class="btn sec2">Corregir</button><button class="btn pri">Confirmar</button></div>
+ </div>
+ <figcaption><b>Voz y factura.</b> Muestra la transcripción y el nivel de certeza de cada dato (icono + palabra, no solo color), para que el conductor corrija solo lo dudoso.</figcaption></figure>
+
+ <!-- SERVICIO -->
+ <figure><div class="phone"><div class="status"><span>9:41</span><span>4G · 82%</span></div>
+  <div class="appbar"><span aria-label="Volver">←</span><h3>Servicio #1048</h3><span class="badge inf">EN CAMINO</span></div>
+  <div class="body">
+   <div class="card"><div style="font-weight:700">Medellín → Aeropuerto JMC</div><div class="muted">Hotel Dann · 3 pasajeros · ABC 123</div></div>
+   <div class="card">
+    <div class="step"><span class="dot done"><svg class="ico"><use href="#i-check"/></svg></span><div><b>Inspección</b><div class="muted">9:52 · sin hallazgos</div></div></div>
+    <div class="step"><span class="dot done"><svg class="ico"><use href="#i-check"/></svg></span><div><b>Salida</b><div class="muted">10:05 · odómetro 45.180 km</div></div></div>
+    <div class="step"><span class="dot now"><svg class="ico"><use href="#i-pin"/></svg></span><div><b>Recogida</b><div class="muted">Programada 10:30</div></div></div>
+    <div class="step"><span class="dot"></span><div><b>Llegada y cierre</b><div class="muted">Pide odómetro final</div></div></div>
+   </div>
+   <div class="card row" style="background:var(--ff-info-tint);border-color:transparent"><svg class="ico" style="color:var(--ff-info)"><use href="#i-alert"/></svg><span style="font-size:13.5px">Registra cada paso con el vehículo detenido.</span></div>
+  </div>
+  <div style="padding:12px 16px 16px"><button class="btn pri"><svg class="ico"><use href="#i-pin"/></svg>Registrar recogida</button></div>
+ </div>
+ <figcaption><b>Servicio en curso.</b> Línea de tiempo del flujo real (inspección → salida → recogida → cierre) con un solo botón para el siguiente paso válido, en vez de mostrar todas las acciones a la vez.</figcaption></figure>
+
+ <!-- INSPECCION -->
+ <figure><div class="phone"><div class="status"><span>9:41</span><span>4G · 82%</span></div>
+  <div class="appbar"><span aria-label="Volver">←</span><h3>Inspección ABC 123</h3><span class="muted">3/5</span></div>
+  <div class="body">
+   <div style="height:6px;border-radius:9px;background:var(--ff-surface-2)"><div style="width:60%;height:100%;border-radius:9px;background:var(--ff-primary)"></div></div>
+   <div class="card row"><b style="flex:1">Llantas</b><div class="seg" style="width:150px"><span class="y"><svg class="ico" style="width:15px"><use href="#i-check"/></svg>Bien</span><span>Falla</span></div></div>
+   <div class="card row"><b style="flex:1">Luces</b><div class="seg" style="width:150px"><span class="y"><svg class="ico" style="width:15px"><use href="#i-check"/></svg>Bien</span><span>Falla</span></div></div>
+   <div class="card"><div class="row"><b style="flex:1">Frenos</b><div class="seg" style="width:150px"><span>Bien</span><span class="n"><svg class="ico" style="width:15px"><use href="#i-x"/></svg>Falla</span></div></div>
+    <div class="row" style="margin-top:10px;gap:8px"><span class="badge err">Crítico</span><span class="muted">Ruido al frenar · 1 foto</span></div></div>
+   <div class="card row"><b style="flex:1">Fluidos</b><div class="seg" style="width:150px"><span>Bien</span><span>Falla</span></div></div>
+   <div class="card row"><b style="flex:1">Cinturones</b><div class="seg" style="width:150px"><span>Bien</span><span>Falla</span></div></div>
+  </div>
+  <div style="padding:12px 16px 16px"><button class="btn pri">Enviar inspección</button><div class="hint" style="text-align:center;margin-top:6px">Con un hallazgo crítico, el servicio no podrá cerrarse sin autorización.</div></div>
+ </div>
+ <figcaption><b>Inspección.</b> Cada ítem con "Bien / Falla" explícito (icono + palabra), barra de progreso y explicación de la consecuencia de un hallazgo crítico.</figcaption></figure>
+
+ <!-- OFFLINE -->
+ <figure><div class="phone"><div class="status"><span>9:41</span><span>Sin señal</span></div>
+  <div class="syncbar warn"><svg class="ico"><use href="#i-off"/></svg>Sin internet · 12 pendientes<span class="sp"></span></div>
+  <div class="appbar"><span aria-label="Volver">←</span><h3>Sincronización</h3><button class="help" data-h="sync" aria-label="Ayuda: Sincronización">?</button></div>
+  <div class="body">
+   <div class="card" style="text-align:center;padding:20px"><svg class="ico" style="width:40px;height:40px;color:var(--ff-warning)"><use href="#i-off"/></svg>
+    <div style="font-weight:700;font-size:17px;margin-top:8px">Tus datos están a salvo</div>
+    <div class="muted">Se guardaron en el teléfono y se enviarán solos cuando vuelva la señal.</div></div>
+   <div class="card"><table><tr><th>Pendiente</th><th>Estado</th></tr>
+    <tr><td>Gasto combustible $120.000</td><td><span class="badge warn">En espera</span></td></tr>
+    <tr><td>Recogida servicio #1048</td><td><span class="badge warn">En espera</span></td></tr>
+    <tr><td>Foto factura (2,1 MB)</td><td><span class="badge err">Reintentar</span></td></tr>
+    <tr><td>Inspección ABC 123</td><td><span class="badge ok">Enviado</span></td></tr></table></div>
+   <div class="muted" style="text-align:center">Último envío exitoso: hoy 10:35</div>
+  </div>
+  <div style="padding:12px 16px 16px"><button class="btn sec2"><svg class="ico"><use href="#i-sync"/></svg>Intentar ahora</button></div>
+ </div>
+ <figcaption><b>Sin conexión.</b> El mensaje principal calma ("tus datos están a salvo") y la lista muestra qué falta y qué falló; el botón es secundario porque la sincronización es automática.</figcaption></figure>
+ </div></section>
+
+ <section class="sec"><h2>Panel web del administrador</h2><p>Sidebar agrupado por tareas (antes eran 18 opciones planas), indicadores con contexto y alertas accionables.</p>
+ <figure><div class="web">
+  <nav class="side" aria-label="Menú">
+   <div class="logo"><svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#102B3F"/><path d="M21 41V26.5a9 9 0 0 1 9-9h6" fill="none" stroke="#40D9B1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 32h11" fill="none" stroke="#40D9B1" stroke-width="6.5" stroke-linecap="round"/><circle cx="46" cy="17.5" r="5.5" fill="#FFFFFF"/><circle cx="21" cy="47" r="5" fill="#102B3F" stroke="#40D9B1" stroke-width="3.5"/></svg>FleetFlow <b>AI</b></div>
+   <a class="on"><svg class="ico"><use href="#i-chart"/></svg>Dashboard</a><a><svg class="ico"><use href="#i-pin"/></svg>Mapa</a>
+   <small>Operación</small><a><svg class="ico"><use href="#i-route"/></svg>Servicios</a><a><svg class="ico"><use href="#i-car"/></svg>Vehículos</a><a><svg class="ico"><use href="#i-user"/></svg>Conductores y clientes</a><a><svg class="ico"><use href="#i-wrench"/></svg>Mantenimiento</a><a><svg class="ico"><use href="#i-doc"/></svg>Documentos</a>
+   <small>Finanzas</small><a><svg class="ico"><use href="#i-wallet"/></svg>Gastos y anticipos</a><a><svg class="ico"><use href="#i-check"/></svg>Liquidaciones</a><a><svg class="ico"><use href="#i-dl"/></svg>Reportes</a>
+   <small>Cuenta</small><a><svg class="ico"><use href="#i-menu"/></svg>Ajustes y usuarios</a>
+  </nav>
+  <div class="main">
+   <div class="row" style="flex-wrap:wrap"><h2 style="font-size:22px">Dashboard</h2><span class="sp"></span>
+    <span class="input" style="width:auto;min-height:40px">Noviembre 2026 ▾</span><span class="input" style="width:auto;min-height:40px">Todos los vehículos ▾</span>
+    <button class="btn pri" style="width:auto;min-height:40px"><svg class="ico"><use href="#i-dl"/></svg>Exportar Excel</button></div>
+   <div class="kpis">
+    <div class="card"><div class="muted">Ingresos</div><div class="kpi">$ 48,6 M</div><span class="badge ok">▲ 8% vs. oct.</span></div>
+    <div class="card"><div class="muted">Costos registrados</div><div class="kpi">$ 32,5 M</div><span class="badge warn">▲ 12% vs. oct.</span></div>
+    <div class="card"><div class="muted row" style="gap:4px">Margen estimado <button class="help" data-h="margen" aria-label="Ayuda: Margen" style="width:24px;height:24px;font-size:12px">?</button></div><div class="kpi">$ 16,2 M</div><span class="muted">33% · cobertura de datos 91%</span></div>
+    <div class="card"><div class="muted">Servicios</div><div class="kpi">486</div><span class="muted">25 vehículos activos</span></div>
+   </div>
+   <div class="cols">
+    <div class="card"><div class="row"><b>Margen por vehículo</b><span class="sp"></span><span class="muted">millones COP</span></div>
+     <svg viewBox="0 0 420 180" width="100%" role="img" aria-label="Margen por vehículo: ABC123 2,1; DEF456 1,8; GHI789 1,4; JKL012 0,9; MNO345 0,4">
+      <g class="axis"><text x="0" y="16">2,5</text><text x="0" y="86">1,25</text><text x="0" y="156">0</text></g>
+      <line x1="34" x2="420" y1="152" y2="152" stroke="var(--ff-divider)"/>
+      <rect class="bar" x="50" y="34" width="44" height="118" rx="6"/><rect class="bar" x="126" y="51" width="44" height="101" rx="6"/><rect class="bar" x="202" y="74" width="44" height="78" rx="6"/><rect class="bar" x="278" y="101" width="44" height="51" rx="6"/><rect class="bar2" x="354" y="130" width="44" height="22" rx="6"/>
+      <g class="axis" text-anchor="middle"><text x="72" y="172">ABC 123</text><text x="148" y="172">DEF 456</text><text x="224" y="172">GHI 789</text><text x="300" y="172">JKL 012</text><text x="376" y="172">MNO 345</text></g>
+     </svg>
+     <div class="muted">MNO 345 en gris: menos de 70% de sus costos registrados, margen poco confiable.</div></div>
+    <div class="card"><b>Requiere atención</b>
+     <table style="margin-top:6px"><tr><td><span class="badge err"><svg class="ico" style="width:13px;height:13px"><use href="#i-x"/></svg>Vencido</span></td><td>Licencia · J. Pérez</td></tr>
+     <tr><td><span class="badge warn"><svg class="ico" style="width:13px;height:13px"><use href="#i-alert"/></svg>15 días</span></td><td>SOAT · ABC 123</td></tr>
+     <tr><td><span class="badge warn"><svg class="ico" style="width:13px;height:13px"><use href="#i-alert"/></svg>Hoy</span></td><td>7 gastos por aprobar</td></tr>
+     <tr><td><span class="badge inf"><svg class="ico" style="width:13px;height:13px"><use href="#i-off"/></svg>Sin señal</span></td><td>DEF 456 · última posición hace 42 min</td></tr></table></div>
+   </div>
+  </div>
+ </div>
+ <figcaption><b>Dashboard web.</b> KPIs con comparación y "cobertura de datos" junto al margen (regla del PRD), gráfico con valores accesibles y lista "Requiere atención" con estado escrito, no solo de color. El dashboard ya no es una tarjeta de teléfono.</figcaption></figure>
+ </section>
+</div>
+
+<dialog id="hs" aria-labelledby="ht"><h3 id="ht"></h3><div id="hb"></div><div class="ex" id="hx"></div><button class="btn pri" id="hc">Entendido</button></dialog>
+<script>
+const H={
+ empresa:["Empresa","Si trabajas para varias empresas, elige con cuál vas a operar. Los servicios y gastos quedan registrados en esa empresa.","Ejemplo: Transportes Andinos S.A.S."],
+ sync:["Sincronizar","Envía al servidor lo que registraste sin señal y recibe los cambios de la oficina. Ocurre solo; no borres la app ni sus datos.","Verde: todo enviado. Amarillo: hay pendientes guardados en el teléfono."],
+ galones:["Galones","La cantidad que aparece en el recibo de la estación, no lo que estimas que quedó en el tanque.","Ejemplo: 8,4"],
+ odometro:["Odómetro","La lectura en kilómetros del tablero del vehículo en el momento del gasto.","Ejemplo: 45.230"],
+ margen:["Margen estimado","Ingresos menos costos asignados del periodo. Es estimado porque depende de que todos los gastos estén registrados: la cobertura indica qué tan completo está.","Ejemplo: $48,6 M − $32,5 M = $16,2 M"]
+};
+const d=document.getElementById('hs');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;const h=H[b.dataset.h];
+ ht.textContent=h[0];hb.textContent=h[1];hx.textContent=h[2];d.showModal();});
+hc.onclick=()=>d.close();d.addEventListener('click',e=>{if(e.target===d)d.close()});
+const btns=[...document.querySelectorAll('.theme button')];
+function setT(t){if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.dataset.theme=t;
+ btns.forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));try{localStorage.setItem('ff-theme',t)}catch(e){}}
+btns.forEach(b=>b.onclick=()=>setT(b.dataset.t));
+let s='auto';try{s=localStorage.getItem('ff-theme')||'auto'}catch(e){}setT(s);
+</script>
+</body>
+</html>
