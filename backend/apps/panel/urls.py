@@ -16,6 +16,7 @@ urlpatterns = [
     path("soporte/", views.support_access, name="support-access"),
     path("soporte/<uuid:pk>/revocar/", views.revoke_support_access, name="revoke-support-access"),
     path("ajustes/", views.settings_view, name="settings"),
+    path("dispositivos/", views.devices, name="devices"),
     path("seguridad/mfa/", views.mfa_setup, name="mfa-setup"),
     path("invitacion/<str:token>/", views.accept_invitation, name="accept-invitation"),
     path("tema/", views.set_theme, name="theme"),

@@ -141,3 +141,25 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
   - Jazzmin 3 usa AdminLTE 4 y controla el tema con `data-bs-theme`. La hoja `fleetflow-admin.css` replica los tokens oficiales sobre ese atributo y usa `default_theme_mode=auto`.
   - Con `ATOMIC_REQUESTS`, toda excepción manejada por DRF revierte la transacción. Por eso los rechazos que deben quedar registrados devuelven una respuesta RFC 7807 sin lanzar excepción (`problem_response`): intentos fallidos de inicio de sesión y revocación de sesiones por reuso de refresh.
 - **Consecuencias**: cada vista nueva que necesite auditar un rechazo debe seguir el mismo patrón, y una prueba debe verificar que el registro persiste.
+
+## ADR-021 Motor de sincronización implementado (Sprint 02)
+- **Fecha**: 2026-11-29 · **Estado**: Aceptado.
+- **Decisiones**:
+  - **Servidor**:
+    - Registro de manejadores por entidad (`apps/sync/registry.py`). Cada entidad declara su módulo, permisos, validación, visibilidad y forma.
+    - Las entidades que consumen licencia (vehículo) devuelven `not_syncable_offline`.
+    - Cada evento se procesa en su propio savepoint y se guarda en `SyncEvent` con su resultado para responder igual a los reintentos.
+    - `ChangeLog` es de solo inserción.
+    - `POST /sync/results` informa el estado actual de eventos ya enviados, en especial de los retenidos que se aplicaron al reactivar la empresa.
+  - **Dispositivo**:
+    - Una base SQLCipher por (usuario, empresa), con clave aleatoria de 256 bits en SecureStore (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`).
+    - El orden de envío es la secuencia local, no la hora (resiste cambios de reloj).
+    - `sending` se recupera como `retry` al iniciar.
+    - El backoff es exponencial con jitter completo entre 2 s y 5 min.
+    - Hay una sola sincronización en curso a la vez.
+    - Las ediciones locales pendientes no se pisan con datos del pull.
+  - **Entidad piloto**: novedad (`incidents.Incident`) en versión mínima. Su gestión web llega en el Sprint 08.
+  - **Pruebas**: el motor se prueba con SQLite real (`node:sqlite` de Node 24) detrás de la misma interfaz que `expo-sqlite`. Hay además una prueba de integración contra el backend real (`FF_API_URL`).
+- **Consecuencias**:
+  - Servicios y gastos (Sprints 03–04) se conectan registrando su manejador.
+  - Las reglas financieras (nunca last-write-wins) se implementan en esos manejadores.

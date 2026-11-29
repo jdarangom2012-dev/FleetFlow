@@ -282,6 +282,35 @@ def settings_view(request):
     return render(request, "panel/settings.html", {"form": form, "can_edit": can_edit})
 
 
+@tenant_required(action="devices.view")
+def devices(request):
+    """Último estado REPORTADO por cada dispositivo: el servidor no conoce pendientes nuevos de un equipo sin red."""
+    from apps.sync.models import Device
+
+    if request.method == "POST":
+        if not can(request.roles, "devices.revoke"):
+            messages.error(request, "Tu rol no permite revocar dispositivos.")
+        else:
+            device = Device.objects.filter(pk=request.POST.get("device_id")).first()
+            if device and device.revoked_at is None:
+                device.revoked_at = timezone.now()
+                device.save(update_fields=["revoked_at", "updated_at", "version"])
+                audit.record(
+                    category=Category.PERMISSION,
+                    action="Dispositivo revocado",
+                    request=request,
+                    tenant_id=request.tenant_id,
+                    scope=Scope.TENANT,
+                    obj=device,
+                )
+                messages.success(request, "Dispositivo revocado: ya no podrá sincronizar.")
+        return redirect("panel:devices")
+    rows = Device.objects.select_related("user").order_by("-last_sync_at")
+    return render(
+        request, "panel/devices.html", {"devices": rows, "can_revoke": can(request.roles, "devices.revoke"), "now": timezone.now()}
+    )
+
+
 @panel_login_required
 def mfa_setup(request):
     device = TOTPDevice.objects.filter(user=request.user, confirmed=False).first() or TOTPDevice.objects.create(

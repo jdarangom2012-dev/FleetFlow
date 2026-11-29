@@ -5,7 +5,7 @@ import * as Device from "expo-device";
 import * as SecureStore from "expo-secure-store";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, Platform, Pressable, SafeAreaView, Text, View } from "react-native";
+import { AppState, Platform, Pressable, SafeAreaView, StatusBar as RNStatusBar, Text, View } from "react-native";
 
 import { HttpClient } from "./api/http";
 import { ApiError, type Entitlements } from "./api/types";
@@ -161,7 +161,7 @@ export function AppRoot() {
     { key: "more", label: "Más" },
   ];
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg, paddingTop: Platform.OS === "android" ? (RNStatusBar.currentHeight ?? 0) : 0 }}>
       <StatusBar style={theme.scheme === "dark" ? "light" : "dark"} />
       <SyncBar status={status} onPress={() => setTab("sync")} />
       <View style={{ flex: 1 }} key={tick}>

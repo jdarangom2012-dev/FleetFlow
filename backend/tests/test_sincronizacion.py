@@ -274,3 +274,39 @@ def test_changelog_es_solo_insercion(driver_ctx, tenant_a):
         except DatabaseError:
             pass
         assert ChangeLog.objects.get(pk=log.pk).version == 1
+
+
+def test_panel_dispositivos_muestra_ultimo_estado_reportado(tenant_a):
+    from django.test import Client
+
+    from .conftest import PASSWORD, current_code
+
+    owner = make_member(tenant_a, roles=("OWNER",))
+    from .conftest import add_totp
+
+    device_otp = add_totp(owner)
+    driver = make_member(tenant_a, roles=("DRIVER",))
+    cd = api_as(driver, tenant_a)
+    dev = new_device(cd)
+    push(cd, dev, [incident_event()], pending=4)
+    c = Client()
+    c.post("/app/ingresar/", {"email": owner.email, "password": PASSWORD})
+    c.post("/app/verificar/", {"code": current_code(device_otp)})
+    c.get("/app/empresa/")
+    html = c.get("/app/dispositivos/").content.decode()
+    assert driver.email in html and "último estado que reportó" in html and ">4" in html
+    c.post("/app/dispositivos/", {"device_id": dev})
+    r = cd.post("/api/v1/sync/push", {"device_id": dev, "events": [incident_event()]}, format="json")
+    assert r.status_code == 403 and r.data["code"] == "device_revoked"
+
+
+def test_conductor_no_ve_dispositivos_en_el_panel(tenant_a):
+    from django.test import Client
+
+    from .conftest import PASSWORD
+
+    driver = make_member(tenant_a, roles=("DRIVER",))
+    c = Client()
+    c.post("/app/ingresar/", {"email": driver.email, "password": PASSWORD})
+    c.get("/app/empresa/")
+    assert c.get("/app/dispositivos/").status_code == 403

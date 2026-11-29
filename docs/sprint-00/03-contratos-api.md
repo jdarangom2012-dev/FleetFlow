@@ -145,3 +145,15 @@ Implementadas como `ModelAdmin` y acciones de Django Admin + Jazzmin; cada una e
 | Reactivar | suscripción vigente | Aplica eventos `held` en orden mediante tarea Celery |
 | Cancelar | confirmación doble | Inicia retención contractual; no borra |
 | Invitar Dueño inicial | email válido, sin cuenta staff con ese email | Invitation OWNER_INICIAL, correo con enlace de un solo uso |
+
+## 6. Sincronización implementada (Sprint 02)
+| Endpoint | Uso |
+|---|---|
+| `POST /devices/register` | Registra el dispositivo; es idempotente por `id` (UUID que genera el teléfono). `409 device_conflict` si el `id` es de otra persona; `403 device_revoked` si el dispositivo fue revocado |
+| `GET /devices` · `POST /devices/{id}/revoke` | Lista y revocación (Dueño y Administrador; el Auditor solo ve) |
+| `POST /sync/push` | `{device_id, pending_count, events[≤100]}` → `{results[]}` con `acked`, `held`, `conflict` o `rejected`. Códigos: `payload_mismatch`, `validation_error`, `permission_denied`, `not_found`, `not_syncable_offline`, `module_not_in_plan`, `malformed_event`, `version_conflict` |
+| `POST /sync/results` | `{event_ids[]}` → estado actual de los eventos ya enviados. Los retenidos aplicados al reactivar la empresa vuelven con `was_held: true` |
+| `GET /sync/pull?cursor=&limit=` | Cambios con `seq`, `op` (`upsert`/`delete`) y `data`, más `cursor`, `has_more` y `entitlements`. Un cursor alterado o de otra empresa → `400 invalid_cursor` (el teléfono rehace el bootstrap sin borrar su outbox) |
+| `GET /sync/bootstrap?page=` | Descarga paginada; el `cursor` final se fija en la primera página |
+
+Entidad piloto `incident`, con estos campos de `payload`: `type` (MECANICA, ACCIDENTE, VIA, PASAJERO, OTRA), `severity` (BAJA, MEDIA, ALTA, CRITICA), `description` (3–1000 caracteres), `occurred_at` (máximo 24 h en el futuro), `latitude`/`longitude` opcionales y siempre juntas. Solo quien la reportó la edita o borra mientras está ABIERTA, y debe enviar `base_version`.

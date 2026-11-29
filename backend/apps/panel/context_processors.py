@@ -30,6 +30,13 @@ NAV = [
             ),
             ("Usuarios", "panel:users", "users.view", None, "Invita personas y asigna roles."),
             (
+                "Dispositivos",
+                "panel:devices",
+                "devices.view",
+                None,
+                "Teléfonos de tu equipo y su último estado de sincronización reportado.",
+            ),
+            (
                 "Acceso de soporte",
                 "panel:support-access",
                 "support_access.view",

@@ -65,3 +65,11 @@ test("vista móvil del panel", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Menú" })).toBeVisible();
   await page.screenshot({ path: `${EVIDENCE}/panel-movil.png` });
 });
+
+test("dispositivos: último estado reportado por cada teléfono (Sprint 02)", async ({ page }) => {
+  await loginPanel(page, "dueno@transportes-ejemplo.test");
+  await page.getByRole("link", { name: "Dispositivos" }).click();
+  await expect(page.getByText("último estado que reportó")).toBeVisible();
+  await expect(page.getByText("conductor@transportes-ejemplo.test").first()).toBeVisible();
+  await page.screenshot({ path: `${EVIDENCE.replace("sprint-01", "sprint-02")}/panel-dispositivos.png`, fullPage: true });
+});

@@ -1,0 +1,35 @@
+{% extends "panel/base.html" %}
+{% block title %}Dispositivos{% endblock %}
+{% block content %}
+<h1 class="mb-1 text-2xl font-semibold">Dispositivos</h1>
+<p class="mb-6 text-muted">Teléfonos con la app. Los datos son el <strong>último estado que reportó</strong> cada equipo: si un teléfono está sin conexión, puede tener pendientes nuevos que el servidor aún no conoce.</p>
+<section class="ff-card">
+  {% if devices %}
+  <div class="overflow-x-auto">
+  <table class="w-full text-left text-sm">
+    <thead><tr class="border-b border-divider text-muted">
+      <th class="py-2 pr-3">Persona</th><th class="py-2 pr-3">Equipo</th>
+      <th class="py-2 pr-3"><span class="inline-flex items-center gap-1">Última sincronización <button type="button" class="ff-help" aria-label="Ayuda: Última sincronización" data-ff-tip="Hora en que el teléfono envió o recibió datos por última vez. Hora de Colombia.">?</button></span></th>
+      <th class="py-2 pr-3"><span class="inline-flex items-center gap-1">Pendientes reportados <button type="button" class="ff-help" aria-label="Ayuda: Pendientes reportados" data-ff-tip="Registros que el teléfono tenía guardados sin enviar la última vez que se comunicó.">?</button></span></th>
+      <th class="py-2">Estado</th></tr></thead>
+    <tbody>
+    {% for d in devices %}
+      <tr class="border-b border-divider">
+        <td class="py-2 pr-3">{{ d.user.email }}</td>
+        <td class="py-2 pr-3">{{ d.get_platform_display }} · {{ d.model_name|default:"—" }} · v{{ d.app_version|default:"?" }}</td>
+        <td class="py-2 pr-3">{{ d.last_sync_at|date:"d/m/Y H:i"|default:"Nunca" }}</td>
+        <td class="py-2 pr-3">{{ d.reported_pending }}{% if d.reported_at %} <span class="text-muted">(a las {{ d.reported_at|date:"H:i" }})</span>{% endif %}</td>
+        <td class="py-2">
+          {% if d.revoked_at %}<span class="ff-badge bg-error-tint text-error">⛔ Revocado</span>
+          {% else %}<span class="ff-badge bg-success-tint text-success">✓ Activo</span>
+            {% if can_revoke %}<form method="post" class="inline">{% csrf_token %}<input type="hidden" name="device_id" value="{{ d.id }}"><button class="ff-btn-secondary !min-h-9 ml-2 text-sm" data-ff-confirm="¿Revocar este dispositivo? No podrá volver a sincronizar.">Revocar</button></form>{% endif %}
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="text-muted">Aún no hay dispositivos. Aparecen cuando alguien ingresa desde la app.</p>{% endif %}
+</section>
+{% endblock %}

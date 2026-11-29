@@ -20,6 +20,7 @@ test.each([
   [{ phase: "syncing", sentInRun: 8, totalInRun: 12 }, "⟳ Sincronizando 8/12"],
   [{ phase: "synced", lastSyncAt: "2026-11-29T15:35:00Z" }, "✓ Sincronizado 10:35"],
   [{ phase: "synced", held: 3 }, "⏸ 3 retenidos por suspensión"],
+  [{ phase: "offline", pending: 1 }, "⚠ Sin conexión · 1 pendiente"],
   [{ phase: "synced", review: 1 }, "⚠ 1 para revisión · toca para ver"],
   [{ phase: "stopped" }, "⛔ Sincronización detenida · toca para ver"],
 ] as const)("indicador de sincronización %j", (partial, text) => {

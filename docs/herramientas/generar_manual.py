@@ -292,7 +292,7 @@ parts = [f'<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name
  'Cada <b>?</b> tiene su propia ayuda: se abre con clic, toque o teclado (Enter/Espacio) y muestra un tooltip al pasar el cursor. '
  'El manual se actualizará con capturas reales en cada sprint. Funciones marcadas con insignia dependen del plan contratado.</p>',
  '<nav class="toc" aria-label="Contenido"><a href="#app">1. App móvil</a><a href="#panel">2. Panel empresarial</a>'
- '<a href="#consola">3. Consola de superadministración (Jazzmin)</a><a href="#glosario">4. Glosario de licencias</a><a href="#capturas">5. Capturas reales (Sprint 01)</a></nav>',
+ '<a href="#consola">3. Consola de superadministración (Jazzmin)</a><a href="#glosario">4. Glosario de licencias</a><a href="#capturas">5. Capturas reales (Sprint 01)</a><a href="#movil">6. App móvil real (Sprint 02)</a></nav>',
  '<h2 id="app">1. App móvil (conductor)</h2><main>', *[phone(*s) for s in MOBILE], '</main>',
  '<h2 id="panel">2. Panel empresarial (web)</h2><p>Para Dueño, Administrador, Despachador, Financiero y Auditor. Es independiente de la consola de NautilusTech: los usuarios de empresa no tienen acceso al Django Admin.</p><main>',
  *[phone(*s) for s in PANEL], '</main>',
@@ -328,6 +328,22 @@ parts.append('</dl></section>')
 parts.append('<h2 id="capturas">5. Capturas reales del Sprint 01</h2><p>Tomadas por las pruebas end-to-end (Playwright) sobre el sistema en ejecución con datos ficticios. Reemplazan progresivamente a los prototipos de las secciones 2 y 3.</p><main>')
 for f, cap in REAL:
     parts.append(f'<section><h3>{esc(cap)}</h3><img src="sprint-01/evidencias/{f}" alt="{esc(cap)}" loading="lazy" style="width:100%;border-radius:12px;border:1px solid var(--bd)"></section>')
+parts.append('</main>')
+MOBILE_REAL = [
+    ("app-login.png", "Ingresar: sin registro público; la primera vez requiere conexión"),
+    ("app-inicio-sincronizado.png", "Inicio con la barra de sincronización permanente"),
+    ("app-ayuda-novedad.png", "Ayuda contextual «?» en hoja inferior"),
+    ("app-formulario-novedad.png", "Reportar novedad (funciona sin señal)"),
+    ("app-novedad-pendiente-sin-red.png", "Sin conexión: la novedad queda guardada y pendiente"),
+    ("app-centro-sincronizacion-sin-red.png", "Centro de sincronización sin conexión"),
+    ("app-centro-sincronizacion-enviado.png", "Al volver la red: enviado y confirmado por el servidor"),
+    ("app-novedad-enviada.png", "Novedad confirmada (✓ Enviada)"),
+    ("app-inicio-oscuro.png", "Tema oscuro"),
+    ("panel-dispositivos.png", "Panel: dispositivos y último estado reportado"),
+]
+parts.append('<h2 id="movil">6. App móvil real (Sprint 02)</h2><p>Capturas del APK de Android en un emulador, contra el servidor de desarrollo y con datos ficticios. Recorrido: novedad registrada sin red, pendiente en el teléfono y enviada al volver la conexión.</p><main>')
+for f, cap in MOBILE_REAL:
+    parts.append(f'<section><h3>{esc(cap)}</h3><img src="sprint-02/evidencias/{f}" alt="{esc(cap)}" loading="lazy" style="width:100%;max-width:360px;border-radius:12px;border:1px solid var(--bd)"></section>')
 parts.append('</main></body></html>')
 open(OUT,"w",encoding="utf-8").write("".join(parts))
 print("ok", uid[0], "ayudas")
