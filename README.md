@@ -1,2 +1,18 @@
-# FleetFlow AI | Documentación inicial v0.1
-Extraer el ZIP en D:\Obras\FleetFlow (evitar carpeta duplicada). Abrir Claude Code en esa ruta y pedir: «Lee CLAUDE.md y todos los documentos; ejecuta únicamente Sprint 00 y entrega informe de hallazgos». No hay código productivo en este paquete. Los prototipos HTML son ilustrativos, sin backend. Abrir docs/manual.html en navegador. Revisar decisiones pendientes antes de contratar servicios.
+# FleetFlow AI · NautilusTech
+
+SaaS multiempresa de gestión de flotas (Colombia, COP, America/Bogota). Reglas de trabajo en `CLAUDE.md`.
+
+## Índice de documentación
+| Documento | Contenido |
+|---|---|
+| `docs/01-producto.md` | Alcance, actores, reglas de negocio y planes |
+| `docs/02-arquitectura.md` | Stack, superficies, aislamiento, licenciamiento, sincronización, modelo comercial |
+| `docs/03-datos-api.md` | Resumen del modelo de datos y de la API |
+| `docs/04-diseno.md` | Sistema visual, navegación, consola Jazzmin y ayudas contextuales |
+| `docs/05-seguridad-qa-roadmap.md` | Seguridad, pruebas obligatorias y roadmap |
+| `docs/06-modelo-comercial-licenciamiento.md` | **Modelo comercial y licenciamiento obligatorio** (precios por vehículo, matriz de funcionalidades) |
+| `docs/sprint-00/` | Modelo de datos, matriz RBAC, contratos API, ADR, registro de decisiones, versiones |
+| `docs/sprint-NN/` | Plan, informe y evidencias de cada sprint |
+| `docs/manual.html` | Manual de usuario ilustrado (se genera con `docs/herramientas/generar_manual.py docs/manual.html`) |
+
+Código: `backend/` (Django), `mobile/` (Expo), `e2e/` (Playwright).

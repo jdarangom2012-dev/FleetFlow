@@ -1,6 +1,6 @@
 # Sprint 00 — Matriz de permisos (RBAC) propuesta
 
-Estado: **propuesta** · v0.2 (2026-11-28): agrega superadministración, licencias y módulos por plan. Validar con clientes piloto. Principio: **denegar por defecto**.
+Estado: **propuesta** · v0.3 (2026-11-29): agrega las acciones comerciales de `06-modelo-comercial-licenciamiento.md` (ADR-024 propuesto) · v0.2 (2026-11-28): agrega superadministración, licencias y módulos por plan. Validar con clientes piloto. Principio: **denegar por defecto**.
 
 Orden de evaluación de cada operación de empresa: (1) autenticación, (2) membresía activa en la empresa de `X-Tenant-ID`, (3) estado de suscripción (suspendida → solo lectura/exportación), (4) módulo incluido en el plan, (5) rol, (6) alcance del objeto (p. ej., asignado al conductor), (7) licencia cuando la operación consume cupo.
 
@@ -19,7 +19,14 @@ Roles: **SA** Superadministrador NautilusTech · **SP** Soporte plataforma. Ning
 | Modificar vigencia de la suscripción | ✅ | ❌ | ❌ |
 | Activar, suspender o reactivar suscripción | ✅ | ❌ | ❌ |
 | Cancelar suscripción (sin borrar datos) | ✅ | ❌ | ❌ |
-| Crear / editar planes y módulos del catálogo | ✅ | ❌ | ❌ |
+| Crear / editar planes y su reparto de módulos | ✅ | ❌ | ❌ |
+| Crear versiones de precio (`PlanPrice`) y precios especiales por empresa | ✅ | ❌ | ❌ |
+| Crear, aprobar y activar descuentos y promociones (inactivos por defecto) | ✅ | ❌ | ❌ |
+| Configurar cuotas de IA y mapas | ✅ | ❌ | ❌ |
+| Emitir o anular periodos de cobro; registrar o anular pagos (con motivo) | ✅ | ❌ | ❌ |
+| Ver estado de pago de una empresa (al día, pendiente, vencida) | ✅ | ✅ | ❌ |
+| Ver montos: periodos, pagos, MRR, ARR, ingresos y costos estimados | ✅ | ❌ | ❌ |
+| Ver consumo externo (IA, mapas) por empresa | ✅ | ✅ | ❌ |
 | Invitar al Dueño inicial / reenviar invitación | ✅ | ❌ | ❌ |
 | Gestionar cuentas de personal NautilusTech | ✅ | ❌ | ❌ |
 | Ver historial de cambios de suscripción y auditoría de plataforma | ✅ | ✅ | ❌ |
@@ -28,7 +35,7 @@ Roles: **SA** Superadministrador NautilusTech · **SP** Soporte plataforma. Ning
 
 ¹ Nunca desde la consola. Solo con `SupportAccessGrant` vigente concedido por el Dueño: acceso de solo lectura al panel empresarial en "modo soporte" con banner visible, expiración y auditoría de cada consulta.
 
-Todo cambio en la consola exige motivo (licencias, plan, vigencia, estado) y genera `SubscriptionChange` + `AuditEvent`.
+Todo cambio en la consola exige motivo (licencias, plan, precio, descuento, promoción, vigencia, estado, pago) y genera `SubscriptionChange` + `AuditEvent` de categoría LICENSE, SUBSCRIPTION o BILLING (nueva). El Soporte ve si una empresa está al día, pero no ve montos ni ingresos (mínimo privilegio, propuesta).
 
 ## 2. Nivel empresa (panel `/app/`, API y app móvil)
 
@@ -40,7 +47,7 @@ Leyenda: ✅ permitido · 🟡 permitido con alcance limitado (ver nota) · ❌ 
 |---|---|---|---|---|---|---|---|---|
 | Empresa: ver configuración | CORE | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ | 🟡¹ |
 | Empresa: editar configuración y TenantSettings | CORE | ✅ | 🟡² | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Suscripción y licencias: ver (plan, módulos, usadas/máximas, vigencia) | CORE | ✅ | ✅ | ❌ | 🟡 ver | ❌ | ✅ | 🟡¹ |
+| Suscripción y licencias: ver (plan, módulos, usadas/máximas, vigencia, precio por vehículo, valor mensual estimado) | CORE | ✅ | ✅ | ❌ | 🟡 ver | ❌ | ✅ | 🟡¹ |
 | Suscripción y licencias: **modificar** | — | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Solicitar cambio de plan / licencias a NautilusTech | CORE | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Usuarios: invitar / suspender / asignar roles | CORE | ✅ | 🟡³ | ❌ | ❌ | ❌ | ❌ | ❌ |
@@ -61,9 +68,9 @@ Leyenda: ✅ permitido · 🟡 permitido con alcance limitado (ver nota) · ❌ 
 | Gastos: ver | CORE | ✅ | ✅ | ❌ | ✅ | 🟡⁵ | ✅ | 🟡¹ |
 | Gastos: aprobar / rechazar | CORE | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | Gastos: reversar / anular aprobado | CORE | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
-| Anticipos: registrar entrega | CORE | ✅ | ❌ | ❌ | ✅ | 🟡 ver propios | ✅ ver | ❌ |
-| Liquidaciones: preparar | CORE | ✅ | ❌ | ❌ | ✅ | 🟡 ver propias | ✅ ver | ❌ |
-| Liquidaciones: cerrar / aprobar | CORE | ✅ | ❌ | ❌ | 🟡⁸ | ❌ | ❌ | ❌ |
+| Anticipos: registrar entrega | SETTLEMENTS | ✅ | ❌ | ❌ | ✅ | 🟡 ver propios | ✅ ver | ❌ |
+| Liquidaciones: preparar | SETTLEMENTS | ✅ | ❌ | ❌ | ✅ | 🟡 ver propias | ✅ ver | ❌ |
+| Liquidaciones: cerrar / aprobar | SETTLEMENTS | ✅ | ❌ | ❌ | 🟡⁸ | ❌ | ❌ | ❌ |
 | Mapa / última posición | GPS | ✅ | ✅ | ✅ | ❌ | 🟡⁵ | ✅ | ❌ |
 | Historial de recorridos | GPS | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ |
 | Geocercas: CRUD | GEOFENCES | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ ver | ❌ |
@@ -74,12 +81,17 @@ Leyenda: ✅ permitido · 🟡 permitido con alcance limitado (ver nota) · ❌ 
 | Enlace pasajero: crear / revocar | PASSENGER_LINK | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Dashboard operativo | REPORTS | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ |
 | Dashboard financiero / margen | REPORTS | ✅ | 🟡² | ❌ | ✅ | ❌ | ✅ | ❌ |
-| Exportar Excel | REPORTS | ✅ | ✅ | 🟡 operativos | ✅ | ❌ | ✅ | ❌ |
+| Exportar Excel | REPORTS |
+| Reportes avanzados (comparativos, rentabilidad por cliente y ruta, programados) | REPORTS_ADVANCED | ✅ | 🟡² | 🟡 operativos | ✅ | ❌ | ✅ | ❌ |
+| Alertas de velocidad | GEOFENCES | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ ver | ❌ |
+| Control de paradas por GPS (llegada y salida detectadas) | PASSENGER_LINK | ✅ | ✅ | ✅ | ❌ | 🟡⁵ | ✅ ver | ❌ |
+| Detección de anomalías y recomendaciones de ahorro | ANOMALIES | ✅ | 🟡² | ❌ | ✅ | ❌ | ✅ | ❌ |
+| Generación inteligente de reportes | SMART_REPORTS | ✅ | 🟡² | 🟡 operativos | ✅ | ❌ | ✅ | ❌ | ✅ | ✅ | 🟡 operativos | ✅ | ❌ | ✅ | ❌ |
 | Asistente IA admin (solo lectura) | ASSISTANT | ✅ | ✅ | 🟡 operativos | ✅ | ❌ | ✅ | ❌ |
 | Voz para gastos | VOICE | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ |
 | OCR de facturas | OCR | ❌ | ❌ | ❌ | 🟡⁷ | ✅ | ❌ | ❌ |
 | Centro de sincronización / resolver conflictos | CORE | ✅ | ✅ | 🟡 servicios | 🟡 gastos | 🟡 propios | ✅ ver | 🟡¹ |
-| Facturas de NautilusTech: ver | CORE | ✅ | ❌ | ❌ | 🟡 ver | ❌ | 🟡 ver | ❌ |
+| Estado de cuenta con NautilusTech (periodos, pagos registrados): ver | CORE | ✅ | ❌ | ❌ | 🟡 ver | ❌ | 🟡 ver | ❌ |
 | Auditoría de la empresa: consultar | CORE | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ |
 | Conceder / revocar acceso a soporte | CORE | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Acceder a Django Admin `/nt-admin/` | — | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | (solo como staff) |
@@ -101,7 +113,18 @@ Notas:
 | Estado | Lectura y exportación | Escrituras de negocio | Sincronización push | Login |
 |---|---|---|---|---|
 | PRUEBA / ACTIVA | ✅ | ✅ (según rol y módulo) | ✅ | ✅ |
+| PENDIENTE_PAGO (dentro del periodo de gracia) | ✅ | ✅, con banner de pago pendiente para Dueño y Financiero | ✅ | ✅ |
+| VENCIDA (prueba terminada o gracia cumplida) | ✅ (según contrato) | ❌ `subscription_expired` | Eventos guardados como `held`, nunca descartados | ✅ modo lectura |
 | SUSPENDIDA | ✅ (según contrato) | ❌ `subscription_suspended` | Eventos guardados como `held`, nunca descartados | ✅ modo lectura |
 | CANCELADA | Exportación durante el periodo contractual de retención | ❌ | `held` hasta fin de retención | Solo Dueño, para exportar |
 
 Reglas transversales: nadie aprueba sus propios gastos; un usuario con varios roles recibe la unión de sus permisos, pero las restricciones de segregación se aplican siempre; cambiar de empresa invalida el contexto de permisos en cliente y servidor; staff y usuarios de empresa son identidades separadas; las pruebas de Sprint 01 deben recorrer estas tablas celda por celda (pruebas parametrizadas), incluidas las combinaciones de plan y estado de suscripción.
+
+
+## 4. Cambios v0.3 por el modelo comercial (ADR-024, propuesto)
+- **Anticipos y liquidaciones** pasan de `CORE` a `SETTLEMENTS` (Profesional en adelante), según la matriz del documento 06. Los gastos, el combustible, los peajes y la alimentación siguen en `CORE`, en todos los planes. En Esencial, el Financiero aprueba gastos, pero no registra anticipos ni liquida. Los anticipos y liquidaciones ya registrados quedan en lectura.
+- **Mantenimiento preventivo** (`MAINTENANCE`) se incluye en Esencial.
+- **Módulos nuevos**: `REPORTS_ADVANCED`, `ANOMALIES` y `SMART_REPORTS`. Alertas de velocidad dentro de `GEOFENCES`; control de paradas por GPS dentro de `PASSENGER_LINK`. Las paradas básicas del servicio siguen en `CORE`.
+- **Estados nuevos** PENDIENTE_PAGO y VENCIDA (tabla de la sección 3). Código de error nuevo `subscription_expired`; `subscription_suspended` se mantiene.
+- **Cuotas**: al agotarse una cuota con `on_exceed = BLOQUEAR`, la acción de IA responde `quota_exceeded` y ofrece la captura manual, que nunca se bloquea.
+- **Pruebas**: la matriz celda por celda se amplía con plan × estado × rol para los módulos nuevos.

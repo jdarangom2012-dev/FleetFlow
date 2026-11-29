@@ -1,5 +1,5 @@
 # PRD — alcance y reglas
-Versión 0.2 (2026-11-28). Incorpora los requisitos obligatorios de multiempresa, licenciamiento y superadministración de `CLAUDE.md`. Respaldo de v0.1 en `_respaldo/docs-v0.1/`.
+Versión 0.3 (2026-11-29): modelo comercial obligatorio de `06-modelo-comercial-licenciamiento.md` (ADR-024 propuesto). Versión 0.2 (2026-11-28). Incorpora los requisitos obligatorios de multiempresa, licenciamiento y superadministración de `CLAUDE.md`. Respaldo de v0.1 en `_respaldo/docs-v0.1/`.
 
 ## Objetivo
 Mercado inicial: **Colombia, principalmente Medellín y Valle de Aburrá** (decisión de Juan, 2026-11-29). Idioma español de Colombia, moneda COP, zona horaria America/Bogota.
@@ -14,11 +14,11 @@ Hay dos niveles separados que nunca se mezclan:
 
 ## Actores
 **Plataforma**
-- **Superadministrador NautilusTech**: único que crea empresas, asigna planes, fija la cantidad máxima de vehículos contratados, modifica licencias y activa o suspende suscripciones. Invita al primer Dueño de cada empresa. No ve datos operativos de las empresas (servicios, gastos, archivos, GPS) salvo mediante acceso de soporte concedido.
+- **Superadministrador NautilusTech**: único que crea empresas, asigna planes, fija la cantidad máxima de vehículos contratados, modifica licencias, activa o suspende suscripciones, define precios especiales, descuentos, promociones y pruebas, administra renovaciones, registra pagos y configura cuotas de IA (doc 06 §4). Invita al primer Dueño de cada empresa. No ve datos operativos de las empresas (servicios, gastos, archivos, GPS) salvo mediante acceso de soporte concedido.
 - **Soporte plataforma**: en la consola, solo lectura de empresas, planes y suscripciones. Sin acceso a datos operativos por defecto; acceso temporal de solo lectura, autorizado por el Dueño de la empresa y auditado.
 
 **Empresa**
-- **Dueño**: configuración de la empresa, usuarios y roles, consulta de suscripción, licencias y facturas, reportes; concede acceso de soporte. Solicita a NautilusTech cambios de plan o de licencias; no puede modificarlos.
+- **Dueño**: configuración de la empresa, usuarios y roles, consulta de suscripción, licencias y estado de cuenta con NautilusTech (no es factura electrónica), reportes; concede acceso de soporte. Solicita a NautilusTech cambios de plan o de licencias; no puede modificarlos.
 - **Administrador empresarial**: operación y maestros; registra vehículos solo hasta el límite autorizado.
 - **Despachador**: asignaciones y mapa.
 - **Financiero**: anticipos, aprobación, liquidación.
@@ -32,7 +32,7 @@ Una identidad de empresa puede pertenecer a varias empresas, con selección expl
 - Flujo: el Superadministrador crea la empresa en la consola → asigna plan, cantidad máxima de vehículos y vigencia → activa la suscripción → invita al Dueño por correo (enlace de un solo uso, expiración propuesta 72 h) → el Dueño define su contraseña y MFA → el Dueño o el Administrador invitan a los demás usuarios.
 
 ## Licenciamiento y planes
-- Cada empresa tiene **una suscripción vigente** con plan, estado (PRUEBA, ACTIVA, SUSPENDIDA, CANCELADA), vigencia y **cantidad máxima de vehículos contratados**.
+- Cada empresa tiene **una suscripción vigente** con un solo plan, estado (PRUEBA, ACTIVA, PENDIENTE_PAGO, VENCIDA, SUSPENDIDA, CANCELADA), vigencia, periodo de gracia, precio pactado y **cantidad máxima de vehículos contratados**. Los planes mixtos se dejan para el futuro.
 - **Vehículos que ocupan licencia**: vehículos no eliminados en estado ACTIVO o TALLER. Un vehículo INACTIVO o eliminado libera su cupo; reactivarlo exige cupo disponible. (Aprobado 2026-11-29.)
 - El Administrador empresarial solo puede registrar o reactivar vehículos si hay cupo. La validación es **del backend y transaccional**: bloqueo de la suscripción de la empresa durante la operación más una restricción en base de datos, de modo que solicitudes concurrentes, reintentos o sincronización offline nunca superen el límite.
 - Los vehículos se registran y reactivan **solo en línea** desde el panel empresarial; la app móvil no crea vehículos. Cualquier intento por sincronización se rechaza con motivo visible.
@@ -55,12 +55,17 @@ Categorías combustible, peajes, alimentación, parqueadero, hospedaje, lavado, 
 Maestros clientes, vehículos (placa única por empresa, tipo, capacidad, estado; sujetos a licencia), conductores, centros de costo, categorías, tarifas. Documentos SOAT, revisión técnico-mecánica y licencias con fecha y alertas configurables 30/15/7 días; no afirmar validez legal automáticamente. Inspección configurable: llantas, luces, frenos, fluidos, cinturones; evidencia y hallazgo crítico. Mantenimiento por fecha/km, órdenes, costo y disponibilidad; integración MotorManager futura. Incidentes con tipo, gravedad, ubicación, fotos; emergencia ofrece llamada a contacto configurado, no garantiza despacho. Notificaciones internas y push con consentimiento. No interacción de registro mientras se conduce; capturar durante parada, incluso voz. No usar GPS para sanciones automáticas. Aislamiento estricto por empresa de información, usuarios, vehículos, conductores, servicios, gastos, archivos y posiciones GPS.
 
 ## Comercial
-Modelo: suscripción mensual por vehículo, facturada sobre la **cantidad de vehículos contratados** (licencias), no sobre el uso puntual. Reparto de módulos por plan **aprobado** (2026-11-29); precios todavía propuestos, pendientes de validación:
+Fuente obligatoria: `06-modelo-comercial-licenciamiento.md`. SaaS multiempresa con **cobro mensual por vehículo contratado**. No se cobra por empresa ni por conductor. Panel web y app Android/iOS incluidos en todos los planes. Mensualidad antes de impuestos = vehículos contratados × precio unitario − descuentos aplicables (ejemplo: 20 × 30.000 = 600.000; con 5 %, 570.000).
 
-| Plan | Precio propuesto | Módulos |
+| Plan | COP por vehículo al mes | Funcionalidades |
 |---|---|---|
-| Esencial | 5.000 COP/vehículo/mes | Núcleo (servicios, gastos, anticipos, liquidaciones, offline y sincronización), inspecciones, documentos y alertas, dashboard, margen, Excel |
-| Profesional | 10.000 | Esencial + GPS e historial, geocercas, mantenimiento preventivo, enlace a pasajero |
-| Inteligente | 15.000 | Profesional + voz, OCR, asistente administrativo (con cuotas) |
+| Esencial | 15.000 | Vehículos, conductores y viajes; ingresos, gastos, combustible, peajes y alimentación; rentabilidad por vehículo y viaje; mantenimiento preventivo y alertas documentales; inspecciones; app offline con sincronización; dashboard, reportes y Excel |
+| Profesional | 30.000 | Esencial + GPS desde el celular y Google Maps; historial, geocercas y alertas de velocidad; control de paradas y seguimiento compartido para pasajeros; liquidación de anticipos y reportes avanzados |
+| Inteligente AI | 50.000 | Profesional + gastos por voz; lectura de facturas por foto (OCR); asistente en lenguaje natural; detección de anomalías, rentabilidad y recomendaciones de ahorro; reportes inteligentes (con cuotas) |
 
-Offline y sincronización están en todos los planes. Mínimo propuesto 25.000 COP empresa/mes, por validar. Medir costos reales antes de fijar precio. Historial de cambios de plan y licencias, facturas sin cobro duplicado. Suspensión por mora con acceso de lectura/exportación según contrato, nunca borrar datos pendientes. Piloto con 5–10 empresas entrevistadas, una flota real, consentimiento y métricas de uso.
+- Precios, funcionalidades, límites, descuentos y promociones se administran en la consola Jazzmin, con versiones de precio y condiciones históricas conservadas.
+- **Condiciones iniciales propuestas** (a confirmar con NautilusTech): implementación y capacitación gratuitas, 30 días de prueba configurable sin tarjeta, sin permanencia, soporte y actualizaciones incluidos.
+- **Descuentos por volumen propuestos e inactivos** hasta su aprobación: 1–9 vehículos 0 %, 10–24 5 %, 25–49 10 %, 50–99 15 %, 100 o más negociación.
+- **Cobro**: inicialmente un registro administrativo de periodos y pagos; no es facturación electrónica DIAN. Pasarela, impuestos y prorrateo, pendientes.
+- La IA tiene cuotas configurables, pendientes de dimensionar. GPS en vivo requiere conectividad y permisos; offline se guardan las posiciones. No se prometen mapas de Google offline ni rastreo antirrobo. El registro por voz se hace preferiblemente con el vehículo estacionado.
+- Suspensión o vencimiento: lectura y exportación según contrato; nunca se borran datos ni registros pendientes. Piloto con 5 a 10 empresas entrevistadas, una flota real, consentimiento y métricas de uso.

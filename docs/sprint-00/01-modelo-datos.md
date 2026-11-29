@@ -1,6 +1,6 @@
 # Sprint 00 — Modelo de datos propuesto (ERD lógico)
 
-Estado: **propuesta para aprobación** · v0.2 (2026-11-28): incorpora licenciamiento, planes/módulos, superadministración y no registro público. Base: `docs/03-datos-api.md`, ampliado con los vacíos detectados en `00-informe-hallazgos.md`.
+Estado: **propuesta para aprobación** · v0.3 (2026-11-29): integra el modelo comercial de `06-modelo-comercial-licenciamiento.md` (ADR-024 propuesto) · v0.2 (2026-11-28): incorpora licenciamiento, planes/módulos, superadministración y no registro público. Base: `docs/03-datos-api.md`, ampliado con los vacíos detectados en `00-informe-hallazgos.md`.
 
 ## 1. Convenciones obligatorias
 
@@ -48,7 +48,13 @@ erDiagram
   Plan ||--o{ PlanModule : incluye
   Module ||--o{ PlanModule : "esta en"
   Plan ||--o{ Subscription : "contratado en"
+  Plan ||--o{ PlanPrice : precios
   Subscription ||--o{ SubscriptionChange : historial
+  Subscription ||--o{ BillingPeriod : periodos
+  BillingPeriod ||--o{ Payment : pagos
+  DiscountRule |o--o{ BillingPeriod : aplica
+  Promotion |o--o{ BillingPeriod : aplica
+  Tenant ||--o{ UsageRecord : consumo
   Tenant ||--o{ Invitation : invitaciones
 ```
 
@@ -119,19 +125,46 @@ erDiagram
 | SyncEvent | tenant_id, event_id, device_id, actor_id, entity, entity_id, operation, base_version, schema_version, occurred_at, payload, payload_hash, result (ACKED/HELD/CONFLICT/REJECTED), result_body, applied_at? | `UNIQUE(tenant_id, event_id)`; mismo id con hash distinto → rejected; `HELD` guarda el payload íntegro mientras la empresa está suspendida y se aplica al reactivar |
 | ChangeLog | tenant_id, seq BIGSERIAL, entity, entity_id, version, operation (UPSERT/DELETE), changed_at | Cursor opaco = (tenant, seq) firmado; base de pull y tombstones |
 
-### licensing (plataforma; gestionado solo desde la consola Jazzmin)
+### licensing (plataforma; gestionado solo desde la consola Jazzmin) — v0.3, ADR-024 propuesto
+Fuente comercial: `docs/06-modelo-comercial-licenciamiento.md`. Las tarifas, el reparto de funcionalidades, las cuotas, los descuentos y las promociones son **datos editables en la consola**, nunca constantes del código. El código solo define qué módulos existen (cada uno necesita su implementación) y cómo se verifican.
+
+Mapeo con los nombres del documento 06 (no se duplican entidades): Company → `Tenant` · Feature → `Module` · PlanFeature → `PlanModule` · SubscriptionHistory → `SubscriptionChange` · AuditLog → `AuditEvent` · VehicleLicense → no es tabla: `Subscription.max_vehicles` + conteo transaccional (ADR-014) + auditoría de estados del vehículo.
+
 | Entidad | Campos clave | Reglas |
 |---|---|---|
-| Module | code (CORE, INSPECTIONS, DOCUMENTS, REPORTS, GPS, GEOFENCES, MAINTENANCE, PASSENGER_LINK, VOICE, OCR, ASSISTANT), name, description | Catálogo sembrado por migración |
-| Plan | code (ESENCIAL/PROFESIONAL/INTELIGENTE), name, price_per_vehicle_cop, min_monthly_cop, ai_quota, status (ACTIVO/RETIRADO) | Valores **pendientes de validación** |
-| PlanModule | plan_id, module_id | `UNIQUE(plan_id, module_id)` |
-| Subscription | tenant_id, plan_id, status (PRUEBA/ACTIVA/SUSPENDIDA/CANCELADA), max_vehicles INT ≥ 0, starts_at, ends_at?, suspended_at?, suspension_reason?, version | **Una vigente por empresa**: `UNIQUE(tenant_id) WHERE status <> 'CANCELADA'`. Solo staff la modifica. Fila bloqueada (`FOR UPDATE`) en cada alta/reactivación de vehículo |
-| SubscriptionChange | subscription_id, field, old_value, new_value, reason (obligatorio), actor_id, at | Append-only; se genera en la misma transacción que el cambio |
+| Module | code, name, description, help_text (qué plan la habilita) | Catálogo: CORE, INSPECTIONS, DOCUMENTS, MAINTENANCE, REPORTS, SETTLEMENTS, REPORTS_ADVANCED, GPS, GEOFENCES, PASSENGER_LINK, VOICE, OCR, ASSISTANT, ANOMALIES, SMART_REPORTS. Sembrado por migración idempotente |
+| Plan | code (ESENCIAL/PROFESIONAL/INTELIGENTE), name ("Esencial", "Profesional", "Inteligente AI"), status (ACTIVO/RETIRADO), sort_order, trial_days (30), grace_days | Retirar un plan no toca las suscripciones existentes; solo deja de ofrecerse. Sin mínimo mensual por empresa (el documento 06 prohíbe cobrar por empresa) |
+| **PlanPrice** (nuevo) | plan_id, price_per_vehicle_cop BIGINT, valid_from, valid_to?, created_by, reason | Versionado: nunca se edita una versión usada; cambiar el precio crea otra. Vigencias sin solape por plan (exclusion constraint). Siembra: 15.000 / 30.000 / 50.000 COP (fecha de inicio a confirmar) |
+| PlanModule | plan_id, module_id | `UNIQUE(plan_id, module_id)`. Esencial: CORE, INSPECTIONS, DOCUMENTS, MAINTENANCE, REPORTS. Profesional: Esencial + SETTLEMENTS, REPORTS_ADVANCED, GPS, GEOFENCES, PASSENGER_LINK. Inteligente AI: Profesional + VOICE, OCR, ASSISTANT, ANOMALIES, SMART_REPORTS |
+| Subscription | tenant_id, plan_id, status (PRUEBA/ACTIVA/PENDIENTE_PAGO/VENCIDA/SUSPENDIDA/CANCELADA), max_vehicles ≥ 0, unit_price_cop (precio pactado), price_source (LISTA/ESPECIAL), starts_at, ends_at?, trial_ends_at?, grace_days (copia del plan, editable), renews_automatically, suspended_at?, suspension_reason?, version | Una vigente por empresa: `UNIQUE(tenant_id) WHERE status <> 'CANCELADA'`. Solo staff la modifica, con motivo. Fila bloqueada (`FOR UPDATE`) en cada alta o reactivación de vehículo. Un único plan por empresa; los planes mixtos se dejan para el futuro |
+| SubscriptionChange | subscription_id, field, old_value, new_value, reason (obligatorio), actor_id, at | Append-only, en la misma transacción que el cambio (plan, precio, cupo, estado, vigencia, descuento) |
+| **DiscountRule** (nuevo) | name, kind (VOLUMEN/PERSONALIZADO), min_vehicles, max_vehicles?, percent NUMERIC(5,2), scope (TODOS/PLAN/EMPRESA), plan_id?, tenant_id?, valid_from, valid_to?, priority, stackable=false, active=false, approved_by? | **Inactivas por defecto**: no se aplican hasta su aprobación (doc 06 §8). Se aplica a lo sumo un descuento por periodo, el de mayor prioridad. Regla de tramos: ver el informe v0.3 §4 |
+| **Promotion** (nuevo) | code, description, kind (MESES_GRATIS/PORCENTAJE/PRECIO_FIJO), value, plans[], valid_from, valid_to, max_uses?, active=false | Solo la asigna el superadministrador a una suscripción; no hay cupones públicos (no existe autorregistro) |
+| **BillingPeriod** (nuevo) | subscription_id, tenant_id, period_start, period_end, plan_code, unit_price_cop, vehicles_billed (= max_vehicles al emitir), gross_cop, discount_rule_id?, promotion_id?, discount_cop, net_cop (antes de impuestos), status (EMITIDO/PAGADO/PARCIAL/ANULADO), due_date, issued_at | **Copia inmutable** de las condiciones (precio, cupo, descuento). `UNIQUE(subscription_id, period_start)`: no hay doble cobro. Es un estado de cuenta interno, **no factura electrónica DIAN** |
+| **Payment** (nuevo) | billing_period_id, amount_cop, paid_at, method (TRANSFERENCIA/CONSIGNACION/EFECTIVO/OTRO), reference, receipt_attachment?, registered_by, note, voided_at?, void_reason? | Registro administrativo manual. Se anula con motivo y nunca se borra. Idempotencia por `(billing_period_id, reference)` |
+| **UsageQuota** (nuevo) | plan_id o subscription_id, metric (IA_VOZ_MIN, IA_OCR_PAGINAS, IA_ASISTENTE_CONSULTAS, MAPAS_CARGAS, RUTAS_SOLICITUDES), limit_per_vehicle?, limit_total?, period (MES), on_exceed (BLOQUEAR/AVISAR) | Valores **pendientes de dimensionamiento**. Se configuran en la consola |
+| **UsageRecord** (nuevo) | tenant_id, metric, quantity, estimated_cost_cop, provider, ref_type, ref_id, at | Append-only e idempotente por `(ref_type, ref_id, metric)`. Alimenta las cuotas y el dashboard comercial |
+
+Cálculo mensual antes de impuestos (doc 06 §5): `bruto = vehicles_billed × unit_price_cop`; `descuento = round_half_up(bruto × percent / 100)` en pesos; `neto = bruto − descuento`. Ejemplo: 20 × 30.000 = 600.000; con 5 %, 570.000. Impuestos (IVA), prorrateo y facturación electrónica: **pendientes de validación**.
+
+Estados de suscripción y transiciones:
+
+| Desde → hasta | Quién | Cuándo |
+|---|---|---|
+| PRUEBA → ACTIVA | Superadministrador | Conversión: se fija el precio y empieza a cobrarse |
+| PRUEBA → VENCIDA | Sistema (tarea diaria) | Termina `trial_ends_at` sin conversión |
+| ACTIVA → PENDIENTE_PAGO | Sistema | Un periodo emitido llega a `due_date` sin pagarse |
+| PENDIENTE_PAGO → ACTIVA | Sistema, al registrar el pago | Pago total del periodo |
+| PENDIENTE_PAGO → VENCIDA | Sistema | Se cumple el periodo de gracia sin pago |
+| VENCIDA → ACTIVA | Superadministrador o pago registrado | Los eventos `held` se aplican al reactivar (ADR-016) |
+| Cualquiera (menos CANCELADA) → SUSPENDIDA | Superadministrador, con motivo | Decisión administrativa |
+| SUSPENDIDA → estado anterior | Superadministrador, con motivo | Reactivación |
+| Cualquiera → CANCELADA | Superadministrador, con motivo | Se inicia el periodo contractual de retención y entrega; nunca hay borrado inmediato |
 
 ### billing / ai / audit / notifications
 | Entidad | Campos clave |
 |---|---|
-| BillingEvent / UsageRecord / Invoice | provider_event_id único; metric, quantity; número, periodo, licencias facturadas (= `max_vehicles` del periodo), total |
+| (billing) | Ver `BillingPeriod`, `Payment`, `UsageQuota` y `UsageRecord` en *licensing*. `BillingEvent` (webhooks de pasarela) queda para cuando se autorice una pasarela colombiana |
 | AIJob | kind (STT/OCR/EXTRACT), input_attachment_id, provider, status, output_json, confidence, cost_usd, expires_at |
 | AuditEvent | tenant_id?, actor_id, actor_type (STAFF/USUARIO/SISTEMA/DISPOSITIVO), category (LICENSE/SUBSCRIPTION/PERMISSION/ADMIN_ACCESS/SUPPORT_ACCESS/DATA), action, object_type, object_id, changes_redacted (antes/después), reason?, request_id, ip_hash, at |
 | Notification | recipient_id, kind, payload, read_at |
@@ -140,4 +173,4 @@ Vista `platform_tenant_usage` (solo lectura, rol de BD de la consola): tenant_id
 
 ## 4. Base móvil (SQLite)
 
-Misma forma de tablas que el servidor, filtrada por empresa/usuario, más: `outbox(event_id, entity, entity_id, operation, base_version, payload, schema_version, status pending|sending|acked|held|retry|conflict|dead_letter, attempts, next_attempt_at, last_error)`, `sync_state(tenant_id, cursor, last_pull_at, last_push_at)`, `local_files(path, sha256, upload_status)`. Una base por (usuario, empresa) para aislar al cambiar de empresa. Tabla `entitlements(plan_code, modules, subscription_status, max_vehicles, vehicles_used, fetched_at)` desde bootstrap/pull para ocultar módulos no contratados; es informativa, el servidor siempre decide. Escritura de entidad + outbox en la misma transacción.
+Misma forma de tablas que el servidor, filtrada por empresa/usuario, más: `outbox(event_id, entity, entity_id, operation, base_version, payload, schema_version, status pending|sending|acked|held|retry|conflict|dead_letter, attempts, next_attempt_at, last_error)`, `sync_state(tenant_id, cursor, last_pull_at, last_push_at)`, `local_files(path, sha256, upload_status)`. Una base por (usuario, empresa) para aislar al cambiar de empresa. Tabla `entitlements(plan_code, plan_name, modules, quotas, subscription_status, max_vehicles, vehicles_used, fetched_at)` desde bootstrap/pull para ocultar módulos no contratados. Es informativa y vale 72 h desde `fetched_at` (la misma ventana del acceso offline); el servidor siempre decide (ADR-024). Escritura de entidad + outbox en la misma transacción.

@@ -197,3 +197,24 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
 - **Consecuencias**:
   - Las subidas consumen ancho de banda y workers del backend.
   - Si en el futuro se aceptan archivos grandes (video), se volverá a evaluar el uso de URLs prefirmadas con verificación posterior.
+
+## ADR-024 Modelo comercial y licenciamiento por vehículo (`06-modelo-comercial-licenciamiento.md`)
+- **Fecha**: 2026-11-29 · **Estado**: **Aceptado** (Juan, 2026-11-29). Modifica ADR-015 (reparto de módulos) y amplía ADR-013 y ADR-014.
+- **Contexto**: Juan incorporó `docs/06-modelo-comercial-licenciamiento.md` como documento obligatorio. El documento define el cobro mensual por vehículo (Esencial 15.000, Profesional 30.000 e Inteligente AI 50.000 COP), una matriz de funcionalidades, la configuración comercial en Jazzmin, estados de suscripción con periodo de gracia, descuentos y promociones, y el registro administrativo de pagos. Lo ya construido (Sprints 01 a 04) usa precios propuestos de 5.000, 10.000 y 15.000 COP, otro reparto de módulos y cuatro estados de suscripción.
+- **Decisiones propuestas**:
+  - **Sin entidades duplicadas**: los nombres del documento se mapean a los existentes (Company → `Tenant`, Feature → `Module`, PlanFeature → `PlanModule`, SubscriptionHistory → `SubscriptionChange`, AuditLog → `AuditEvent`). Entidades nuevas: `PlanPrice`, `DiscountRule`, `Promotion`, `BillingPeriod`, `Payment`, `UsageQuota` y `UsageRecord`. `VehicleLicense` no se crea como tabla: el cupo sigue siendo `Subscription.max_vehicles` con el conteo transaccional (ADR-014), y el historial de ocupación sale de la auditoría de estados del vehículo.
+  - **Catálogo de módulos** alineado con la matriz del documento:
+    - Todos los planes: `CORE`, `INSPECTIONS`, `DOCUMENTS`, `MAINTENANCE` (pasa a Esencial) y `REPORTS`.
+    - Profesional en adelante: `SETTLEMENTS` (nuevo; anticipos y liquidaciones salen de `CORE`), `REPORTS_ADVANCED` (nuevo), `GPS`, `GEOFENCES` (incluye alertas de velocidad) y `PASSENGER_LINK` (incluye el control de paradas por GPS).
+    - Inteligente AI: `VOICE`, `OCR`, `ASSISTANT`, `ANOMALIES` (nuevo) y `SMART_REPORTS` (nuevo).
+    - Las paradas básicas de un servicio (recogida y destino) siguen en `CORE`, porque sin ellas no existe el servicio.
+  - **Precios versionados**: `PlanPrice` guarda precio por vehículo y vigencia (`valid_from`, `valid_to`). Cambiar un precio crea una versión nueva y nunca edita la anterior. Cada suscripción toma el precio vigente al contratar, o un precio especial autorizado, y cada periodo de cobro guarda una copia de las condiciones aplicadas.
+  - **Dinero**: los montos finales siguen en pesos enteros (`BIGINT`). Porcentajes y cálculos intermedios usan `Decimal`, con redondeo explícito `ROUND_HALF_UP` al peso, una sola vez por periodo (no por vehículo). Nunca float.
+  - **Estados de suscripción**: PRUEBA, ACTIVA, PENDIENTE_PAGO, VENCIDA, SUSPENDIDA y CANCELADA, con periodo de gracia configurable. VENCIDA se comporta como SUSPENDIDA (lectura, exportación y eventos `held`) y no borra nada.
+  - **Entitlements centralizados**: un servicio `entitlements(tenant)` responde módulos, cuotas y estado. Lo usan API, panel, sync, Celery, WebSocket, reportes e IA. El móvil guarda una copia informativa válida 72 h. El servidor siempre decide: un evento offline de un módulo retirado después de su `occurred_at` se guarda `held` para revisión en vez de rechazarse, para no perder datos.
+  - **Cobro**: registro administrativo de periodos y pagos en la consola, sin pasarela ni facturación electrónica DIAN. El "estado de cuenta" interno no es una factura.
+  - **Descuentos por volumen y promociones**: se modelan con `active = false` por defecto y no se aplican hasta su aprobación.
+- **Consecuencias**:
+  - Requiere migraciones de datos sobre lo construido: precios, nombre del plan "Inteligente AI", reparto de módulos, nuevos estados y bloqueo por plan de anticipos y liquidaciones.
+  - Una empresa Esencial con anticipos o liquidaciones existentes los conserva en lectura.
+  - Deja de existir el mínimo mensual por empresa (25.000 COP), porque el documento prohíbe cobrar por empresa.
