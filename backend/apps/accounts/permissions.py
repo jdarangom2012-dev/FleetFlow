@@ -41,6 +41,16 @@ MATRIX: dict[str, set[str]] = {
     "inspection.record": {R.DRIVER},
     "inspection.view": {R.OWNER, R.ADMIN, R.DISPATCHER, R.AUDITOR},
     "inspection.resolve": {R.OWNER, R.ADMIN},
+    # Gastos, anticipos y liquidaciones (Sprint 04, matriz RBAC)
+    "expenses.create": {R.DRIVER, R.ADMIN, R.FINANCE},  # el conductor solo los suyos
+    "expenses.view_all": {R.OWNER, R.ADMIN, R.FINANCE, R.AUDITOR},
+    "expenses.approve": {R.OWNER, R.FINANCE},
+    "expenses.void": {R.OWNER, R.FINANCE},
+    "advances.manage": {R.OWNER, R.FINANCE},
+    "advances.view_all": {R.OWNER, R.FINANCE, R.AUDITOR},
+    "settlements.prepare": {R.OWNER, R.FINANCE},
+    "settlements.close": {R.OWNER, R.FINANCE},
+    "settlements.view_all": {R.OWNER, R.FINANCE, R.AUDITOR},
 }
 # El Administrador no puede asignar ni quitar el rol Dueño (nota 3 de la matriz).
 OWNER_ONLY_ROLES = {R.OWNER}

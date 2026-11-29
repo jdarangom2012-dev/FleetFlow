@@ -1,0 +1,469 @@
+"""Reglas de dinero (docs/01-producto.md, Finanzas). Todo en enteros COP; nunca float."""
+
+from __future__ import annotations
+
+import hashlib
+import uuid
+from datetime import date, datetime, timedelta
+
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
+from django.db import IntegrityError, transaction
+from django.db.models import Sum
+from django.utils import timezone
+
+from apps.audit import services as audit
+from apps.audit.models import Category, Scope
+from apps.core.errors import BusinessError
+from apps.tenancy.models import TenantSettings
+
+from .models import (
+    DEFAULT_CATEGORIES,
+    Advance,
+    AdvanceStatus,
+    Attachment,
+    Expense,
+    ExpenseCategory,
+    ExpenseStatus,
+    FuelDetail,
+    Settlement,
+    SettlementLine,
+    SettlementStatus,
+)
+
+MAX_FUTURE = timedelta(hours=24)
+
+
+def ensure_categories(tenant_id) -> None:
+    if ExpenseCategory.objects.filter(tenant_id=tenant_id).exists():
+        return
+    for code, name, req, over, fuel in DEFAULT_CATEGORIES:
+        ExpenseCategory.objects.create(
+            tenant_id=tenant_id, code=code, name=name, requires_receipt=req, receipt_required_over_cop=over, is_fuel=fuel
+        )
+
+
+def _changelog(obj, entity: str):
+    """Para que el teléfono del conductor reciba el cambio (aprobado, rechazado, anticipo...) en el pull."""
+    from apps.sync.models import ChangeLog
+
+    ChangeLog.objects.create(
+        tenant_id=obj.tenant_id, entity=entity, entity_id=obj.pk, version=obj.version, op="upsert", owner_user_id=obj.driver.user_id
+    )
+
+
+def _audit(action, obj, actor, request=None, **kw):
+    audit.record(
+        category=Category.DATA, action=action, request=request, actor=actor, tenant_id=obj.tenant_id, scope=Scope.TENANT, obj=obj, **kw
+    )
+
+
+def find_duplicate(expense: Expense) -> Expense | None:
+    """Mismo vehículo, categoría, valor y día (hora de Colombia). Solo se sugiere; nunca se borra."""
+    day = timezone.localtime(expense.occurred_at).date()
+    start = timezone.make_aware(datetime.combine(day, datetime.min.time()))
+    return (
+        Expense.objects.filter(
+            vehicle_id=expense.vehicle_id,
+            category_id=expense.category_id,
+            amount_cop=expense.amount_cop,
+            occurred_at__gte=start,
+            occurred_at__lt=start + timedelta(days=1),
+        )
+        .exclude(pk=expense.pk)
+        .exclude(status=ExpenseStatus.VOIDED)
+        .order_by("created_at")
+        .first()
+    )
+
+
+def _validate(amount_cop, occurred_at, category: ExpenseCategory, fuel: dict | None):
+    if not isinstance(amount_cop, int) or amount_cop <= 0:
+        raise BusinessError(status_code=422, code="invalid_amount", title="El valor debe ser un número entero de pesos mayor que cero.")
+    if amount_cop > 50_000_000:
+        raise BusinessError(
+            status_code=422, code="amount_too_high", title="El valor supera el máximo permitido para un gasto (50.000.000 COP)."
+        )
+    if occurred_at > timezone.now() + MAX_FUTURE:
+        raise BusinessError(status_code=422, code="future_date", title="La fecha está en el futuro. Revisa la hora del teléfono.")
+    if category.is_fuel:
+        if not fuel or not fuel.get("fuel_type") or not fuel.get("quantity") or fuel.get("odometer_km") in (None, ""):
+            raise BusinessError(status_code=422, code="fuel_details_required", title="Para combustible indica tipo, cantidad y odómetro.")
+    elif fuel:
+        raise BusinessError(
+            status_code=422, code="fuel_not_allowed", title="Los datos de combustible solo aplican a la categoría Combustible."
+        )
+
+
+@transaction.atomic
+def create_expense(
+    *,
+    tenant_id,
+    actor,
+    actor_roles: set[str],
+    driver,
+    vehicle,
+    category: ExpenseCategory,
+    amount_cop: int,
+    occurred_at: datetime,
+    vendor_name: str = "",
+    notes: str = "",
+    service=None,
+    fuel: dict | None = None,
+    expense_id=None,
+    reversal_of: Expense | None = None,
+    source: str = "MANUAL",
+    request=None,
+) -> Expense:
+    _validate(amount_cop, occurred_at, category, fuel)
+    only_driver = actor_roles <= {"DRIVER"}
+    if only_driver and driver.user_id != actor.pk:
+        raise BusinessError(status_code=403, code="permission_denied", title="Solo puedes registrar tus propios gastos.")
+    kwargs = {"id": expense_id} if expense_id else {}
+    exp = Expense.objects.create(
+        tenant_id=tenant_id,
+        driver=driver,
+        vehicle=vehicle,
+        category=category,
+        amount_cop=amount_cop,
+        occurred_at=occurred_at,
+        vendor_name=vendor_name[:120],
+        notes=notes[:500],
+        service=service,
+        reversal_of=reversal_of,
+        source=source,
+        created_by=actor,
+        **kwargs,
+    )
+    if fuel:
+        FuelDetail.objects.create(
+            tenant_id=tenant_id,
+            expense=exp,
+            fuel_type=fuel["fuel_type"],
+            quantity=fuel["quantity"],
+            unit=fuel.get("unit", "GAL"),
+            odometer_km=int(fuel["odometer_km"]),
+            full_tank=bool(fuel.get("full_tank")),
+        )
+    dup = find_duplicate(exp)
+    if dup:
+        exp.possible_duplicate_of = dup
+        Expense.objects.filter(pk=exp.pk).update(possible_duplicate_of=dup)
+    _changelog(exp, "expense")
+    _audit("Gasto registrado", exp, actor, request, changes={"valor": amount_cop, "categoria": category.code})
+    return exp
+
+
+@transaction.atomic
+def update_pending(expense: Expense, *, actor, base_version: int | None, changes: dict, request=None) -> Expense:
+    """Edición de un gasto PENDIENTE por quien lo registró. En dinero nunca gana la última escritura."""
+    expense = Expense.objects.select_for_update().get(pk=expense.pk)
+    if expense.created_by_id != actor.pk:
+        raise BusinessError(status_code=403, code="permission_denied", title="Solo quien registró el gasto puede corregirlo.")
+    if expense.status != ExpenseStatus.PENDING:
+        raise BusinessError(
+            status_code=409,
+            code="expense_not_editable",
+            title="Solo se corrigen gastos pendientes. Uno aprobado se reversa y se reemplaza.",
+        )
+    if base_version != expense.version:
+        raise BusinessError(
+            status_code=409, code="version_conflict", title="El gasto cambió en el servidor.", server_version=expense.version
+        )
+    amount = changes.get("amount_cop", expense.amount_cop)
+    occurred = changes.get("occurred_at", expense.occurred_at)
+    category = changes.get("category", expense.category)
+    _validate(amount, occurred, category, changes.get("fuel") if category.is_fuel else None)
+    for f in ("amount_cop", "occurred_at", "vendor_name", "notes", "category"):
+        if f in changes:
+            setattr(expense, f, changes[f])
+    expense.save()
+    if category.is_fuel and changes.get("fuel"):
+        FuelDetail.objects.update_or_create(expense=expense, defaults={**changes["fuel"], "tenant_id": expense.tenant_id})
+    _changelog(expense, "expense")
+    _audit("Gasto corregido", expense, actor, request, changes={k: str(v) for k, v in changes.items() if k != "fuel"})
+    return expense
+
+
+def _is_own(expense: Expense, actor) -> bool:
+    return expense.created_by_id == actor.pk or (expense.driver.user_id is not None and expense.driver.user_id == actor.pk)
+
+
+def receipt_missing(expense: Expense) -> bool:
+    cat = expense.category
+    needs = cat.requires_receipt and expense.amount_cop >= (cat.receipt_required_over_cop or 0)
+    return needs and not expense.attachments.filter(status="VERIFICADO").exists()
+
+
+@transaction.atomic
+def approve(expense: Expense, *, actor, request=None) -> Expense:
+    expense = Expense.objects.select_for_update().select_related("driver", "category").get(pk=expense.pk)
+    if expense.status != ExpenseStatus.PENDING:
+        raise BusinessError(status_code=409, code="invalid_transition", title="Solo se aprueban gastos pendientes.")
+    if _is_own(expense, actor):
+        raise BusinessError(status_code=403, code="self_approval", title="Nadie aprueba sus propios gastos.")
+    if receipt_missing(expense):
+        raise BusinessError(
+            status_code=422, code="receipt_required", title="Esta categoría exige comprobante. Pide al conductor la foto de la factura."
+        )
+    expense.status, expense.reviewed_by, expense.reviewed_at = ExpenseStatus.APPROVED, actor, timezone.now()
+    expense.save(update_fields=["status", "reviewed_by", "reviewed_at", "updated_at", "version"])
+    _changelog(expense, "expense")
+    _audit("Gasto aprobado", expense, actor, request)
+    return expense
+
+
+@transaction.atomic
+def reject(expense: Expense, *, actor, reason: str, request=None) -> Expense:
+    expense = Expense.objects.select_for_update().select_related("driver").get(pk=expense.pk)
+    if not reason.strip():
+        raise BusinessError(status_code=422, code="reason_required", title="El motivo de rechazo es obligatorio.")
+    if expense.status != ExpenseStatus.PENDING:
+        raise BusinessError(status_code=409, code="invalid_transition", title="Solo se rechazan gastos pendientes.")
+    if _is_own(expense, actor):
+        raise BusinessError(status_code=403, code="self_approval", title="Nadie revisa sus propios gastos.")
+    expense.status, expense.status_reason = ExpenseStatus.REJECTED, reason.strip()[:300]
+    expense.reviewed_by, expense.reviewed_at = actor, timezone.now()
+    expense.save(update_fields=["status", "status_reason", "reviewed_by", "reviewed_at", "updated_at", "version"])
+    _changelog(expense, "expense")
+    _audit("Gasto rechazado", expense, actor, request, reason=reason)
+    return expense
+
+
+@transaction.atomic
+def void(expense: Expense, *, actor, reason: str, replacement: dict | None = None, request=None) -> tuple[Expense, Expense | None]:
+    """Reverso de un gasto APROBADO (queda ANULADO) y, opcionalmente, su reemplazo como gasto nuevo PENDIENTE."""
+    expense = Expense.objects.select_for_update().select_related("driver", "vehicle", "category").get(pk=expense.pk)
+    if not reason.strip():
+        raise BusinessError(status_code=422, code="reason_required", title="El motivo del reverso es obligatorio.")
+    if expense.status != ExpenseStatus.APPROVED:
+        raise BusinessError(status_code=409, code="invalid_transition", title="Solo se reversan gastos aprobados.")
+    if SettlementLine.objects.filter(expense=expense, active=True, settlement__status=SettlementStatus.CLOSED).exists():
+        raise BusinessError(
+            status_code=409, code="in_closed_settlement", title="El gasto está en una liquidación cerrada; no se puede reversar."
+        )
+    expense.status, expense.status_reason = ExpenseStatus.VOIDED, reason.strip()[:300]
+    expense.save(update_fields=["status", "status_reason", "updated_at", "version"])
+    _changelog(expense, "expense")
+    _audit("Gasto reversado", expense, actor, request, reason=reason)
+    new = None
+    if replacement:
+        new = create_expense(
+            tenant_id=expense.tenant_id,
+            actor=actor,
+            actor_roles={"FINANCE"},
+            driver=expense.driver,
+            vehicle=expense.vehicle,
+            category=replacement.get("category", expense.category),
+            amount_cop=replacement["amount_cop"],
+            occurred_at=expense.occurred_at,
+            vendor_name=replacement.get("vendor_name", expense.vendor_name),
+            notes=f"Reemplaza el gasto anulado: {reason.strip()}"[:500],
+            reversal_of=expense,
+            request=request,
+        )
+    return expense, new
+
+
+# ------------------------------------------------------------ comprobantes
+
+MAGIC = [(b"\xff\xd8\xff", "image/jpeg", "jpg"), (b"\x89PNG\r\n\x1a\n", "image/png", "png"), (b"%PDF-", "application/pdf", "pdf")]
+
+
+def sniff(data: bytes) -> tuple[str, str] | None:
+    for sig, mime, ext in MAGIC:
+        if data.startswith(sig):
+            return mime, ext
+    return None
+
+
+@transaction.atomic
+def store_attachment(
+    *, expense: Expense, data: bytes, declared_sha256: str, actor, attachment_id=None, max_bytes: int, request=None
+) -> Attachment:
+    if not data:
+        raise BusinessError(status_code=422, code="empty_file", title="El archivo está vacío.")
+    if len(data) > max_bytes:
+        raise BusinessError(status_code=413, code="file_too_large", title=f"El comprobante supera {max_bytes // (1024 * 1024)} MB.")
+    kind = sniff(data)
+    if kind is None:
+        raise BusinessError(status_code=415, code="unsupported_file", title="Solo se aceptan fotos JPEG o PNG y archivos PDF.")
+    digest = hashlib.sha256(data).hexdigest()
+    if declared_sha256 and declared_sha256.lower() != digest:
+        raise BusinessError(status_code=422, code="checksum_mismatch", title="El archivo llegó incompleto o dañado. La app lo reintentará.")
+    existing = Attachment.objects.filter(expense=expense, sha256=digest).first() or (
+        Attachment.objects.filter(pk=attachment_id).first() if attachment_id else None
+    )
+    if existing:
+        return existing  # reintento idempotente
+    mime, ext = kind
+    key = f"tenants/{expense.tenant_id}/expenses/{expense.id}/{uuid.uuid4().hex}.{ext}"
+    saved_key = default_storage.save(key, ContentFile(data))
+    kwargs = {"id": attachment_id} if attachment_id else {}
+    try:
+        att = Attachment.objects.create(
+            tenant_id=expense.tenant_id,
+            expense=expense,
+            object_key=saved_key,
+            sha256=digest,
+            mime=mime,
+            size=len(data),
+            uploaded_by=actor,
+            **kwargs,
+        )
+    except IntegrityError:
+        default_storage.delete(saved_key)
+        raise
+    _audit("Comprobante cargado", expense, actor, request, changes={"sha256": digest[:16], "bytes": len(data)})
+    return att
+
+
+# ------------------------------------------------------------ anticipos
+
+
+@transaction.atomic
+def create_advance(*, tenant_id, driver, amount_cop: int, delivered_at: datetime, actor, notes: str = "", request=None) -> Advance:
+    if not isinstance(amount_cop, int) or amount_cop <= 0:
+        raise BusinessError(status_code=422, code="invalid_amount", title="El valor del anticipo debe ser mayor que cero.")
+    adv = Advance.objects.create(
+        tenant_id=tenant_id, driver=driver, amount_cop=amount_cop, delivered_at=delivered_at, notes=notes[:300], created_by=actor
+    )
+    _changelog(adv, "advance")
+    _audit("Anticipo entregado", adv, actor, request, changes={"valor": amount_cop})
+    return adv
+
+
+@transaction.atomic
+def void_advance(advance: Advance, *, actor, reason: str, request=None) -> Advance:
+    advance = Advance.objects.select_for_update().get(pk=advance.pk)
+    if not reason.strip():
+        raise BusinessError(status_code=422, code="reason_required", title="El motivo es obligatorio.")
+    if advance.status != AdvanceStatus.DELIVERED:
+        raise BusinessError(status_code=409, code="invalid_transition", title="Solo se anulan anticipos que no están en una liquidación.")
+    advance.status, advance.void_reason = AdvanceStatus.VOIDED, reason.strip()[:300]
+    advance.save(update_fields=["status", "void_reason", "updated_at", "version"])
+    _changelog(advance, "advance")
+    _audit("Anticipo anulado", advance, actor, request, reason=reason)
+    return advance
+
+
+# ---------------------------------------------------------- liquidaciones
+
+
+def _bounds(start: date, end: date):
+    s = timezone.make_aware(datetime.combine(start, datetime.min.time()))
+    e = timezone.make_aware(datetime.combine(end + timedelta(days=1), datetime.min.time()))
+    return s, e
+
+
+def preview(driver, start: date, end: date) -> dict:
+    s, e = _bounds(start, end)
+    advances = Advance.objects.filter(driver=driver, status=AdvanceStatus.DELIVERED, delivered_at__gte=s, delivered_at__lt=e).exclude(
+        settlement_lines__active=True
+    )
+    expenses = Expense.objects.filter(driver=driver, status=ExpenseStatus.APPROVED, occurred_at__gte=s, occurred_at__lt=e).exclude(
+        settlement_lines__active=True
+    )
+    pending = Expense.objects.filter(driver=driver, status=ExpenseStatus.PENDING, occurred_at__gte=s, occurred_at__lt=e).count()
+    adv_total = advances.aggregate(t=Sum("amount_cop"))["t"] or 0
+    exp_total = expenses.aggregate(t=Sum("amount_cop"))["t"] or 0
+    return {
+        "advances": list(advances),
+        "expenses": list(expenses.select_related("category")),
+        "advances_total": adv_total,
+        "expenses_total": exp_total,
+        "balance": adv_total - exp_total,  # positivo: devuelve el conductor; negativo: reembolsa la empresa
+        "pending_count": pending,
+    }
+
+
+@transaction.atomic
+def create_settlement(*, tenant_id, driver, start: date, end: date, actor, request=None) -> Settlement:
+    if end < start:
+        raise BusinessError(status_code=422, code="invalid_period", title="El periodo no es válido.")
+    p = preview(driver, start, end)
+    if not p["advances"] and not p["expenses"]:
+        raise BusinessError(status_code=422, code="nothing_to_settle", title="No hay anticipos ni gastos aprobados en ese periodo.")
+    st = Settlement.objects.create(
+        tenant_id=tenant_id,
+        driver=driver,
+        period_start=start,
+        period_end=end,
+        status=SettlementStatus.REVIEW,
+        advances_total_cop=p["advances_total"],
+        expenses_total_cop=p["expenses_total"],
+        balance_cop=p["balance"],
+        created_by=actor,
+    )
+    try:
+        with transaction.atomic():
+            for a in p["advances"]:
+                SettlementLine.objects.create(tenant_id=tenant_id, settlement=st, advance=a, amount_cop=a.amount_cop)
+                Advance.objects.filter(pk=a.pk).update(status=AdvanceStatus.IN_SETTLEMENT)
+            for x in p["expenses"]:
+                SettlementLine.objects.create(tenant_id=tenant_id, settlement=st, expense=x, amount_cop=x.amount_cop)
+    except IntegrityError:
+        raise BusinessError(
+            status_code=409, code="already_in_settlement", title="Algún gasto o anticipo ya está en otra liquidación."
+        ) from None
+    _audit("Liquidación preparada", st, actor, request, changes={"saldo": p["balance"]})
+    return st
+
+
+def _recompute(st: Settlement):
+    lines = st.lines.filter(active=True).select_related("expense", "advance")
+    adv = sum(line.amount_cop for line in lines if line.advance_id and line.advance.status != AdvanceStatus.VOIDED)
+    exp = sum(line.amount_cop for line in lines if line.expense_id and line.expense.status == ExpenseStatus.APPROVED)
+    st.advances_total_cop, st.expenses_total_cop, st.balance_cop = adv, exp, adv - exp
+
+
+@transaction.atomic
+def close_settlement(settlement: Settlement, *, actor, request=None) -> Settlement:
+    st = Settlement.objects.select_for_update().select_related("driver").get(pk=settlement.pk)
+    if st.status != SettlementStatus.REVIEW:
+        raise BusinessError(status_code=409, code="invalid_transition", title="Solo se cierran liquidaciones en revisión.")
+    s, e = _bounds(st.period_start, st.period_end)
+    if Expense.objects.filter(driver=st.driver, status=ExpenseStatus.PENDING, occurred_at__gte=s, occurred_at__lt=e).exists():
+        raise BusinessError(
+            status_code=409, code="pending_expenses", title="Hay gastos pendientes de aprobar en el periodo. Revísalos antes de cerrar."
+        )
+    settings_obj = TenantSettings.objects.filter(tenant_id=st.tenant_id).first()
+    if settings_obj and settings_obj.double_control:
+        reviewers = set(
+            Expense.objects.filter(settlement_lines__settlement=st, settlement_lines__active=True).values_list("reviewed_by_id", flat=True)
+        )
+        if reviewers and reviewers == {actor.pk}:
+            raise BusinessError(
+                status_code=403,
+                code="double_control",
+                title="Doble control: otra persona debe cerrar la liquidación porque tú aprobaste todos sus gastos.",
+            )
+    _recompute(st)
+    st.status, st.closed_by, st.closed_at = SettlementStatus.CLOSED, actor, timezone.now()
+    st.save()
+    Advance.objects.filter(settlement_lines__settlement=st, settlement_lines__active=True).update(status=AdvanceStatus.SETTLED)
+    for a in Advance.objects.filter(settlement_lines__settlement=st):
+        _changelog(a, "advance")
+    _audit(
+        "Liquidación cerrada",
+        st,
+        actor,
+        request,
+        changes={"saldo": st.balance_cop, "anticipos": st.advances_total_cop, "gastos": st.expenses_total_cop},
+    )
+    return st
+
+
+@transaction.atomic
+def void_settlement(settlement: Settlement, *, actor, reason: str, request=None) -> Settlement:
+    st = Settlement.objects.select_for_update().get(pk=settlement.pk)
+    if not reason.strip():
+        raise BusinessError(status_code=422, code="reason_required", title="El motivo es obligatorio.")
+    if st.status not in (SettlementStatus.OPEN, SettlementStatus.REVIEW):
+        raise BusinessError(status_code=409, code="invalid_transition", title="Una liquidación cerrada no se anula.")
+    Advance.objects.filter(settlement_lines__settlement=st, settlement_lines__active=True).update(status=AdvanceStatus.DELIVERED)
+    st.lines.update(active=False)
+    st.status, st.void_reason = SettlementStatus.VOIDED, reason.strip()[:300]
+    st.save(update_fields=["status", "void_reason", "updated_at", "version"])
+    _audit("Liquidación anulada", st, actor, request, reason=reason)
+    return st

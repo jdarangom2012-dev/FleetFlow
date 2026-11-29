@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from decimal import Decimal
 
 from django.utils import timezone
 from rest_framework import serializers
@@ -313,3 +314,168 @@ class InspectionHandler(EntityHandler):
 register(ServiceHandler())
 register(ServiceTransitionHandler())
 register(InspectionHandler())
+
+
+# ----------------------------------------------------------------- Sprint 04
+
+
+class FuelPayload(serializers.Serializer):
+    fuel_type = serializers.ChoiceField(choices=["ACPM", "GASOLINA", "EXTRA", "GNV"])
+    quantity = serializers.DecimalField(max_digits=12, decimal_places=3, min_value=Decimal("0.001"))
+    unit = serializers.ChoiceField(choices=["GAL", "L"], default="GAL")
+    odometer_km = serializers.IntegerField(min_value=0, max_value=9_999_999)
+    full_tank = serializers.BooleanField(default=False)
+
+
+class ExpensePayload(serializers.Serializer):
+    vehicle_id = serializers.UUIDField()
+    service_id = serializers.UUIDField(required=False, allow_null=True)
+    category = serializers.CharField(max_length=20)
+    amount_cop = serializers.IntegerField(min_value=1, max_value=50_000_000)
+    occurred_at = serializers.DateTimeField()
+    vendor_name = serializers.CharField(max_length=120, required=False, allow_blank=True, default="")
+    notes = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+    fuel = FuelPayload(required=False, allow_null=True)
+
+
+class ExpenseHandler(EntityHandler):
+    """Gasto creado o corregido sin conexión. Dinero: nunca gana la última escritura (conflicto a revisión)."""
+
+    def __init__(self):
+        super().__init__(entity="expense", module="CORE", operations=("create", "update"))
+
+    def visible_queryset(self, ctx):
+        from apps.expenses.models import Expense
+
+        qs = Expense.objects.select_related("category", "vehicle").prefetch_related("attachments")
+        if can(ctx.roles, "expenses.view_all"):
+            return qs.filter(driver__user_id=ctx.user.pk) if ctx.roles <= {"DRIVER"} else qs
+        return qs.filter(driver__user_id=ctx.user.pk)
+
+    def owner_user_id(self, obj):
+        return obj.driver.user_id
+
+    def is_deleted(self, obj):
+        return False
+
+    def serialize(self, obj) -> dict:
+        fuel = getattr(obj, "fuel", None)
+        return {
+            "id": str(obj.id),
+            "vehicle_id": str(obj.vehicle_id),
+            "vehicle_plate": obj.vehicle.plate,
+            "service_id": str(obj.service_id) if obj.service_id else None,
+            "category": obj.category.code,
+            "category_name": obj.category.name,
+            "amount_cop": obj.amount_cop,
+            "occurred_at": obj.occurred_at.isoformat(),
+            "vendor_name": obj.vendor_name,
+            "notes": obj.notes,
+            "status": obj.status,
+            "status_reason": obj.status_reason,
+            "possible_duplicate": obj.possible_duplicate_of_id is not None,
+            "receipts": obj.attachments.count(),
+            "fuel": {
+                "fuel_type": fuel.fuel_type,
+                "quantity": str(fuel.quantity),
+                "unit": fuel.unit,
+                "odometer_km": fuel.odometer_km,
+                "full_tank": fuel.full_tank,
+            }
+            if fuel
+            else None,
+            "version": obj.version,
+        }
+
+    def apply(self, *, operation, entity_id, payload, base_version, ctx):
+        from apps.core.errors import BusinessError
+        from apps.dispatch.models import Service
+        from apps.expenses import services as money
+        from apps.expenses.models import Expense, ExpenseCategory
+        from apps.fleet.models import Driver, Vehicle
+
+        if not can(ctx.roles, "expenses.create"):
+            raise SyncRejected("permission_denied", "Tu rol no permite registrar gastos.")
+        money.ensure_categories(ctx.tenant_id)
+        existing = Expense.objects.filter(pk=entity_id).first()
+        ser = ExpensePayload(data=payload, partial=operation == "update")
+        if not ser.is_valid():
+            raise SyncRejected("validation_error", "Datos inválidos", _errors(serializers.ValidationError(ser.errors)))
+        data = ser.validated_data
+        category = None
+        if "category" in data:
+            category = ExpenseCategory.objects.filter(code=data["category"], active=True).first()
+            if category is None:
+                raise SyncRejected("validation_error", "Categoría no válida.")
+        try:
+            if operation == "create":
+                if existing:
+                    return existing  # mismo id ya creado: reintento idempotente
+                driver = Driver.objects.filter(user_id=ctx.user.pk, deleted_at__isnull=True).first()
+                vehicle = Vehicle.objects.filter(pk=data["vehicle_id"], deleted_at__isnull=True).first()
+                if driver is None or vehicle is None:
+                    raise SyncRejected("not_found", "Conductor o vehículo no encontrado en la empresa.")
+                service = Service.objects.filter(pk=data.get("service_id")).first() if data.get("service_id") else None
+                fuel = dict(data["fuel"]) if data.get("fuel") else None
+                return money.create_expense(
+                    tenant_id=ctx.tenant_id,
+                    actor=ctx.user,
+                    actor_roles=ctx.roles,
+                    driver=driver,
+                    vehicle=vehicle,
+                    category=category,
+                    amount_cop=data["amount_cop"],
+                    occurred_at=data["occurred_at"],
+                    vendor_name=data.get("vendor_name", ""),
+                    notes=data.get("notes", ""),
+                    service=service,
+                    fuel=fuel,
+                    expense_id=entity_id,
+                )
+            if existing is None:
+                raise SyncRejected("not_found", "El gasto no existe.")
+            changes = {k: v for k, v in data.items() if k in ("amount_cop", "occurred_at", "vendor_name", "notes", "fuel")}
+            if category:
+                changes["category"] = category
+            if changes.get("fuel"):
+                changes["fuel"] = dict(changes["fuel"])
+            return money.update_pending(existing, actor=ctx.user, base_version=base_version, changes=changes)
+        except BusinessError as exc:
+            if exc.code in ("version_conflict", "expense_not_editable") and existing is not None:
+                existing.refresh_from_db()
+                raise SyncConflict(self.serialize(existing), existing.version, str(exc.detail)) from None
+            raise SyncRejected(exc.code, str(exc.detail)) from None
+
+
+class AdvanceHandler(EntityHandler):
+    """Solo lectura en el teléfono: el conductor ve sus anticipos para conocer su saldo."""
+
+    def __init__(self):
+        super().__init__(entity="advance", module="CORE", operations=())
+
+    def visible_queryset(self, ctx):
+        from apps.expenses.models import Advance
+
+        return Advance.objects.filter(driver__user_id=ctx.user.pk)
+
+    def owner_user_id(self, obj):
+        return obj.driver.user_id
+
+    def is_deleted(self, obj):
+        return False
+
+    def serialize(self, obj) -> dict:
+        return {
+            "id": str(obj.id),
+            "amount_cop": obj.amount_cop,
+            "delivered_at": obj.delivered_at.isoformat(),
+            "status": obj.status,
+            "version": obj.version,
+        }
+
+    def apply(self, **kw):  # pragma: no cover
+        raise SyncRejected("invalid_operation", "Los anticipos se registran en el panel.")
+
+
+register(ExpenseHandler())
+register(AdvanceHandler())

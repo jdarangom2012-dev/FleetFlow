@@ -7,3 +7,11 @@ PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]  # pruebas 
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 LOGIN_MAX_ATTEMPTS = 5
 CELERY_TASK_ALWAYS_EAGER = True
+
+import tempfile  # noqa: E402
+
+MEDIA_ROOT = tempfile.mkdtemp(prefix="ff-test-media-")
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}

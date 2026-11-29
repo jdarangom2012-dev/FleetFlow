@@ -1,7 +1,7 @@
 from django.urls import path
 from drf_spectacular.views import SpectacularAPIView
 
-from . import auth_views, fleet_views, sync_views, views
+from . import auth_views, expense_views, fleet_views, sync_views, views
 
 app_name = "api"
 
@@ -38,6 +38,9 @@ urlpatterns = [
     path("services/<uuid:pk>/assign", fleet_views.ServiceAssignView.as_view(), name="service-assign"),
     path("services/<uuid:pk>/transition", fleet_views.ServiceTransitionView.as_view(), name="service-transition"),
     path("inspections/<uuid:pk>/resolve", fleet_views.InspectionResolveView.as_view(), name="inspection-resolve"),
+    # Comprobantes (Sprint 04)
+    path("attachments", expense_views.AttachmentUploadView.as_view(), name="attachment-upload"),
+    path("attachments/<uuid:pk>", expense_views.AttachmentDownloadView.as_view(), name="attachment-download"),
     # Dispositivos y sincronización offline-first
     path("devices/register", sync_views.DeviceRegisterView.as_view(), name="device-register"),
     path("devices", sync_views.DeviceListView.as_view(), name="devices"),

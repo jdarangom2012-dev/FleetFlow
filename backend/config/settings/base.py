@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "apps.fleet",
     "apps.dispatch",
     "apps.inspections",
+    "apps.expenses",
     "apps.sync",
     "apps.incidents",
     "apps.platform_admin",
@@ -114,6 +115,36 @@ TAILWIND_CLI_SRC_CSS = "static_src/tailwind.css"
 TAILWIND_CLI_DIST_CSS = "css/panel.css"
 
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
+# Archivos privados (comprobantes): S3 compatible (SeaweedFS en desarrollo; Azure Blob o S3 en producción, ADR-023).
+# Nunca públicos: se descargan a través del backend con verificación de permisos.
+MEDIA_ROOT = BASE_DIR / "media"
+MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+S3_ENDPOINT_URL = env("S3_ENDPOINT_URL", default="")
+if S3_ENDPOINT_URL and env("S3_ACCESS_KEY", default=""):
+    STORAGES = {
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "endpoint_url": S3_ENDPOINT_URL,
+                "bucket_name": env("S3_BUCKET", default="fleetflow-dev"),
+                "access_key": env("S3_ACCESS_KEY"),
+                "secret_key": env("S3_SECRET_KEY"),
+                "default_acl": "private",
+                "querystring_auth": True,
+                "file_overwrite": False,
+                "addressing_style": "path",
+                "signature_version": "s3v4",
+                "region_name": "us-east-1",
+            },
+        },
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+else:
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
 
 # Sesiones y cookies
 SESSION_COOKIE_HTTPONLY = True

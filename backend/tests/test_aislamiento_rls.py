@@ -39,6 +39,14 @@ TENANT_TABLES = [
     "inspections_inspectiontemplate",
     "inspections_inspection",
     "inspections_inspectionitem",
+    "expenses_expensecategory",
+    "expenses_vendor",
+    "expenses_expense",
+    "expenses_fueldetail",
+    "expenses_attachment",
+    "expenses_advance",
+    "expenses_settlement",
+    "expenses_settlementline",
 ]
 
 
