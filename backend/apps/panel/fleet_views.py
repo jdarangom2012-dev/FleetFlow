@@ -138,7 +138,7 @@ class DriverForm(forms.Form):
         label="Vencimiento de la licencia",
         required=False,
         help_text="FleetFlow avisa a 30, 15 y 7 días; no certifica su validez legal.",
-        widget=forms.DateInput(attrs={"class": INPUT, "type": "date"}),
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"class": INPUT, "type": "date"}),
     )
 
     def __init__(self, *args, user_choices=(), **kwargs):
@@ -231,12 +231,12 @@ class ServiceForm(forms.Form):
     scheduled_start = forms.DateTimeField(
         label="Inicio",
         help_text="Hora de recogida (hora de Colombia).",
-        widget=forms.DateTimeInput(attrs={"class": INPUT, "type": "datetime-local"}),
+        widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"class": INPUT, "type": "datetime-local"}),
     )
     scheduled_end = forms.DateTimeField(
         label="Fin estimado",
         help_text="Se usa para evitar asignar el mismo conductor o vehículo en horarios cruzados.",
-        widget=forms.DateTimeInput(attrs={"class": INPUT, "type": "datetime-local"}),
+        widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"class": INPUT, "type": "datetime-local"}),
     )
     pickup = forms.CharField(
         label="Recogida",

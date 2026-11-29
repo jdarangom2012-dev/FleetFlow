@@ -98,6 +98,7 @@ class Command(BaseCommand):
         member("conductor@viajes-ficticios.test", suspended, ["DRIVER"])
 
         self._flota(tenant)
+        self._finanzas(tenant)
 
         out = settings.BASE_DIR / ".demo"
         out.mkdir(exist_ok=True)
@@ -153,3 +154,68 @@ class Command(BaseCommand):
                     )
                     dispatch.transition(s, "PROGRAMADO", actor=owner, actor_roles={"OWNER"})
                     dispatch.assign(s, driver=driver, vehicle=van, actor=owner)
+
+    def _finanzas(self, tenant):
+        """Sprint 04: un anticipo y gastos ficticios del conductor demo (pendientes y aprobados)."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.expenses import services as fin
+        from apps.expenses.models import Advance, Expense, ExpenseCategory
+        from apps.fleet.models import Driver, Vehicle
+
+        owner = User.objects.get(email="dueno@transportes-ejemplo.test")
+        conductor = User.objects.get(email="conductor@transportes-ejemplo.test")
+        with context.tenant_context(tenant.id, user_id=owner.pk):
+            fin.ensure_categories(tenant.id)
+            driver = Driver.objects.get(user=conductor)
+            van = Vehicle.objects.get(plate="ABC123")
+            now = timezone.now()
+            if not Advance.objects.exists():
+                fin.create_advance(
+                    tenant_id=tenant.id,
+                    driver=driver,
+                    amount_cop=500000,
+                    delivered_at=now - timedelta(days=1),
+                    actor=owner,
+                    notes="Anticipo ficticio de ruta",
+                )
+            if not Expense.objects.exists():
+                cat = {c.code: c for c in ExpenseCategory.objects.all()}
+                fin.create_expense(
+                    tenant_id=tenant.id,
+                    actor=conductor,
+                    actor_roles={"DRIVER"},
+                    driver=driver,
+                    vehicle=van,
+                    category=cat["COMBUSTIBLE"],
+                    amount_cop=120000,
+                    occurred_at=now - timedelta(hours=20),
+                    vendor_name="Estación Ficticia Las Palmas",
+                    fuel={"fuel_type": "ACPM", "quantity": "8.500", "unit": "GAL", "odometer_km": 45300, "full_tank": True},
+                )
+                peaje = fin.create_expense(
+                    tenant_id=tenant.id,
+                    actor=conductor,
+                    actor_roles={"DRIVER"},
+                    driver=driver,
+                    vehicle=van,
+                    category=cat["PEAJE"],
+                    amount_cop=18000,
+                    occurred_at=now - timedelta(hours=19),
+                    vendor_name="Peaje Ficticio",
+                )
+                if not fin.receipt_missing(peaje):
+                    fin.approve(peaje, actor=owner)
+                fin.create_expense(
+                    tenant_id=tenant.id,
+                    actor=conductor,
+                    actor_roles={"DRIVER"},
+                    driver=driver,
+                    vehicle=van,
+                    category=cat["ALIMENTACION"],
+                    amount_cop=32000,
+                    occurred_at=now - timedelta(hours=16),
+                    vendor_name="Restaurante Demo",
+                )

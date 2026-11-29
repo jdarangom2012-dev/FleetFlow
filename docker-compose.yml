@@ -25,7 +25,7 @@ services:
       - "127.0.0.1:6380:6379"
   s3:
     # Almacenamiento compatible con S3 para DESARROLLO (SeaweedFS, Apache-2.0). Producción: Azure Blob o S3 (ADR-023).
-    image: chrislusf/seaweedfs:latest
+    image: chrislusf/seaweedfs@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9  # SeaweedFS 4.55
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-

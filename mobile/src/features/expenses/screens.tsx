@@ -12,6 +12,8 @@ import {
   estimatedBalance,
   ExpenseValidationError,
   formatCop,
+  formatKm,
+  formatQuantity,
   FUEL_TYPES,
   listExpenses,
   type LocalExpense,
@@ -67,7 +69,7 @@ function ExpenseRow({ e }: { e: LocalExpense }) {
         {cat}
         {e.data.vendor_name ? ` · ${e.data.vendor_name}` : ""}
       </Text>
-      {e.data.fuel ? <Text style={{ color: c["text-muted"] }}>⛽ {e.data.fuel.quantity} {e.data.fuel.unit === "GAL" ? "gal" : "L"} · {e.data.fuel.odometer_km} km</Text> : null}
+      {e.data.fuel ? <Text style={{ color: c["text-muted"] }}>⛽ {formatQuantity(e.data.fuel.quantity)} {e.data.fuel.unit === "GAL" ? "gal" : "L"} · {formatKm(e.data.fuel.odometer_km)}</Text> : null}
       <Text style={{ color: c["text-muted"] }}>
         {new Date(e.data.occurred_at).toLocaleString("es-CO", { timeZone: "America/Bogota" })} · {e.receiptsLocal || e.data.receipts ? "📎 con comprobante" : "sin comprobante"}
       </Text>

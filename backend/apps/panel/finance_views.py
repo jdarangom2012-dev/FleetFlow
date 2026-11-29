@@ -129,10 +129,12 @@ class SettlementForm(forms.Form):
     period_start = forms.DateField(
         label="Desde",
         help_text="Primer día del periodo (hora de Colombia).",
-        widget=forms.DateInput(attrs={"class": INPUT, "type": "date"}),
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"class": INPUT, "type": "date"}),
     )
     period_end = forms.DateField(
-        label="Hasta", help_text="Último día del periodo.", widget=forms.DateInput(attrs={"class": INPUT, "type": "date"})
+        label="Hasta",
+        help_text="Último día del periodo.",
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"class": INPUT, "type": "date"}),
     )
 
     def __init__(self, *a, drivers=(), **kw):

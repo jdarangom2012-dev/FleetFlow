@@ -89,3 +89,18 @@ def test_conductor_y_despachador_no_ven_finanzas():
         c.get("/app/empresa/")
         for url in ("/app/gastos/", "/app/anticipos/", "/app/liquidaciones/"):
             assert c.get(url).status_code == 403, (roles, url)
+
+
+def test_campos_de_fecha_del_panel_usan_formato_iso_del_navegador():
+    """<input type="date"> solo acepta AAAA-MM-DD: con el formato local (dd/mm/aaaa) el campo se ve vacío."""
+    from datetime import date, datetime
+
+    from apps.panel.finance_views import SettlementForm
+    from apps.panel.fleet_views import ServiceForm
+
+    html = str(SettlementForm(drivers=[], initial={"period_start": date(2026, 11, 1), "period_end": date(2026, 11, 29)}))
+    assert 'value="2026-11-01"' in html and 'value="2026-11-29"' in html
+    for name, field in ServiceForm.base_fields.items():
+        if getattr(field.widget, "input_type", "") == "datetime-local":
+            assert field.widget.format == "%Y-%m-%dT%H:%M", name
+    assert datetime(2026, 11, 29, 8, 0).strftime("%Y-%m-%dT%H:%M") == "2026-11-29T08:00"

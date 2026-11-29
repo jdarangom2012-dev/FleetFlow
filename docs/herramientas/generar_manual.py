@@ -292,7 +292,7 @@ parts = [f'<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name
  'Cada <b>?</b> tiene su propia ayuda: se abre con clic, toque o teclado (Enter/Espacio) y muestra un tooltip al pasar el cursor. '
  'El manual se actualizará con capturas reales en cada sprint. Funciones marcadas con insignia dependen del plan contratado.</p>',
  '<nav class="toc" aria-label="Contenido"><a href="#app">1. App móvil</a><a href="#panel">2. Panel empresarial</a>'
- '<a href="#consola">3. Consola de superadministración (Jazzmin)</a><a href="#glosario">4. Glosario de licencias</a><a href="#capturas">5. Capturas reales (Sprint 01)</a><a href="#movil">6. App móvil real (Sprint 02)</a><a href="#servicios">7. Servicios y flota (Sprint 03)</a></nav>',
+ '<a href="#consola">3. Consola de superadministración (Jazzmin)</a><a href="#glosario">4. Glosario de licencias</a><a href="#capturas">5. Capturas reales (Sprint 01)</a><a href="#movil">6. App móvil real (Sprint 02)</a><a href="#servicios">7. Servicios y flota (Sprint 03)</a><a href="#gastos">8. Gastos, anticipos y liquidaciones (Sprint 04)</a></nav>',
  '<h2 id="app">1. App móvil (conductor)</h2><main>', *[phone(*s) for s in MOBILE], '</main>',
  '<h2 id="panel">2. Panel empresarial (web)</h2><p>Para Dueño, Administrador, Despachador, Financiero y Auditor. Es independiente de la consola de NautilusTech: los usuarios de empresa no tienen acceso al Django Admin.</p><main>',
  *[phone(*s) for s in PANEL], '</main>',
@@ -361,6 +361,33 @@ S3 = [
 parts.append('<h2 id="servicios">7. Servicios y flota (Sprint 03)</h2><p>Capturas reales: el despachador programa y asigna en el panel; el conductor inspecciona, sale, recoge y cierra el servicio sin señal; al volver la red todo queda confirmado en el servidor.</p><main>')
 for f, cap, w in S3:
     parts.append(f'<section><h3>{esc(cap)}</h3><img src="sprint-03/evidencias/{f}" alt="{esc(cap)}" loading="lazy" style="width:100%;max-width:{w};border-radius:12px;border:1px solid var(--bd)"></section>')
+parts.append('</main>')
+S4 = [
+    ("app-gasto-combustible-sin-red.png", "App: registrar combustible sin conexión, con foto del comprobante", "360px"),
+    ("app-gastos-pendiente-envio.png", "App: gasto guardado en el teléfono, pendiente de envío", "360px"),
+    ("app-gastos-sincronizado.png", "App: al volver la red, el gasto queda «Pendiente de aprobación»", "360px"),
+    ("panel-gastos.png", "Panel: gastos por aprobar, con la foto enviada desde la app y un posible duplicado", "100%"),
+    ("panel-anticipos.png", "Panel: anticipos entregados a conductores", "100%"),
+    ("panel-liquidaciones.png", "Panel: liquidaciones con su saldo", "100%"),
+    ("panel-liquidacion-detalle.png", "Panel: detalle de la liquidación y cierre", "100%"),
+    ("app-gasto-aprobado.png", "App: el conductor ve el gasto aprobado y su saldo estimado", "360px"),
+]
+GLOSARIO_S4 = [
+    ("Gasto", "Dinero pagado durante la operación: combustible, peajes, alimentación, parqueadero, etc. Se registra en pesos enteros."),
+    ("Comprobante", "Foto de la factura o recibo. Algunas categorías lo exigen para poder aprobar el gasto. Se guarda en el teléfono y se sube solo cuando hay señal."),
+    ("Pendiente de envío", "El gasto está guardado en el teléfono y todavía no llega al servidor. No se pierde aunque apagues el teléfono."),
+    ("Pendiente de aprobación", "El gasto ya está en el servidor y espera que el área financiera lo revise."),
+    ("Rechazado / Anulado", "Rechazar y anular siempre exigen un motivo, que el conductor ve en la app. Un gasto aprobado no se edita: se anula y se registra uno nuevo."),
+    ("Anticipo", "Dinero que la empresa entrega al conductor antes del viaje. No es un costo: se descuenta en la liquidación."),
+    ("Liquidación", "Cierre de cuentas de un conductor en un periodo: anticipos menos gastos aprobados. Si el saldo es positivo, el conductor devuelve; si es negativo, la empresa reembolsa. No se cierra con gastos pendientes."),
+    ("Posible duplicado", "Mismo vehículo, valor, categoría y día. Se marca para revisión; nunca se borra solo."),
+]
+parts.append('<h2 id="gastos">8. Gastos, anticipos y liquidaciones (Sprint 04)</h2><p>El conductor registra gastos y combustible sin señal y adjunta la foto del comprobante. El área financiera aprueba o rechaza en el panel, entrega anticipos y cierra liquidaciones. Nadie aprueba sus propios gastos.</p><dl>')
+for t, d in GLOSARIO_S4:
+    parts.append(f'<dt><strong>{esc(t)}</strong></dt><dd>{esc(d)}</dd>')
+parts.append('</dl><main>')
+for f, cap, w in S4:
+    parts.append(f'<section><h3>{esc(cap)}</h3><img src="sprint-04/evidencias/{f}" alt="{esc(cap)}" loading="lazy" style="width:100%;max-width:{w};border-radius:12px;border:1px solid var(--bd)"></section>')
 parts.append('</main></body></html>')
 open(OUT,"w",encoding="utf-8").write("".join(parts))
 print("ok", uid[0], "ayudas")

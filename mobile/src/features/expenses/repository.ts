@@ -199,15 +199,28 @@ export interface Receipt {
   next_attempt_at: string | null;
 }
 
-/** Comprobantes listos para subir: su gasto ya existe en el servidor (el outbox del gasto fue confirmado). */
-export function receiptsToUpload(db: SqlDb, now: Date): Receipt[] {
+/** Comprobantes listos para subir: su gasto ya existe en el servidor (el outbox del gasto fue confirmado).
+ *  `force` ("Sincronizar ahora") ignora la espera del backoff. */
+export function receiptsToUpload(db: SqlDb, now: Date, force = false): Receipt[] {
   return db.all<Receipt>(
     `SELECT r.* FROM receipts r WHERE r.status = 'pending'
-       AND (r.next_attempt_at IS NULL OR r.next_attempt_at <= ?)
+       AND (? = 1 OR r.next_attempt_at IS NULL OR r.next_attempt_at <= ?)
        AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.entity = 'expense' AND o.entity_id = r.expense_id AND o.operation = 'create' AND o.status <> 'acked')`,
-    [now.toISOString()],
+    [force ? 1 : 0, now.toISOString()],
   );
 }
+
+/** Para el centro de sincronización: comprobantes que aún no llegan al servidor y por qué. */
+export function receiptsNeedingAttention(db: SqlDb): (Receipt & { last_error: string | null; amount_cop: number; category: string })[] {
+  return db.all(
+    `SELECT r.*, e.amount_cop, json_extract(e.data, '$.category') AS category FROM receipts r
+       JOIN expenses e ON e.id = r.expense_id WHERE r.status IN ('pending','failed') ORDER BY r.created_at`,
+  );
+}
+
+/** Cantidad del recibo en formato colombiano: "8.500" → "8,5". */
+export const formatQuantity = (q: string) => String(Number(q)).replace(".", ",");
+export const formatKm = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} km`;
 
 export function pendingReceipts(db: SqlDb): number {
   return db.get<{ n: number }>("SELECT COUNT(*) AS n FROM receipts WHERE status = 'pending'")?.n ?? 0;

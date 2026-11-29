@@ -30,7 +30,15 @@
           "useSQLCipher": true
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "FleetFlow usa la cámara para fotografiar facturas y comprobantes de gastos.",
+          "photosPermission": "FleetFlow usa tus fotos para adjuntar comprobantes de gastos.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "scheme": "fleetflow",
     "extra": {

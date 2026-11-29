@@ -177,3 +177,23 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
   - **Reasignación con el conductor sin señal**: su avance llega como `conflict` con el registro del servidor. El pull le entrega un borrado (tombstone) y su copia local queda para revisión.
   - **FK compuestas `(tenant_id, …)`** en todas las relaciones de flota, servicios e inspecciones.
 - **Consecuencias**: la ventana de 12 h para la inspección queda configurable a futuro mediante `TenantSettings`.
+
+## ADR-023 Comprobantes y almacenamiento de archivos (Sprint 04)
+- **Fecha**: 2026-11-29 · **Estado**: Aceptado. Modifica en parte el ADR de archivos (S3 privado).
+- **Contexto**: las imágenes de MinIO no se pudieron descargar en este equipo (Docker Hub denegó el acceso y quay.io respondió 401). El teléfono sube comprobantes sin conexión estable, y cada archivo debe verificarse antes de contar como evidencia.
+- **Decisiones**:
+  - **S3 de desarrollo: SeaweedFS** (`chrislusf/seaweedfs`, código abierto, Apache 2.0) en `127.0.0.1:8333`, con credenciales solo en `.env`. Producción sigue siendo Azure Blob Storage o cualquier S3 compatible, vía `django-storages`. El código no depende del proveedor. `manage.py preparar_almacenamiento` crea el bucket privado en desarrollo.
+  - **Carga a través del backend** (`POST /api/v1/attachments`, multipart) en lugar de URLs prefirmadas de subida. El servidor:
+    - comprueba la firma real del archivo (JPEG, PNG o PDF), el tamaño (máximo 10 MB) y el SHA-256 declarado;
+    - guarda en `tenants/{empresa}/expenses/{gasto}/{uuid}.{ext}`;
+    - responde de forma idempotente por id y por hash.
+  - Con archivos de 10 MB como máximo, el costo de pasar por el backend es aceptable y evita que llegue al bucket un archivo sin validar.
+  - **Descarga** únicamente por el backend, con verificación de permiso y de empresa. Si el gasto es de otra empresa o de otro conductor, la respuesta es 404. Nunca hay URLs públicas.
+  - **Teléfono**: la foto se copia al almacenamiento privado de la app (`Paths.document/comprobantes`) y se calcula su SHA-256 sin conexión. Se sube solo cuando el outbox confirmó el gasto. Un error de red se reintenta con backoff; un rechazo 4xx (archivo inválido) queda para revisión.
+  - **`fetch` de Expo**: desde el SDK 52, Expo reemplaza el `fetch` global por `expo/fetch`, que no acepta la parte `{uri, name, type}` de React Native en FormData. La foto se adjunta como Blob con el `File` de expo-file-system, inyectado en `HttpClient`. Hallado en el emulador: la petición fallaba antes de salir del teléfono.
+- **Pendiente**:
+  - Escaneo antimalware (ClamAV) antes de marcar `VERIFICADO`. Requiere un servicio adicional; se propondrá antes de producción.
+  - Retención y borrado de archivos según la política legal que se defina.
+- **Consecuencias**:
+  - Las subidas consumen ancho de banda y workers del backend.
+  - Si en el futuro se aceptan archivos grandes (video), se volverá a evaluar el uso de URLs prefirmadas con verificación posterior.

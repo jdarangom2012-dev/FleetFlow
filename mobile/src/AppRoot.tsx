@@ -13,7 +13,9 @@ import { Session, type StoredUser } from "./auth/session";
 import { openEncryptedDb } from "./db/expoDb";
 import type { SqlDb } from "./db/types";
 import { LoginScreen, MfaScreen, TenantSelect } from "./features/auth/screens";
+import { File as FsFile } from "expo-file-system";
 import { captureReceipt } from "./features/expenses/receipts";
+import { receiptsNeedingAttention } from "./features/expenses/repository";
 import { ExpenseForm, ExpensesScreen } from "./features/expenses/screens";
 import { HomeScreen, MoreScreen } from "./features/home/screens";
 import { IncidentForm } from "./features/incidents/IncidentForm";
@@ -31,13 +33,18 @@ const newId = () => Crypto.randomUUID();
 
 type Tenant = { tenant_id: string; name: string; roles: string[]; entitlements: Entitlements | null };
 type Stage = "boot" | "login" | "mfa" | "tenant" | "main";
+const FORM_TABS = new Set<string>(["new-expense", "new-incident", "inspection"]);
+
 type Tab = "home" | "services" | "service" | "inspection" | "expenses" | "new-expense" | "incidents" | "sync" | "more" | "new-incident";
 
 export function AppRoot() {
   const theme = useTheme();
   const session = useMemo(() => new Session(SecureStore), []);
   const tenantRef = useRef<string | null>(null);
-  const http = useMemo(() => new HttpClient(API_BASE, session, () => tenantRef.current), [session]);
+  const http = useMemo(
+    () => new HttpClient(API_BASE, session, () => tenantRef.current, undefined, undefined, (uri) => new FsFile(uri) as unknown as Blob),
+    [session],
+  );
   const [stage, setStage] = useState<Stage>("boot");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -170,7 +177,9 @@ export function AppRoot() {
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg, paddingTop: Platform.OS === "android" ? (RNStatusBar.currentHeight ?? 0) : 0 }}>
       <StatusBar style={theme.scheme === "dark" ? "light" : "dark"} />
       <SyncBar status={status} onPress={() => setTab("sync")} />
-      <View style={{ flex: 1 }} key={tick}>
+      {/* Las listas se refrescan con cada sincronización; los formularios NO se vuelven a montar
+          (volver de la cámara o la galería dispara una sincronización y borraría lo escrito). */}
+      <View style={{ flex: 1 }} key={FORM_TABS.has(tab) ? tab : `${tab}-${tick}`}>
         {tab === "home" && <HomeScreen userName={user?.full_name || user?.email || ""} tenantName={tenantName} entitlements={engine.entitlements()} onReport={() => setTab("new-incident")} />}
         {tab === "services" && (
           <ServicesList
@@ -231,7 +240,7 @@ export function AppRoot() {
             }}
           />
         )}
-        {tab === "sync" && <SyncCenter status={status} review={listForReview(db)} onSyncNow={() => engine.syncNow()} />}
+        {tab === "sync" && <SyncCenter status={status} review={listForReview(db)} receipts={receiptsNeedingAttention(db)} onSyncNow={() => engine.syncNow()} />}
         {tab === "more" && <MoreScreen mode={theme.mode} onMode={theme.setMode} onLogout={logout} email={user?.email ?? ""} />}
       </View>
       <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderColor: c.divider, backgroundColor: c.surface }}>

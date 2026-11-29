@@ -56,7 +56,7 @@ Versiones alineadas con `bundledNativeModules.json` de Expo 58.1.0. Se instalan 
 |---|---|
 | PostgreSQL + PostGIS | imagen `postgis/postgis:16-3.5` (coincide con el PostgreSQL 16 nativo del equipo) |
 | Redis | `redis:7-alpine` |
-| MinIO (S3 de desarrollo) | imagen oficial, versión fijada por digest en Sprint 01 |
+| SeaweedFS (S3 de desarrollo, reemplaza MinIO por ADR-023) | 4.55, fijada por digest sha256:7ca46aea… en docker-compose.yml |
 | Nginx | `nginx:stable-alpine` (Sprint 10) |
 
 Las versiones se fijan con lockfiles: `requirements/*.txt` generados con hashes (pip-tools) y `package-lock.json`. Cualquier cambio de versión mayor requiere un ADR.

@@ -136,10 +136,11 @@ export class SyncEngine {
       this.emit("error", "Reintento programado.");
       return this.status;
     }
+    const force = this.forceNow;
     this.forceNow = false;
     try {
       await this.pushAll();
-      await this.uploadReceipts();
+      await this.uploadReceipts(force);
       await this.refreshHeld();
       await this.pullAll();
       setState(db, "last_sync_at", this.clock.now().toISOString());
@@ -261,14 +262,15 @@ export class SyncEngine {
   }
 
   /** Comprobantes: se suben cuando su gasto ya existe en el servidor. Errores de red reintentan; archivos inválidos van a revisión. */
-  private async uploadReceipts() {
+  private async uploadReceipts(force = false) {
     const { db, api } = this.deps;
     if (!api.uploadReceipt) return;
-    for (const r of receiptsToUpload(db, this.clock.now())) {
+    for (const r of receiptsToUpload(db, this.clock.now(), force)) {
       try {
         await api.uploadReceipt(r);
         db.run("UPDATE receipts SET status = 'uploaded', last_error = NULL WHERE id = ?", [r.id]);
       } catch (e) {
+        console.warn("Comprobante no subido", r.id, e instanceof ApiError ? `${e.status} ${e.code}` : "", e instanceof Error ? e.message : String(e));
         if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) {
           db.run("UPDATE receipts SET status = 'failed', last_error = ? WHERE id = ?", [e.message, r.id]);
           continue;

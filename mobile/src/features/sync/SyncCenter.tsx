@@ -4,6 +4,7 @@ import type { SyncStatus } from "../../sync/engine";
 import type { OutboxRow } from "../../sync/outbox";
 import { Button, Card, HelpButton, Screen } from "../../ui/components";
 import { syncLabel } from "../../ui/SyncBar";
+import { formatCop } from "../expenses/repository";
 import { useTheme } from "../../ui/theme";
 
 const REVIEW_LABEL: Record<string, string> = {
@@ -12,7 +13,11 @@ const REVIEW_LABEL: Record<string, string> = {
   held: "Retenido: la suscripción está suspendida",
 };
 
-export function SyncCenter({ status, review, onSyncNow }: { status: SyncStatus; review: OutboxRow[]; onSyncNow: () => void }) {
+type ReceiptRow = { id: string; status: string; attempts: number; last_error: string | null; amount_cop: number; category: string };
+
+const ENTITY_LABEL: Record<string, string> = { incident: "Novedad", expense: "Gasto", inspection: "Inspección", service_transition: "Servicio" };
+
+export function SyncCenter({ status, review, receipts = [], onSyncNow }: { status: SyncStatus; review: OutboxRow[]; receipts?: ReceiptRow[]; onSyncNow: () => void }) {
   const { c } = useTheme();
   const { text } = syncLabel(status);
   return (
@@ -30,13 +35,29 @@ export function SyncCenter({ status, review, onSyncNow }: { status: SyncStatus; 
           <Text style={{ color: c["text-muted"], marginTop: 6 }}>Pendientes: {status.pending} · Retenidos: {status.held} · Para revisión: {status.review}</Text>
         </Card>
         <Button label="Sincronizar ahora" onPress={onSyncNow} testID="sync-now" />
+        {receipts.length ? (
+          <>
+            <Text style={{ color: c.text, fontSize: 18, fontWeight: "700", marginTop: 16, marginBottom: 8 }}>Fotos de comprobantes por subir</Text>
+            {receipts.map((r) => (
+              <Card key={r.id}>
+                <Text style={{ color: r.status === "failed" ? c.error : c.text, fontWeight: "700" }}>
+                  {r.status === "failed" ? "⚠ El servidor no aceptó la foto" : "📎 Esperando para subir"} · {formatCop(r.amount_cop)}
+                </Text>
+                {r.last_error ? <Text style={{ color: c["text-muted"], marginTop: 4 }}>Último intento: {r.last_error}</Text> : null}
+                <Text style={{ color: c["text-muted"], marginTop: 4 }}>
+                  {r.status === "failed" ? "Toma una nueva foto del comprobante desde el gasto." : "Se sube solo cuando hay señal. La foto está guardada en el teléfono."}
+                </Text>
+              </Card>
+            ))}
+          </>
+        ) : null}
         <Text style={{ color: c.text, fontSize: 18, fontWeight: "700", marginTop: 16, marginBottom: 8 }}>Requieren atención</Text>
         {review.length === 0 ? <Text style={{ color: c["text-muted"] }}>Nada pendiente de revisión.</Text> : null}
         {review.map((r) => (
           <Card key={r.event_id}>
             <Text style={{ color: r.status === "held" ? c.warning : c.error, fontWeight: "700" }}>⚠ {REVIEW_LABEL[r.status] ?? r.status}</Text>
             <Text style={{ color: c.text, marginTop: 4 }}>
-              {r.entity === "incident" ? "Novedad" : r.entity} · {new Date(r.occurred_at).toLocaleString("es-CO", { timeZone: "America/Bogota" })}
+              {ENTITY_LABEL[r.entity] ?? r.entity} · {new Date(r.occurred_at).toLocaleString("es-CO", { timeZone: "America/Bogota" })}
             </Text>
             {r.last_error ? <Text style={{ color: c["text-muted"], marginTop: 4 }}>{r.last_error}</Text> : null}
             <Text style={{ color: c["text-muted"], marginTop: 4 }}>Tu copia se conserva. Un administrador la revisará; no se reemplaza automáticamente.</Text>

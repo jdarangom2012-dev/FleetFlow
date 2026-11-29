@@ -53,7 +53,7 @@ Códigos de negocio de licenciamiento y plan (campo `code`):
 | Anticipos / liquidaciones | CRUD `/advances` · `POST /advances/{id}/void` · CRUD `/settlements` · `POST /settlements/{id}/submit\|close\|void` |
 | Operación | CRUD `/documents` · `/maintenance-plans` · `/maintenance-orders` · `/inspections` · `POST /inspections/{id}/resolve` · CRUD `/incidents` |
 | Tracking | `POST /tracking/batch` · `GET /tracking/latest` · `GET /tracking/history?vehicle=&from=&to=` · CRUD `/geofences` · `GET /geofence-events` |
-| Archivos | `POST /attachments/init` → URL firmada · `POST /attachments/{id}/complete` (servidor verifica sha256, MIME y tamaño) |
+| Archivos | Implementado en Sprint 04 (ADR-023): `POST /attachments` multipart verificado por el backend · `GET /attachments/{id}` con permiso. Ver §7 |
 | IA | `POST /ai/extract` (asíncrono → `AIJob`) · `GET /ai/jobs/{id}` · `POST /assistant/query` (herramientas predefinidas, solo lectura) |
 | Reportes | `GET /dashboard?from=&to=&vehicle=` · `GET /reports/{type}` · `POST /exports` → job · `GET /exports/{id}` |
 | Sync | `GET /sync/bootstrap` · `POST /sync/push` · `GET /sync/pull?cursor=` |
@@ -157,3 +157,15 @@ Implementadas como `ModelAdmin` y acciones de Django Admin + Jazzmin; cada una e
 | `GET /sync/bootstrap?page=` | Descarga paginada; el `cursor` final se fija en la primera página |
 
 Entidad piloto `incident`, con estos campos de `payload`: `type` (MECANICA, ACCIDENTE, VIA, PASAJERO, OTRA), `severity` (BAJA, MEDIA, ALTA, CRITICA), `description` (3–1000 caracteres), `occurred_at` (máximo 24 h en el futuro), `latitude`/`longitude` opcionales y siempre juntas. Solo quien la reportó la edita o borra mientras está ABIERTA, y debe enviar `base_version`.
+
+## 7. Gastos, anticipos y comprobantes implementados (Sprint 04)
+El teléfono crea y edita gastos por sincronización. La aprobación, el rechazo, la anulación, los anticipos y las liquidaciones se gestionan en el panel web (`/app/gastos/`, `/app/anticipos/`, `/app/liquidaciones/`), no en la API pública.
+
+| Elemento | Contrato |
+|---|---|
+| Entidad sync `expense` (create) | `payload`: `vehicle_id`, `service_id?`, `category` (código), `amount_cop` (entero > 0, máximo 50.000.000), `occurred_at` (máximo 24 h en el futuro), `vendor_name?`, `notes?` y `fuel` (obligatorio solo para COMBUSTIBLE): `{fuel_type: ACPM\|GASOLINA\|EXTRA\|GNV, quantity: decimal(3) > 0, unit: GAL\|L, odometer_km, full_tank}` |
+| Entidad sync `expense` (update) | Solo propios y en PENDIENTE, con `base_version` obligatorio. Si la versión no coincide o el gasto ya no es editable → `conflict` con `server_record`. En dinero nunca gana la última escritura |
+| Entidad sync `advance` | Solo lectura (pull/bootstrap): `id`, `amount_cop`, `delivered_at`, `status` |
+| Registro `expense` (pull) | Campos del payload más `status` (PENDIENTE, APROBADO, RECHAZADO, ANULADO), `status_reason`, `possible_duplicate`, `receipts`, `vehicle_plate` y `version` |
+| `POST /attachments` | Multipart: `attachment_id` (UUID del teléfono), `expense_id`, `sha256`, `file`. Respuesta `201` con `{id, sha256, mime, size, status}`; reenviar el mismo id o el mismo hash devuelve el adjunto existente sin duplicarlo (idempotente). Errores: `413 file_too_large` (más de 10 MB), `415 unsupported_file` (la firma no es JPEG, PNG ni PDF), `422 empty_file`, `422 checksum_mismatch`, `404` si el gasto no es visible. Permiso `sync.use` y, salvo `expenses.view_all`, solo gastos propios |
+| `GET /attachments/{id}` | Descarga el archivo a través del backend con su tipo MIME real. `404` si es de otra empresa o de otro conductor |

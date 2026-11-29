@@ -22,7 +22,7 @@ No se sustituye ninguna tecnología sin autorización de Juan. Versiones verific
 | Asíncrono | Celery + Redis | Celery 5.7 · Redis 7 |
 | Seguridad móvil | Expo SecureStore | SDK 58 |
 | IA | Adaptadores independientes STT, OCR, LLM | Interfaces propias (ADR-009) |
-| Archivos | Azure Blob Storage o compatible S3 | django-storages · MinIO en desarrollo |
+| Archivos | Azure Blob Storage o compatible S3 | django-storages · SeaweedFS en desarrollo (ADR-023); carga verificada por el backend |
 | Documentación API | OpenAPI | drf-spectacular |
 | Infraestructura | Linux, Docker Compose, Nginx | Compose v2 |
 | Control de versiones | Git | Repositorio local (sin remoto hasta autorización) |

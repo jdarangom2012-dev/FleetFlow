@@ -13,6 +13,13 @@ export interface TokenStore {
 
 type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
+/**
+ * Convierte un archivo local en una parte de FormData. Por defecto, el formato `{uri, name, type}` de React Native.
+ * La app inyecta el `File` de expo-file-system: el `fetch` de Expo (SDK 52+) no acepta `{uri}` y sí un Blob.
+ */
+export type UploadableFactory = (uri: string, name: string, type: string) => Blob;
+const rnUploadable: UploadableFactory = (uri, name, type) => ({ uri, name, type }) as unknown as Blob;
+
 export class HttpClient implements SyncApi {
   private refreshing: Promise<boolean> | null = null;
 
@@ -22,6 +29,7 @@ export class HttpClient implements SyncApi {
     private tenantId: () => string | null,
     private fetchFn: FetchFn = (i, init) => fetch(i, init),
     private timeoutMs = 20_000,
+    private uploadable: UploadableFactory = rnUploadable,
   ) {}
 
   async request<T>(method: string, path: string, body?: unknown, opts: { auth?: boolean; retry?: boolean } = {}): Promise<T> {
@@ -104,8 +112,7 @@ export class HttpClient implements SyncApi {
     form.append("expense_id", r.expense_id);
     form.append("sha256", r.sha256);
     const ext = r.mime === "application/pdf" ? "pdf" : r.mime === "image/png" ? "png" : "jpg";
-    // React Native acepta { uri, name, type } como archivo dentro de FormData.
-    form.append("file", { uri: r.local_uri, name: `comprobante.${ext}`, type: r.mime } as unknown as Blob);
+    form.append("file", this.uploadable(r.local_uri, `comprobante.${ext}`, r.mime));
     await this.request("POST", "/attachments", form);
   }
 

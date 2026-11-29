@@ -1,3 +1,4 @@
+import { HttpClient } from "../../api/http";
 import { ApiError, type PushEvent, type PushResult, type ReceiptUpload, type SyncApi } from "../../api/types";
 import { openNodeDb } from "../../db/nodeDb";
 import { SyncEngine } from "../../sync/engine";
@@ -8,6 +9,9 @@ import {
   estimatedBalance,
   ExpenseValidationError,
   formatCop,
+  formatKm,
+  formatQuantity,
+  receiptsNeedingAttention,
   getExpense,
   parseCop,
   parseQuantity,
@@ -143,4 +147,48 @@ test("saldo estimado = anticipos vigentes − gastos aprobados", () => {
   upsertExpenseFromServer(db, { id: "e1", vehicle_id: "veh-1", category: "PEAJE", amount_cop: 18000, occurred_at: "2026-11-28T13:00:00Z", vendor_name: "", notes: "", status: "APROBADO", fuel: null, version: 2 });
   upsertExpenseFromServer(db, { id: "e2", vehicle_id: "veh-1", category: "ALIMENTACION", amount_cop: 30000, occurred_at: "2026-11-28T14:00:00Z", vendor_name: "", notes: "", status: "PENDIENTE", fuel: null, version: 1 });
   expect(estimatedBalance(db)).toEqual({ advances: 500000, approved: 18000, pending: 30000, balance: 482000 });
+});
+
+test("formatos colombianos: 8,5 gal y 45.300 km; reintento forzado ignora la espera", () => {
+  expect(formatQuantity("8.500")).toBe("8,5");
+  expect(formatQuantity("12.000")).toBe("12");
+  expect(formatKm(45300)).toBe("45.300 km");
+  const db = openNodeDb();
+  const e = createExpense(db, fuelInput, ids);
+  addReceipt(db, { expenseId: e.id, localUri: "file:///c/x.jpg", sha256: "ee".repeat(32), mime: "image/jpeg" }, ids);
+  db.run("UPDATE outbox SET status = 'acked'");
+  db.run("UPDATE receipts SET next_attempt_at = '2999-01-01T00:00:00Z', last_error = 'Sin conexión'");
+  expect(receiptsToUpload(db, new Date())).toHaveLength(0);
+  expect(receiptsToUpload(db, new Date(), true)).toHaveLength(1);
+  expect(receiptsNeedingAttention(db)[0]).toMatchObject({ amount_cop: 120000, category: "COMBUSTIBLE", last_error: "Sin conexión" });
+});
+
+test("subida del comprobante: multipart con el archivo de la fábrica inyectada (Blob, no {uri})", async () => {
+
+  const seen: { url: string; init?: RequestInit }[] = [];
+  const tokens = { getAccess: async () => "a", getRefresh: async () => "r", save: async () => undefined, clear: async () => undefined };
+  const made: string[] = [];
+  const http = new HttpClient(
+    "http://api.test/api/v1",
+    tokens,
+    () => "tenant-1",
+    async (url, init) => {
+      seen.push({ url, init });
+      return new Response(JSON.stringify({ id: "x" }), { status: 201 });
+    },
+    20_000,
+    (uri, name, type) => {
+      made.push(`${uri}|${name}|${type}`);
+      return new Blob(["fake"], { type });
+    },
+  );
+  await http.uploadReceipt({ id: "att-1", expense_id: "exp-1", local_uri: "file:///c/a.jpg", sha256: "ab".repeat(32), mime: "image/jpeg" });
+  expect(made).toEqual(["file:///c/a.jpg|comprobante.jpg|image/jpeg"]);
+  expect(seen[0].url).toBe("http://api.test/api/v1/attachments");
+  const body = seen[0].init!.body as FormData;
+  expect(body).toBeInstanceOf(FormData);
+  expect(body.get("expense_id")).toBe("exp-1");
+  expect(body.get("file")).toBeInstanceOf(Blob);
+  expect((seen[0].init!.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
+  expect((seen[0].init!.headers as Record<string, string>)["X-Tenant-ID"]).toBe("tenant-1");
 });
