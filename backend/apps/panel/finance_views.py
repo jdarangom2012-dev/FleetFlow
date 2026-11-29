@@ -1,0 +1,195 @@
+"""Panel: gastos por aprobar, comprobantes, anticipos y liquidaciones (Sprint 04)."""
+
+from django import forms
+from django.contrib import messages
+from django.core.files.storage import default_storage
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+
+from apps.accounts.permissions import can
+from apps.core.errors import BusinessError
+from apps.expenses import services as money
+from apps.expenses.models import Advance, Attachment, Expense, ExpenseStatus, Settlement
+from apps.fleet.models import Driver
+
+from .decorators import tenant_required
+from .forms import INPUT
+
+
+def _err(request, exc):
+    messages.error(request, str(exc.detail))
+
+
+@tenant_required(action="expenses.view_all", module="CORE")
+def expenses_list(request):
+    money.ensure_categories(request.tenant_id)
+    can_review = can(request.roles, "expenses.approve")
+    if request.method == "POST" and request.subscription_operative:
+        exp = get_object_or_404(Expense, pk=request.POST.get("expense"))
+        action = request.POST.get("action")
+        try:
+            if not can_review:
+                raise BusinessError(status_code=403, code="permission_denied", title="Tu rol no permite revisar gastos.")
+            if action == "approve":
+                money.approve(exp, actor=request.user, request=request)
+                messages.success(request, f"Gasto de {exp.amount_cop:,} aprobado.".replace(",", "."))
+            elif action == "reject":
+                money.reject(exp, actor=request.user, reason=request.POST.get("reason", ""), request=request)
+                messages.success(request, "Gasto rechazado. El conductor verá el motivo en su app.")
+            elif action == "void":
+                amount = request.POST.get("replacement_amount", "").strip()
+                replacement = {"amount_cop": int(amount)} if amount.isdigit() and int(amount) > 0 else None
+                money.void(exp, actor=request.user, reason=request.POST.get("reason", ""), replacement=replacement, request=request)
+                messages.success(request, "Gasto reversado." + (" Se creó el reemplazo pendiente de aprobar." if replacement else ""))
+        except BusinessError as exc:
+            _err(request, exc)
+        return redirect(f"{request.path}?estado={request.GET.get('estado', 'PENDIENTE')}")
+    status = request.GET.get("estado", ExpenseStatus.PENDING)
+    qs = (
+        Expense.objects.select_related("category", "vehicle", "driver", "fuel", "possible_duplicate_of")
+        .prefetch_related("attachments")
+        .order_by("-occurred_at")
+    )
+    if status:
+        qs = qs.filter(status=status)
+    rows = [{"e": e, "missing_receipt": money.receipt_missing(e)} for e in qs[:200]]
+    return render(
+        request, "panel/expenses.html", {"rows": rows, "status": status, "statuses": ExpenseStatus.choices, "can_review": can_review}
+    )
+
+
+@tenant_required(action="expenses.view_all")
+def attachment_view(request, pk):
+    att = Attachment.objects.filter(pk=pk).first()
+    if att is None:
+        raise Http404
+    return FileResponse(default_storage.open(att.object_key, "rb"), content_type=att.mime)
+
+
+class AdvanceForm(forms.Form):
+    driver = forms.ChoiceField(label="Conductor", help_text="A quién se entrega el dinero.", widget=forms.Select(attrs={"class": INPUT}))
+    amount_cop = forms.IntegerField(
+        label="Valor (COP)",
+        min_value=1,
+        help_text="Pesos sin decimales. El anticipo no es un costo: se descuenta en la liquidación.",
+        widget=forms.NumberInput(attrs={"class": INPUT}),
+    )
+    notes = forms.CharField(
+        label="Nota",
+        max_length=300,
+        required=False,
+        help_text="Ejemplo: viáticos ruta Medellín–Bogotá.",
+        widget=forms.TextInput(attrs={"class": INPUT}),
+    )
+
+    def __init__(self, *a, drivers=(), **kw):
+        super().__init__(*a, **kw)
+        self.fields["driver"].choices = [(str(d.id), d.full_name) for d in drivers]
+
+
+@tenant_required(action="advances.view_all", module="CORE")
+def advances(request):
+    can_manage = can(request.roles, "advances.manage")
+    drivers = Driver.objects.filter(deleted_at__isnull=True)
+    form = AdvanceForm(request.POST or None, drivers=drivers)
+    if request.method == "POST" and can_manage and request.subscription_operative:
+        try:
+            if request.POST.get("action") == "void":
+                money.void_advance(
+                    get_object_or_404(Advance, pk=request.POST.get("advance")),
+                    actor=request.user,
+                    reason=request.POST.get("reason", ""),
+                    request=request,
+                )
+                messages.success(request, "Anticipo anulado.")
+                return redirect("panel:advances")
+            if form.is_valid():
+                d = form.cleaned_data
+                money.create_advance(
+                    tenant_id=request.tenant_id,
+                    driver=drivers.get(pk=d["driver"]),
+                    amount_cop=d["amount_cop"],
+                    delivered_at=timezone.now(),
+                    actor=request.user,
+                    notes=d["notes"],
+                    request=request,
+                )
+                messages.success(request, "Anticipo registrado.")
+                return redirect("panel:advances")
+        except BusinessError as exc:
+            _err(request, exc)
+    return render(
+        request, "panel/advances.html", {"form": form, "advances": Advance.objects.select_related("driver")[:200], "can_manage": can_manage}
+    )
+
+
+class SettlementForm(forms.Form):
+    driver = forms.ChoiceField(label="Conductor", help_text="Persona a liquidar.", widget=forms.Select(attrs={"class": INPUT}))
+    period_start = forms.DateField(
+        label="Desde",
+        help_text="Primer día del periodo (hora de Colombia).",
+        widget=forms.DateInput(attrs={"class": INPUT, "type": "date"}),
+    )
+    period_end = forms.DateField(
+        label="Hasta", help_text="Último día del periodo.", widget=forms.DateInput(attrs={"class": INPUT, "type": "date"})
+    )
+
+    def __init__(self, *a, drivers=(), **kw):
+        super().__init__(*a, **kw)
+        self.fields["driver"].choices = [(str(d.id), d.full_name) for d in drivers]
+
+
+@tenant_required(action="settlements.view_all", module="CORE")
+def settlements(request):
+    can_prepare = can(request.roles, "settlements.prepare")
+    drivers = Driver.objects.filter(deleted_at__isnull=True)
+    today = timezone.localdate()
+    form = SettlementForm(
+        request.POST or request.GET or None, drivers=drivers, initial={"period_start": today.replace(day=1), "period_end": today}
+    )
+    preview = None
+    if form.is_bound and form.is_valid():
+        d = form.cleaned_data
+        driver = drivers.get(pk=d["driver"])
+        if request.method == "POST" and can_prepare and request.subscription_operative:
+            try:
+                st = money.create_settlement(
+                    tenant_id=request.tenant_id,
+                    driver=driver,
+                    start=d["period_start"],
+                    end=d["period_end"],
+                    actor=request.user,
+                    request=request,
+                )
+                messages.success(request, "Liquidación preparada. Revísala y ciérrala.")
+                return redirect("panel:settlement-detail", pk=st.pk)
+            except BusinessError as exc:
+                _err(request, exc)
+        preview = {**money.preview(driver, d["period_start"], d["period_end"]), "driver": driver}
+    return render(
+        request,
+        "panel/settlements.html",
+        {"form": form, "preview": preview, "settlements": Settlement.objects.select_related("driver")[:100], "can_prepare": can_prepare},
+    )
+
+
+@tenant_required(action="settlements.view_all", module="CORE")
+def settlement_detail(request, pk):
+    st = get_object_or_404(Settlement.objects.select_related("driver", "closed_by"), pk=pk)
+    can_close = can(request.roles, "settlements.close")
+    if request.method == "POST" and can_close and request.subscription_operative:
+        try:
+            if request.POST.get("action") == "close":
+                money.close_settlement(st, actor=request.user, request=request)
+                messages.success(request, "Liquidación cerrada.")
+            elif request.POST.get("action") == "void":
+                money.void_settlement(st, actor=request.user, reason=request.POST.get("reason", ""), request=request)
+                messages.success(request, "Liquidación anulada: sus gastos y anticipos quedan libres.")
+        except BusinessError as exc:
+            _err(request, exc)
+        return redirect("panel:settlement-detail", pk=pk)
+    lines = st.lines.filter(active=True).select_related("expense__category", "advance")
+    return render(
+        request, "panel/settlement_detail.html", {"st": st, "lines": lines, "can_close": can_close and st.status == "EN_REVISION"}
+    )

@@ -1,0 +1,27 @@
+{% extends "panel/base.html" %}
+{% load ff %}
+{% block title %}Liquidación{% endblock %}
+{% block content %}
+<a href="{% url 'panel:settlements' %}" class="text-sm text-primary underline">← Liquidaciones</a>
+<h1 class="mb-4 mt-2 text-2xl font-semibold">{{ st.driver.full_name }} · {{ st.period_start|date:"d/m/Y" }} – {{ st.period_end|date:"d/m/Y" }} <span class="ff-badge bg-surface-2 text-text align-middle text-sm">{{ st.get_status_display }}</span></h1>
+<div class="grid gap-4 lg:grid-cols-3">
+  <section class="ff-card lg:col-span-2">
+    <table class="w-full text-left text-sm">
+      <thead><tr class="border-b border-divider text-muted"><th class="py-2">Concepto</th><th class="py-2 text-right">Valor</th></tr></thead>
+      <tbody>{% for l in lines %}
+        <tr class="border-b border-divider"><td class="py-2">{% if l.advance %}Anticipo · {{ l.advance.delivered_at|date:"d/m" }}{% else %}{{ l.expense.category.name }} · {{ l.expense.occurred_at|date:"d/m" }}{% if l.expense.status != "APROBADO" %} <span class="text-error">({{ l.expense.get_status_display }}, no suma)</span>{% endif %}{% endif %}</td>
+        <td class="py-2 text-right">{% if l.advance %}{{ l.amount_cop|cop }}{% else %}− {{ l.amount_cop|cop }}{% endif %}</td></tr>{% endfor %}
+      </tbody>
+      <tfoot><tr><td class="py-2 font-semibold">Saldo</td><td class="py-2 text-right text-lg font-semibold">{{ st.balance_cop|cop }}</td></tr></tfoot>
+    </table>
+    <p class="mt-2 text-sm text-muted">{% if st.balance_cop >= 0 %}El conductor devuelve {{ st.balance_cop|cop }}.{% else %}La empresa reembolsa al conductor.{% endif %}</p>
+    {% if st.closed_at %}<p class="mt-2 text-sm">Cerrada el {{ st.closed_at|date:"d/m/Y H:i" }} por {{ st.closed_by.email }}.</p>{% endif %}
+  </section>
+  {% if can_close %}
+  <section class="ff-card space-y-3">
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="close"><button class="ff-btn-primary w-full" data-ff-confirm="¿Cerrar la liquidación? Ya no se podrá modificar.">Cerrar liquidación</button></form>
+    <form method="post" class="space-y-2">{% csrf_token %}<input type="hidden" name="action" value="void"><label class="block font-semibold" for="vr">Motivo para anular</label><input id="vr" name="reason" class="ff-input" required><button class="ff-btn-secondary w-full">Anular (libera gastos y anticipos)</button></form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

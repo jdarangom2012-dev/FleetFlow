@@ -16,8 +16,15 @@ NAV = [
     (
         "Finanzas",
         [
-            ("Gastos", None, None, "CORE", "Disponible en el Sprint 04."),
-            ("Liquidaciones", None, None, "CORE", "Disponible en el Sprint 04."),
+            ("Gastos", "panel:expenses", "expenses.view_all", "CORE", "Revisa, aprueba o rechaza los gastos."),
+            ("Anticipos", "panel:advances", "advances.view_all", "CORE", "Dinero entregado a conductores (no es costo)."),
+            (
+                "Liquidaciones",
+                "panel:settlements",
+                "settlements.view_all",
+                "CORE",
+                "Anticipos menos gastos aprobados por conductor y periodo.",
+            ),
             ("Reportes", None, None, "REPORTS", "Disponible en el Sprint 05."),
         ],
     ),
