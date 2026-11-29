@@ -21,7 +21,7 @@ Fecha: 2026-11-29 · Estado: **listo para revisión de Juan**. Git local, sin pu
 ## Pruebas y evidencias
 | Suite | Resultado |
 |---|---|
-| Backend (pytest, PostgreSQL real) | **145 en verde**: 19 de flota y servicios, 4 del panel y RLS forzada verificada en las 12 tablas nuevas |
+| Backend (pytest, PostgreSQL real) | **157 en verde**: 19 de flota y servicios, 4 del panel y RLS forzada verificada en las 12 tablas nuevas |
 | Concurrencia | 6 altas de vehículo por API con 1 cupo → exactamente 1 creada. 4 asignaciones simultáneas del mismo conductor y vehículo → exactamente 1 |
 | App (Jest) | **41 en verde**: 4 nuevas de servicios (inspección obligatoria, hallazgo crítico, odómetro, flujo completo sin red, pull que no pisa el avance local, reasignación en conflicto) |
 | E2E web (Playwright) | 3 nuevas en verde, con capturas |
