@@ -21,6 +21,13 @@ MATRIX: dict[str, set[str]] = {
     "support_access.view": {R.OWNER, R.AUDITOR},
     "support_access.grant": {R.OWNER},
     "audit.view": {R.OWNER, R.AUDITOR},
+    # Novedades (matriz: reportar OW/AD/DI/CO; gestionar y ver todas OW/AD/DI, Auditor solo ver)
+    "incident.report": {R.OWNER, R.ADMIN, R.DISPATCHER, R.DRIVER},
+    "incident.view_all": {R.OWNER, R.ADMIN, R.DISPATCHER, R.AUDITOR},
+    # Dispositivos y sincronización
+    "sync.use": {R.OWNER, R.ADMIN, R.DISPATCHER, R.FINANCE, R.DRIVER, R.AUDITOR},
+    "devices.view": {R.OWNER, R.ADMIN, R.AUDITOR},
+    "devices.revoke": {R.OWNER, R.ADMIN},
 }
 # El Administrador no puede asignar ni quitar el rol Dueño (nota 3 de la matriz).
 OWNER_ONLY_ROLES = {R.OWNER}

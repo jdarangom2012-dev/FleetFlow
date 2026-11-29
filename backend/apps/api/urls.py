@@ -1,7 +1,7 @@
 from django.urls import path
 from drf_spectacular.views import SpectacularAPIView
 
-from . import auth_views, views
+from . import auth_views, sync_views, views
 
 app_name = "api"
 
@@ -28,4 +28,12 @@ urlpatterns = [
     path("support-access", views.SupportAccessView.as_view(), name="support-access"),
     path("support-access/<uuid:pk>/revoke", views.SupportAccessRevokeView.as_view(), name="support-access-revoke"),
     path("audit", views.AuditListView.as_view(), name="audit"),
+    # Dispositivos y sincronización offline-first
+    path("devices/register", sync_views.DeviceRegisterView.as_view(), name="device-register"),
+    path("devices", sync_views.DeviceListView.as_view(), name="devices"),
+    path("devices/<uuid:pk>/revoke", sync_views.DeviceRevokeView.as_view(), name="device-revoke"),
+    path("sync/push", sync_views.SyncPushView.as_view(), name="sync-push"),
+    path("sync/results", sync_views.SyncResultsView.as_view(), name="sync-results"),
+    path("sync/pull", sync_views.SyncPullView.as_view(), name="sync-pull"),
+    path("sync/bootstrap", sync_views.SyncBootstrapView.as_view(), name="sync-bootstrap"),
 ]

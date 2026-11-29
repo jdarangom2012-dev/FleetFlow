@@ -23,6 +23,10 @@ TENANT_TABLES = [
     "licensing_subscription",
     "licensing_subscriptionchange",
     "audit_auditevent",
+    "sync_device",
+    "sync_syncevent",
+    "sync_changelog",
+    "incidents_incident",
 ]
 
 

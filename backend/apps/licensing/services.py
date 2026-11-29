@@ -152,6 +152,13 @@ def save_subscription(sub: Subscription, *, actor, reason: str, request=None) ->
         sub.suspended_at = None
         sub.suspension_reason = ""
     sub.save()
+    was_operative = before is not None and before.status in OPERATIVE_STATUSES
+    if before is not None and not was_operative and sub.status in OPERATIVE_STATUSES:
+        # Reactivación: aplicar los eventos de sincronización retenidos (ADR-016).
+        from apps.sync.tasks import apply_held_events_task
+
+        tenant_id = str(sub.tenant_id)
+        transaction.on_commit(lambda: apply_held_events_task.delay(tenant_id))
     changes = []
     for field, (label, category) in TRACKED_FIELDS.items():
         old = getattr(before, field) if before else None

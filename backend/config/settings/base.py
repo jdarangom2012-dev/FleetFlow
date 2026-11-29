@@ -38,6 +38,8 @@ INSTALLED_APPS = [
     "apps.tenancy",
     "apps.licensing",
     "apps.audit",
+    "apps.sync",
+    "apps.incidents",
     "apps.platform_admin",
     "apps.panel",
     "apps.api",
@@ -158,6 +160,11 @@ SPECTACULAR_SETTINGS = {
 from .jazzmin import JAZZMIN_SETTINGS, JAZZMIN_UI_TWEAKS  # noqa: E402,F401
 
 FF_ENVIRONMENT = env("DJANGO_ENV", default="development")
+
+CELERY_BROKER_URL = env("REDIS_URL", default="redis://127.0.0.1:6380/0")
+CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
+CELERY_TASK_SERIALIZER = "json"
+CELERY_TIMEZONE = "America/Bogota"
 
 LOGGING = {
     "version": 1,
