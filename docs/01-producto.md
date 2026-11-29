@@ -2,6 +2,8 @@
 Versión 0.2 (2026-11-28). Incorpora los requisitos obligatorios de multiempresa, licenciamiento y superadministración de `CLAUDE.md`. Respaldo de v0.1 en `_respaldo/docs-v0.1/`.
 
 ## Objetivo
+Mercado inicial: **Colombia, principalmente Medellín y Valle de Aburrá** (decisión de Juan, 2026-11-29). Idioma español de Colombia, moneda COP, zona horaria America/Bogota.
+
 SaaS colombiano multiempresa para pequeñas flotas de transporte de pasajeros inicialmente; extensible a logística. Controlar servicio, gasto, ubicación y margen. Español es-CO, COP entero, zona America/Bogota configurable; persistir instantes UTC. Android e iOS; panel empresarial web responsive; consola de superadministración de NautilusTech. No es plataforma de despacho público ni rastreo antirrobo certificado.
 
 ## Niveles de acceso

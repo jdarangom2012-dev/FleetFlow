@@ -8,7 +8,9 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
 |---|---|
 | 001–007, 010, 012 | Aceptado como baseline (aprobación del arranque de Sprint 01, 2026-11-29) |
 | 002 (Django 5.2 LTS), 013, 014, 015, 016 | **Aceptado** 2026-11-29 |
-| 008 Mapas, 009 IA, 011 Privacidad | Pendiente (proveedor / revisión jurídica) |
+| 008 Mapas | Reemplazado por ADR-018 |
+| 009 IA, 011 Privacidad | Pendiente (proveedor / revisión jurídica) |
+| 018 Google Maps Platform + abstracción | **Aceptado** 2026-11-29 |
 | 017 Stack obligatorio y versiones | **Aceptado** (exigido por CLAUDE.md) |
 
 ## ADR-001 Monolito modular Django
@@ -46,7 +48,7 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
 - **Decisión**: puntos desde la app (expo-location + task-manager, foreground service en Android) hacia `/tracking/batch`; PostGIS particionado. Traccar solo si se integra hardware GPS dedicado.
 - **Consecuencias**: no se duplica motor; la calidad depende del teléfono (documentado como no antirrobo).
 
-## ADR-008 Mapas
+## ADR-008 Mapas — **reemplazado por ADR-018** (2026-11-29)
 - **Decisión**: MapLibre (web y móvil) con proveedor de tiles comercial a elegir tras cotizar (MapTiler, Stadia, u OpenMapTiles propio). Prohibido usar tiles públicos de OSM en producción.
 - **Estado**: **Pendiente de decisión** (costos).
 
@@ -90,3 +92,40 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
 - **Decisión**: adoptar íntegramente la tabla de stack de `02-arquitectura.md`, con las versiones verificadas en `08-versiones.md`. Lo siguiente queda prohibido sin autorización: sustituir tecnologías, crear microservicios y contratar servicios de pago. Habrá tres ambientes: desarrollo, pruebas y producción. Las pruebas usan pytest + pytest-django (backend), Jest + RNTL (móvil) y Playwright (E2E web).
 - **Consecuencias**: el trabajo con Tailwind en Windows usa el binario standalone mediante django-tailwind-cli, sin Node en producción. Para el CI local se usa el mismo contenedor que en el resto del equipo.
 - **Estado**: Aceptado.
+
+
+## ADR-018 Proveedor cartográfico inicial: Google Maps Platform con capa de abstracción (reemplaza ADR-008)
+- **Fecha**: 2026-11-29 · **Decidió**: Juan (NautilusTech) · **Estado**: **Aceptado**.
+- **Contexto**: había que elegir proveedor de mapas para el piloto en Colombia (Medellín y Valle de Aburrá). `CLAUDE.md` lista MapLibre en el stack, pero Juan autorizó explícitamente Google Maps como proveedor inicial, con ruta de migración a MapLibre y OpenStreetMap.
+- **Decisión**:
+  - **Superficies**:
+    - Panel web: Google Maps JavaScript API, cargada bajo demanda solo en las pantallas de mapa.
+    - Móvil: Google Maps SDK para Android e iOS mediante `react-native-maps` (`PROVIDER_GOOGLE`, config plugin de Expo, development build).
+  - **GPS con infraestructura propia**: Expo Location + TaskManager; PostGIS para historial y geocercas; Channels/WebSockets para tiempo real. **Ninguna actualización de posición genera solicitudes a Google.**
+  - **APIs bajo demanda**: Routes, Places y Geocoding se usan solo por acción explícita del usuario (botón "Calcular ruta", autocompletado al crear una parada), siempre a través del backend y nunca en procesos automáticos.
+  - **Capa de abstracción cartográfica**:
+    - Web: interfaz JS `MapProvider` (crear mapa, marcadores, polilíneas, polígonos, ajustar vista, eventos).
+    - Móvil: componente `FleetMap`, que aísla `react-native-maps`.
+    - Backend: interfaces `Geocoder` y `RouteProvider`, con adaptadores `google` y `null`.
+    - Una implementación MapLibre/OSM se puede agregar sin tocar las pantallas.
+  - **Offline**: no se asume que Google Maps funcione sin internet. La captura GPS, los gastos y los viajes funcionan sin mapa. Sin conexión se muestran la lista de paradas o puntos y el aviso "Mapa no disponible sin conexión".
+  - **Datos de Google en nuestra base**: solo coordenadas y `place_id`, con la limitación de caché de los términos (coordenadas de Geocoding y Routes, máximo 30 días consecutivos). Las coordenadas oficiales de paradas y geocercas las fija el usuario sobre el mapa o vienen del GPS propio. Así, una futura migración a MapLibre no muestra contenido de Google sobre mapas ajenos.
+  - **Control de costos**:
+    - Un proyecto de Google Cloud por ambiente.
+    - Claves restringidas:
+      - web: por referrer HTTP y solo Maps JavaScript API;
+      - Android: por paquete y SHA-1;
+      - iOS: por bundle ID;
+      - backend: por IP y solo Geocoding y Routes.
+    - Cuotas diarias por API.
+    - Alertas de presupuesto al 50, 90 y 100 %.
+    - Métrica propia de solicitudes por servicio y por empresa.
+    - Claves en variables de entorno, nunca en Git.
+  - **Autorización previa**: no se activa la facturación ni se crean claves sin autorización de Juan. Mientras tanto, desarrollo usa el adaptador `null`.
+- **Alternativas**: MapLibre + tiles comerciales (ADR-008 original); MapLibre + tiles OSM propios (requiere infraestructura); Mapbox.
+- **Consecuencias**:
+  - La carga de mapa web tiene costo variable.
+  - El SDK móvil nativo no tiene costo según la documentación actual de Google.
+  - Hay dependencia del proveedor, mitigada por la capa de abstracción.
+  - Antes del piloto hay que revisar los términos para el caso de uso de seguimiento de flota comercial (`09-google-maps-condiciones.md`).
+  - `CLAUDE.md` sigue listando "Mapas: MapLibre"; este ADR registra la autorización de Juan.

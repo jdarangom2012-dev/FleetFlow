@@ -38,7 +38,7 @@ Versiones alineadas con `bundledNativeModules.json` de Expo 58.1.0. Se instalan 
 | @react-native-community/netinfo | 12.0.1 |
 | jest-expo | ~58.0.16 |
 | @testing-library/react-native | 14.1.x |
-| @maplibre/maplibre-react-native | 11.5.x (requiere development build; verificar en Sprint 06) |
+| react-native-maps (Google Maps SDK) | 1.29.x, la que fije `npx expo install` para el SDK 58 (requiere development build) |
 | TypeScript | la que fije la plantilla de Expo 58 (no 7.0 sin validar) |
 
 ## Web
@@ -47,7 +47,7 @@ Versiones alineadas con `bundledNativeModules.json` de Expo 58.1.0. Se instalan 
 |---|---|
 | tailwindcss | 4.3.x mediante el binario standalone que gestiona django-tailwind-cli |
 | htmx.org | 2.0.11, servido como archivo local (sin CDN, por CSP) |
-| maplibre-gl | 6.20.x |
+| @googlemaps/js-api-loader | 2.1.x (`@types/google.maps` 3.67) |
 | @playwright/test | 1.65.x (pruebas E2E del panel y de la consola) |
 
 ## Infraestructura
