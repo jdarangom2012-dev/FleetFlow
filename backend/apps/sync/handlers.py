@@ -109,3 +109,207 @@ class IncidentHandler(EntityHandler):
 
 
 register(IncidentHandler())
+
+
+# ----------------------------------------------------------------- Sprint 03
+
+
+class ServiceHandler(EntityHandler):
+    """Solo lectura para el teléfono: servicios asignados al conductor, con paradas y vehículo."""
+
+    def __init__(self):
+        super().__init__(entity="service", module="CORE", operations=())
+
+    def visible_queryset(self, ctx):
+        from apps.dispatch.models import Service
+
+        return (
+            Service.objects.filter(assignments__status="VIGENTE", assignments__driver__user_id=ctx.user.pk)
+            .exclude(status="BORRADOR")
+            .distinct()
+        )
+
+    def owner_user_id(self, obj):
+        return None
+
+    def is_deleted(self, obj):
+        return False
+
+    def serialize(self, obj) -> dict:
+        from apps.dispatch.services import current_assignment
+
+        a = current_assignment(obj)
+        trip = obj.trips.order_by("-started_at").first()
+        return {
+            "id": str(obj.id),
+            "reference": obj.reference,
+            "customer": obj.customer.name,
+            "scheduled_start": obj.scheduled_start.isoformat(),
+            "scheduled_end": obj.scheduled_end.isoformat(),
+            "passengers_count": obj.passengers_count,
+            "notes": obj.notes,
+            "status": obj.status,
+            "version": obj.version,
+            "vehicle": {"id": str(a.vehicle_id), "plate": a.vehicle.plate, "odometer_km": a.vehicle.odometer_km} if a else None,
+            "driver_id": str(a.driver_id) if a else None,
+            "odometer_start": trip.odometer_start if trip else None,
+            "stops": [
+                {"id": str(s.id), "sequence": s.sequence, "kind": s.kind, "address": s.address, "status": s.status}
+                for s in obj.stops.order_by("sequence")
+            ],
+            "updated_at": obj.updated_at.isoformat(),
+        }
+
+    def apply(self, **kw):  # pragma: no cover - el teléfono no crea servicios
+        raise SyncRejected("invalid_operation", "Los servicios se crean en el panel.")
+
+
+class TransitionPayload(serializers.Serializer):
+    service_id = serializers.UUIDField()
+    to = serializers.ChoiceField(choices=["EN_CAMINO", "RECOGIDO", "FINALIZADO"])
+    occurred_at = serializers.DateTimeField()
+    odometer_km = serializers.IntegerField(min_value=0, max_value=9_999_999, required=False, allow_null=True)
+
+    def validate_occurred_at(self, value):
+        if value > timezone.now() + MAX_FUTURE_SKEW:
+            raise serializers.ValidationError("La fecha está en el futuro. Revisa la hora del teléfono.")
+        return value
+
+
+class ServiceTransitionHandler(EntityHandler):
+    """Avance del servicio registrado sin conexión. El servidor decide con la asignación VIGENTE."""
+
+    def __init__(self):
+        super().__init__(entity="service_transition", module="CORE", operations=("create",))
+
+    def apply(self, *, operation, entity_id, payload, base_version, ctx):
+        from apps.core.errors import BusinessError
+        from apps.dispatch import services as dispatch
+        from apps.dispatch.models import Service
+
+        ser = TransitionPayload(data=payload)
+        if not ser.is_valid():
+            raise SyncRejected("validation_error", "Datos inválidos", _errors(serializers.ValidationError(ser.errors)))
+        data = ser.validated_data
+        service = Service.objects.filter(pk=data["service_id"]).first()
+        if service is None:
+            raise SyncRejected("not_found", "El servicio no existe.")
+        view = ServiceHandler()
+        assignment = dispatch.current_assignment(service)
+        if not assignment or assignment.driver.user_id != ctx.user.pk:
+            # Reasignado mientras el conductor estaba sin señal: el servidor manda y lo local queda para revisión.
+            raise SyncConflict(
+                view.serialize(service), service.version, "El servicio fue reasignado o cancelado mientras estabas sin conexión."
+            )
+        try:
+            dispatch.transition(
+                service,
+                data["to"],
+                actor=ctx.user,
+                actor_roles=ctx.roles,
+                occurred_at=data["occurred_at"],
+                odometer_km=data.get("odometer_km"),
+                source="app",
+            )
+        except BusinessError as exc:
+            if exc.code == "invalid_transition":
+                service.refresh_from_db()
+                raise SyncConflict(view.serialize(service), service.version, str(exc.detail)) from None
+            raise SyncRejected(exc.code, str(exc.detail)) from None
+        service.refresh_from_db()
+        return service
+
+    def record_change(self, ctx, obj, op):
+        """`dispatch.transition` ya registró el cambio del servicio para el pull."""
+
+    def serialize(self, obj) -> dict:
+        return ServiceHandler().serialize(obj)
+
+    def visible_queryset(self, ctx):
+        from apps.dispatch.models import Service
+
+        return Service.objects.none()
+
+    def owner_user_id(self, obj):
+        return None
+
+
+class InspectionItemPayload(serializers.Serializer):
+    code = serializers.CharField(max_length=20)
+    ok = serializers.BooleanField()
+    note = serializers.CharField(max_length=300, required=False, allow_blank=True)
+
+
+class InspectionPayload(serializers.Serializer):
+    vehicle_id = serializers.UUIDField()
+    service_id = serializers.UUIDField(required=False, allow_null=True)
+    performed_at = serializers.DateTimeField()
+    items = InspectionItemPayload(many=True)
+
+
+class InspectionHandler(EntityHandler):
+    def __init__(self):
+        super().__init__(entity="inspection", module="INSPECTIONS", operations=("create",))
+
+    def visible_queryset(self, ctx):
+        from apps.inspections.models import Inspection
+
+        return Inspection.objects.filter(driver__user_id=ctx.user.pk)
+
+    def owner_user_id(self, obj):
+        return obj.driver.user_id
+
+    def is_deleted(self, obj):
+        return False
+
+    def serialize(self, obj) -> dict:
+        return {
+            "id": str(obj.id),
+            "vehicle_id": str(obj.vehicle_id),
+            "service_id": str(obj.service_id) if obj.service_id else None,
+            "performed_at": obj.performed_at.isoformat(),
+            "result": obj.result,
+            "resolved": obj.resolved_at is not None,
+            "version": obj.version,
+            "items": [{"code": i.code, "label": i.label, "ok": i.ok, "critical": i.critical} for i in obj.items.all()],
+        }
+
+    def apply(self, *, operation, entity_id, payload, base_version, ctx):
+        from apps.core.errors import BusinessError
+        from apps.dispatch.models import Service
+        from apps.fleet.models import Driver, Vehicle
+        from apps.inspections import services as inspections
+        from apps.inspections.models import Inspection
+
+        if not can(ctx.roles, "inspection.record"):
+            raise SyncRejected("permission_denied", "Solo el conductor registra inspecciones.")
+        existing = Inspection.objects.filter(pk=entity_id).first()
+        if existing:
+            return existing
+        ser = InspectionPayload(data=payload)
+        if not ser.is_valid():
+            raise SyncRejected("validation_error", "Datos inválidos", _errors(serializers.ValidationError(ser.errors)))
+        data = ser.validated_data
+        driver = Driver.objects.filter(user_id=ctx.user.pk, deleted_at__isnull=True).first()
+        vehicle = Vehicle.objects.filter(pk=data["vehicle_id"], deleted_at__isnull=True).first()
+        if driver is None or vehicle is None:
+            raise SyncRejected("not_found", "Conductor o vehículo no encontrado en la empresa.")
+        service = Service.objects.filter(pk=data.get("service_id")).first() if data.get("service_id") else None
+        try:
+            return inspections.record_inspection(
+                tenant_id=ctx.tenant_id,
+                vehicle=vehicle,
+                driver=driver,
+                items=[dict(i) for i in data["items"]],
+                performed_at=data["performed_at"],
+                service=service,
+                inspection_id=entity_id,
+                actor=ctx.user,
+            )
+        except BusinessError as exc:
+            raise SyncRejected(exc.code, str(exc.detail)) from None
+
+
+register(ServiceHandler())
+register(ServiceTransitionHandler())
+register(InspectionHandler())

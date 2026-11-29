@@ -49,9 +49,11 @@ def current_subscription(tenant_id) -> Subscription | None:
 def vehicles_in_use(tenant_id) -> int:
     """Vehículos que ocupan licencia: no eliminados y en ACTIVO o TALLER.
 
-    La tabla `fleet_vehicle` llega en el Sprint 03; hasta entonces el uso es 0.
+    Es un conteo agregado (sin filas): se calcula en alcance system para que la consola también lo vea.
     """
-    with connection.cursor() as cur:
+    from apps.core import context
+
+    with context.db_context(scope="system"), connection.cursor() as cur:
         cur.execute("SELECT to_regclass('fleet_vehicle') IS NOT NULL")
         if not cur.fetchone()[0]:
             return 0
@@ -111,10 +113,14 @@ def reserve_vehicle_slot(tenant_id, count_fn: Callable[[object], int] | None = N
     """
     if not connection.in_atomic_block:
         raise RuntimeError("reserve_vehicle_slot debe ejecutarse dentro de transaction.atomic()")
-    sub = Subscription.objects.select_for_update().filter(tenant_id=tenant_id).exclude(status=SubscriptionStatus.CANCELLED).first()
+    from apps.core import context
+
+    # La RLS solo permite bloquear (FOR UPDATE) la suscripción en alcance system: la empresa no la puede modificar.
+    with context.db_context(scope="system"):
+        sub = Subscription.objects.select_for_update().filter(tenant_id=tenant_id).exclude(status=SubscriptionStatus.CANCELLED).first()
+        used = (count_fn or vehicles_in_use)(tenant_id) if sub is not None else 0
     if sub is None or effective_status(sub) not in OPERATIVE_STATUSES:
         raise SubscriptionSuspended()
-    used = (count_fn or vehicles_in_use)(tenant_id)
     if used + 1 > sub.max_vehicles:
         raise LicenseLimitReached(
             detail=f"Tu empresa usa {used} de {sub.max_vehicles} licencias. Inactiva un vehículo o solicita más licencias a NautilusTech.",

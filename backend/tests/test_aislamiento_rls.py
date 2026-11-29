@@ -27,6 +27,18 @@ TENANT_TABLES = [
     "sync_syncevent",
     "sync_changelog",
     "incidents_incident",
+    "fleet_costcenter",
+    "fleet_vehicle",
+    "fleet_driver",
+    "fleet_customer",
+    "dispatch_service",
+    "dispatch_stop",
+    "dispatch_assignment",
+    "dispatch_trip",
+    "dispatch_serviceevent",
+    "inspections_inspectiontemplate",
+    "inspections_inspection",
+    "inspections_inspectionitem",
 ]
 
 

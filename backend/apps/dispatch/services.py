@@ -1,0 +1,297 @@
+"""Reglas de servicios: transiciones validadas en el servidor, asignación sin solapes, viajes y odómetro."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from django.db import IntegrityError, transaction
+from django.db.backends.postgresql.psycopg_any import DateTimeTZRange
+from django.utils import timezone
+
+from apps.audit import services as audit
+from apps.audit.models import Category, Scope
+from apps.core.errors import BusinessError
+from apps.fleet.models import Driver, PersonStatus, Vehicle, VehicleStatus
+from apps.sync.models import ChangeLog
+
+from .models import Assignment, AssignmentStatus, Service, ServiceEvent, ServiceStatus, Stop, StopKind, StopStatus, Trip, TripStatus
+
+S = ServiceStatus
+
+# Transiciones permitidas (docs/01-producto.md). ASIGNADO se alcanza solo con `assign()`.
+ALLOWED = {
+    S.DRAFT: {S.SCHEDULED, S.CANCELLED},
+    S.SCHEDULED: {S.CANCELLED},
+    S.ASSIGNED: {S.EN_ROUTE, S.CANCELLED},
+    S.EN_ROUTE: {S.PICKED_UP, S.CANCELLED},
+    S.PICKED_UP: {S.FINISHED, S.CANCELLED},
+    S.FINISHED: set(),
+    S.CANCELLED: set(),
+}
+DRIVER_TRANSITIONS = {S.EN_ROUTE, S.PICKED_UP, S.FINISHED}
+ACTIVE_STATUSES = {S.ASSIGNED, S.EN_ROUTE, S.PICKED_UP}
+
+
+class TransitionError(BusinessError):
+    status_code = 409
+    default_code = "invalid_transition"
+    title = "Esa transición no es válida en el estado actual del servicio."
+
+
+def current_assignment(service: Service) -> Assignment | None:
+    return service.assignments.filter(status=AssignmentStatus.CURRENT).select_related("driver", "vehicle").first()
+
+
+def _log(service: Service, owner_user_ids: set):
+    """Cambio para el pull: un registro por conductor afectado (incluido el reemplazado, que recibe el borrado)."""
+    for uid in owner_user_ids or {None}:
+        ChangeLog.objects.create(
+            tenant_id=service.tenant_id, entity="service", entity_id=service.pk, version=service.version, op="upsert", owner_user_id=uid
+        )
+
+
+def _driver_users(service: Service) -> set:
+    a = current_assignment(service)
+    return {a.driver.user_id} if a and a.driver.user_id else set()
+
+
+def _event(service, from_status, to_status, actor, occurred_at, source, note=""):
+    ServiceEvent.objects.create(
+        tenant_id=service.tenant_id,
+        service=service,
+        from_status=from_status,
+        to_status=to_status,
+        actor=actor,
+        occurred_at=occurred_at,
+        source=source,
+        note=note[:300],
+    )
+
+
+@transaction.atomic
+def create_service(*, tenant_id, actor, stops: list[dict], request=None, **data) -> Service:
+    if not stops:
+        raise BusinessError(status_code=422, code="stops_required", title="Agrega al menos la recogida y el destino.")
+    service = Service.objects.create(tenant_id=tenant_id, created_by=actor, **data)
+    for i, st in enumerate(stops, start=1):
+        Stop.objects.create(
+            tenant_id=tenant_id,
+            service=service,
+            sequence=i,
+            kind=st.get("kind", StopKind.PICKUP if i == 1 else StopKind.DROPOFF),
+            address=st["address"],
+            latitude=st.get("latitude"),
+            longitude=st.get("longitude"),
+        )
+    _event(service, "", service.status, actor, timezone.now(), "panel")
+    audit.record(
+        category=Category.DATA, action="Servicio creado", request=request, actor=actor, tenant_id=tenant_id, scope=Scope.TENANT, obj=service
+    )
+    return service
+
+
+@transaction.atomic
+def assign(service: Service, *, driver: Driver, vehicle: Vehicle, actor, request=None) -> Assignment:
+    service = Service.objects.select_for_update().get(pk=service.pk)
+    if service.status not in (S.SCHEDULED, S.ASSIGNED):
+        raise TransitionError(detail="Solo se asignan servicios programados o ya asignados (reasignación).")
+    if driver.status != PersonStatus.ACTIVE or driver.deleted_at is not None:
+        raise BusinessError(status_code=422, code="driver_inactive", title="El conductor no está activo.")
+    if vehicle.status != VehicleStatus.ACTIVE or vehicle.deleted_at is not None:
+        raise BusinessError(status_code=422, code="vehicle_unavailable", title="El vehículo no está activo (inactivo o en taller).")
+    if service.passengers_count > vehicle.capacity:
+        raise BusinessError(
+            status_code=422, code="capacity_exceeded", title=f"El vehículo tiene capacidad para {vehicle.capacity} pasajeros."
+        )
+    previous = current_assignment(service)
+    previous_users = {previous.driver.user_id} if previous and previous.driver.user_id else set()
+    if previous:
+        previous.status = AssignmentStatus.REPLACED
+        previous.save(update_fields=["status", "updated_at", "version"])
+    try:
+        with transaction.atomic():
+            a = Assignment.objects.create(
+                tenant_id=service.tenant_id,
+                service=service,
+                driver=driver,
+                vehicle=vehicle,
+                period=DateTimeTZRange(service.scheduled_start, service.scheduled_end, "[)"),
+                assigned_by=actor,
+            )
+    except IntegrityError as exc:
+        msg = str(exc)
+        if "assignment_driver_no_overlap" in msg:
+            raise BusinessError(
+                status_code=409, code="driver_overlap", title="El conductor ya tiene otro servicio en ese horario."
+            ) from None
+        if "assignment_vehicle_no_overlap" in msg:
+            raise BusinessError(
+                status_code=409, code="vehicle_overlap", title="El vehículo ya tiene otro servicio en ese horario."
+            ) from None
+        raise
+    from_status = service.status
+    service.status = S.ASSIGNED
+    service.save(update_fields=["status", "updated_at", "version"])
+    _event(service, from_status, S.ASSIGNED, actor, timezone.now(), "panel", note=f"{driver.full_name} · {vehicle.plate}")
+    _log(service, previous_users | ({driver.user_id} if driver.user_id else set()))
+    audit.record(
+        category=Category.DATA,
+        action="Servicio asignado" if not previous else "Servicio reasignado",
+        request=request,
+        actor=actor,
+        tenant_id=service.tenant_id,
+        scope=Scope.TENANT,
+        obj=service,
+        changes={"conductor": driver.full_name, "vehiculo": vehicle.plate},
+    )
+    return a
+
+
+def _open_trip(service: Service) -> Trip | None:
+    return service.trips.filter(status=TripStatus.OPEN).first()
+
+
+@transaction.atomic
+def transition(
+    service: Service,
+    to: str,
+    *,
+    actor,
+    actor_roles: set[str],
+    occurred_at: datetime | None = None,
+    odometer_km: int | None = None,
+    reason: str = "",
+    source: str = "panel",
+    request=None,
+) -> Service:
+    """Aplica una transición validada. Idempotente: pedir el estado actual no cambia nada."""
+    from apps.accounts.permissions import can
+    from apps.inspections.services import has_blocking_inspection
+
+    service = Service.objects.select_for_update().get(pk=service.pk)
+    occurred_at = occurred_at or timezone.now()
+    if service.status == to:
+        return service
+    if to not in ALLOWED.get(service.status, set()):
+        raise TransitionError(detail=f"No se puede pasar de {service.get_status_display()} a {S(to).label}.")
+    assignment = current_assignment(service)
+    is_assigned_driver = bool(assignment and assignment.driver.user_id == actor.pk)
+    manages = can(actor_roles, "services.manage")
+    if to in DRIVER_TRANSITIONS:
+        if not is_assigned_driver and not manages:
+            raise BusinessError(status_code=403, code="not_assigned", title="Solo el conductor asignado registra el avance del servicio.")
+        if not is_assigned_driver and not reason.strip():
+            raise BusinessError(
+                status_code=422, code="reason_required", title="Indica el motivo al registrar el avance en nombre del conductor."
+            )
+    elif to == S.CANCELLED:
+        if not manages:
+            raise BusinessError(status_code=403, code="permission_denied", title="Tu rol no permite cancelar servicios.")
+        if not reason.strip():
+            raise BusinessError(status_code=422, code="reason_required", title="El motivo de cancelación es obligatorio.")
+    elif not manages:
+        raise BusinessError(status_code=403, code="permission_denied", title="Tu rol no permite esta acción.")
+
+    from_status = service.status
+    trip = _open_trip(service)
+    if to == S.SCHEDULED and not service.stops.exists():
+        raise BusinessError(status_code=422, code="stops_required", title="Agrega al menos la recogida y el destino.")
+    if to == S.EN_ROUTE:
+        vehicle = assignment.vehicle
+        if has_blocking_inspection(vehicle):
+            raise BusinessError(
+                status_code=409, code="critical_inspection", title="El vehículo tiene un hallazgo crítico sin resolver. No puede salir."
+            )
+        if not vehicle_has_recent_inspection(vehicle, assignment.driver, occurred_at):
+            raise BusinessError(status_code=409, code="inspection_required", title="Haz la inspección del vehículo antes de salir.")
+        if odometer_km is None:
+            raise BusinessError(status_code=422, code="odometer_required", title="Registra el odómetro inicial.")
+        if odometer_km < vehicle.odometer_km:
+            raise BusinessError(
+                status_code=422,
+                code="odometer_lower",
+                title=f"El odómetro no puede ser menor que la última lectura ({vehicle.odometer_km} km).",
+            )
+        Trip.objects.create(
+            tenant_id=service.tenant_id, service=service, assignment=assignment, started_at=occurred_at, odometer_start=odometer_km
+        )
+    if to == S.PICKED_UP:
+        Stop.objects.filter(service=service, kind=StopKind.PICKUP, status=StopStatus.PENDING).update(
+            status=StopStatus.DONE, completed_at=occurred_at
+        )
+    if to == S.FINISHED or (to == S.CANCELLED and trip is not None):
+        if trip is None:
+            raise TransitionError(detail="No hay un viaje abierto.")
+        if odometer_km is None:
+            raise BusinessError(status_code=422, code="odometer_required", title="Registra el odómetro final.")
+        if odometer_km < trip.odometer_start:
+            raise BusinessError(
+                status_code=422,
+                code="odometer_lower",
+                title=f"El odómetro final debe ser mayor o igual al inicial ({trip.odometer_start} km).",
+            )
+        trip.odometer_end = odometer_km
+        trip.ended_at = occurred_at
+        trip.status = TripStatus.CLOSED
+        trip.save(update_fields=["odometer_end", "ended_at", "status", "updated_at", "version"])
+        vehicle = assignment.vehicle
+        if odometer_km > vehicle.odometer_km:
+            Vehicle.objects.filter(pk=vehicle.pk).update(odometer_km=odometer_km)
+        if to == S.FINISHED:
+            Stop.objects.filter(service=service, status__in=[StopStatus.PENDING, StopStatus.ARRIVED]).update(
+                status=StopStatus.DONE, completed_at=occurred_at
+            )
+    if to == S.CANCELLED:
+        service.cancel_reason = reason.strip()[:300]
+    service.status = to
+    service.save(update_fields=["status", "cancel_reason", "updated_at", "version"])
+    _event(service, from_status, to, actor, occurred_at, source, note=reason)
+    _log(service, _driver_users(service))
+    audit.record(
+        category=Category.DATA,
+        action=f"Servicio: {S(from_status).label} → {S(to).label}",
+        request=request,
+        actor=actor,
+        tenant_id=service.tenant_id,
+        scope=Scope.TENANT,
+        obj=service,
+        changes={"odometro": odometer_km} if odometer_km is not None else {},
+        reason=reason,
+    )
+    return service
+
+
+def vehicle_has_recent_inspection(vehicle, driver, at) -> bool:
+    """Inspección del mismo vehículo y conductor en las 12 horas previas (configurable más adelante)."""
+    from datetime import timedelta
+
+    from apps.inspections.models import Inspection
+
+    return Inspection.objects.filter(
+        vehicle=vehicle, driver=driver, performed_at__gte=at - timedelta(hours=12), performed_at__lte=at + timedelta(hours=1)
+    ).exists()
+
+
+@transaction.atomic
+def correct_odometer(trip: Trip, *, odometer_start: int, odometer_end: int | None, actor, reason: str, request=None) -> Trip:
+    if not reason.strip():
+        raise BusinessError(status_code=422, code="reason_required", title="La corrección de odómetro exige motivo.")
+    if odometer_end is not None and odometer_end < odometer_start:
+        raise BusinessError(status_code=422, code="odometer_lower", title="El odómetro final debe ser mayor o igual al inicial.")
+    before = {"inicio": trip.odometer_start, "fin": trip.odometer_end}
+    trip.odometer_start, trip.odometer_end = odometer_start, odometer_end
+    if trip.status == TripStatus.CLOSED:
+        trip.status = TripStatus.CORRECTED
+    trip.save()
+    audit.record(
+        category=Category.DATA,
+        action="Corrección de odómetro",
+        request=request,
+        actor=actor,
+        tenant_id=trip.tenant_id,
+        scope=Scope.TENANT,
+        obj=trip,
+        changes={"anterior": before, "nuevo": {"inicio": odometer_start, "fin": odometer_end}},
+        reason=reason,
+    )
+    return trip

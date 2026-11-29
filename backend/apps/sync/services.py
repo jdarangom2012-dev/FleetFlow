@@ -71,6 +71,10 @@ def _result(event_id, status, **extra) -> dict:
 
 
 def _record_change(ctx: SyncContext, handler, obj, op: str):
+    custom = getattr(handler, "record_change", None)
+    if custom is not None:
+        custom(ctx, obj, op)  # p. ej. una transición registra el cambio del servicio, no del evento
+        return
     ChangeLog.objects.create(
         tenant_id=ctx.tenant_id,
         entity=handler.entity,

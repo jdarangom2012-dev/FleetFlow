@@ -28,6 +28,19 @@ MATRIX: dict[str, set[str]] = {
     "sync.use": {R.OWNER, R.ADMIN, R.DISPATCHER, R.FINANCE, R.DRIVER, R.AUDITOR},
     "devices.view": {R.OWNER, R.ADMIN, R.AUDITOR},
     "devices.revoke": {R.OWNER, R.ADMIN},
+    # Flota (Sprint 03): matriz RBAC "Vehículos", "Conductores", "Clientes, centros de costo"
+    "fleet.view": {R.OWNER, R.ADMIN, R.DISPATCHER, R.FINANCE, R.AUDITOR},
+    "vehicles.manage": {R.OWNER, R.ADMIN},  # alta/reactivación consumen licencia
+    "drivers.manage": {R.OWNER, R.ADMIN},
+    "customers.manage": {R.OWNER, R.ADMIN},
+    # Servicios
+    "services.view": {R.OWNER, R.ADMIN, R.DISPATCHER, R.AUDITOR},
+    "services.manage": {R.OWNER, R.ADMIN, R.DISPATCHER},  # crear, programar, asignar, cancelar
+    "trip.correct_odometer": {R.OWNER, R.ADMIN},
+    # Inspecciones
+    "inspection.record": {R.DRIVER},
+    "inspection.view": {R.OWNER, R.ADMIN, R.DISPATCHER, R.AUDITOR},
+    "inspection.resolve": {R.OWNER, R.ADMIN},
 }
 # El Administrador no puede asignar ni quitar el rol Dueño (nota 3 de la matriz).
 OWNER_ONLY_ROLES = {R.OWNER}

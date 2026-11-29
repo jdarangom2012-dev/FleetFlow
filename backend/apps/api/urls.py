@@ -1,7 +1,7 @@
 from django.urls import path
 from drf_spectacular.views import SpectacularAPIView
 
-from . import auth_views, sync_views, views
+from . import auth_views, fleet_views, sync_views, views
 
 app_name = "api"
 
@@ -28,6 +28,16 @@ urlpatterns = [
     path("support-access", views.SupportAccessView.as_view(), name="support-access"),
     path("support-access/<uuid:pk>/revoke", views.SupportAccessRevokeView.as_view(), name="support-access-revoke"),
     path("audit", views.AuditListView.as_view(), name="audit"),
+    # Flota, servicios e inspecciones (Sprint 03)
+    path("vehicles", fleet_views.VehicleListView.as_view(), name="vehicles"),
+    path("vehicles/license-usage", fleet_views.LicenseUsageView.as_view(), name="license-usage"),
+    path("vehicles/<uuid:pk>/status", fleet_views.VehicleStatusView.as_view(), name="vehicle-status"),
+    path("drivers", fleet_views.DriverListView.as_view(), name="drivers"),
+    path("customers", fleet_views.CustomerListView.as_view(), name="customers"),
+    path("services", fleet_views.ServiceListView.as_view(), name="services"),
+    path("services/<uuid:pk>/assign", fleet_views.ServiceAssignView.as_view(), name="service-assign"),
+    path("services/<uuid:pk>/transition", fleet_views.ServiceTransitionView.as_view(), name="service-transition"),
+    path("inspections/<uuid:pk>/resolve", fleet_views.InspectionResolveView.as_view(), name="inspection-resolve"),
     # Dispositivos y sincronización offline-first
     path("devices/register", sync_views.DeviceRegisterView.as_view(), name="device-register"),
     path("devices", sync_views.DeviceListView.as_view(), name="devices"),
