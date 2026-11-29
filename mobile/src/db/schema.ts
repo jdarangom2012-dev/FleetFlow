@@ -1,0 +1,62 @@
+import type { SqlDb } from "./types";
+
+/**
+ * Esquema local. Una base por (usuario, empresa): cambiar de empresa nunca mezcla datos.
+ * Los tokens NO se guardan aquí (van en SecureStore).
+ */
+const MIGRATIONS: string[] = [
+  `CREATE TABLE incidents (
+     id TEXT PRIMARY KEY,
+     type TEXT NOT NULL,
+     severity TEXT NOT NULL,
+     description TEXT NOT NULL,
+     occurred_at TEXT NOT NULL,
+     latitude TEXT,
+     longitude TEXT,
+     status TEXT NOT NULL DEFAULT 'ABIERTA',
+     reported_by TEXT,
+     server_version INTEGER,           -- última versión confirmada por el servidor
+     local_state TEXT NOT NULL,        -- synced | pending | conflict
+     deleted INTEGER NOT NULL DEFAULT 0,
+     updated_at TEXT NOT NULL
+   );`,
+  `CREATE TABLE outbox (
+     event_id TEXT PRIMARY KEY,
+     seq INTEGER NOT NULL,             -- orden de creación (dependencias)
+     entity TEXT NOT NULL,
+     entity_id TEXT NOT NULL,
+     operation TEXT NOT NULL,
+     base_version INTEGER,
+     schema_version INTEGER NOT NULL DEFAULT 1,
+     occurred_at TEXT NOT NULL,
+     payload TEXT NOT NULL,
+     status TEXT NOT NULL,             -- pending | sending | acked | held | retry | conflict | dead_letter
+     attempts INTEGER NOT NULL DEFAULT 0,
+     next_attempt_at TEXT,
+     last_error TEXT,
+     result TEXT,
+     created_at TEXT NOT NULL
+   );`,
+  `CREATE INDEX outbox_status_seq ON outbox(status, seq);`,
+  `CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+];
+
+export function migrate(db: SqlDb): void {
+  db.exec("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)");
+  const row = db.get<{ version: number }>("SELECT version FROM schema_version");
+  const current = row?.version ?? 0;
+  if (current >= MIGRATIONS.length) return;
+  db.transaction(() => {
+    for (let i = current; i < MIGRATIONS.length; i++) db.exec(MIGRATIONS[i]);
+    db.run("DELETE FROM schema_version");
+    db.run("INSERT INTO schema_version (version) VALUES (?)", [MIGRATIONS.length]);
+  });
+}
+
+export function getState(db: SqlDb, key: string): string | undefined {
+  return db.get<{ value: string }>("SELECT value FROM sync_state WHERE key = ?", [key])?.value;
+}
+
+export function setState(db: SqlDb, key: string, value: string): void {
+  db.run("INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [key, value]);
+}
