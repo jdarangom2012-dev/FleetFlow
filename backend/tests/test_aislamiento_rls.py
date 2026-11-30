@@ -61,6 +61,11 @@ TENANT_TABLES = [
     "tracking_geofencestate",
     "tracking_geofenceevent",
     "tracking_speedalert",
+    "documents_document",
+    "maintenance_maintenanceplan",
+    "maintenance_maintenanceorder",
+    "incidents_incidentupdate",
+    "incidents_incidentphoto",
 ]
 
 

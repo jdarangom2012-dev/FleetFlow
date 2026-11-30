@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 
 from apps.core.ids import uuid7
@@ -64,6 +64,13 @@ class TenantSettings(models.Model):
     finance_margin_for_admin = models.BooleanField("el Administrador ve el margen", default=False)
     cost_allocation_method = models.CharField(
         "reparto de gastos del vehículo", max_length=10, choices=CostAllocation.choices, default=CostAllocation.KM
+    )
+    emergency_name = models.CharField("contacto de emergencia", max_length=80, blank=True)
+    emergency_phone = models.CharField(
+        "teléfono de emergencia",
+        max_length=20,
+        blank=True,
+        validators=[RegexValidator(r"^\+?[0-9 ]{3,19}$", "Escribe solo números, espacios y un + inicial.")],
     )
     speed_limit_kmh = models.PositiveSmallIntegerField(
         "límite de velocidad (km/h)", null=True, blank=True, default=80, validators=[MinValueValidator(5), MaxValueValidator(200)]

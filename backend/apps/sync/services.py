@@ -260,8 +260,14 @@ def entitlements_payload(tenant_id) -> dict | None:
     ent = licensing.entitlements(tenant_id)
     if ent is None:
         return None
-    gps = TenantSettings.objects.filter(tenant_id=tenant_id).values_list("gps_moving_seconds", "gps_stopped_seconds").first()
-    return {**ent.as_dict(), **({"gps": {"moving_seconds": gps[0], "stopped_seconds": gps[1]}} if gps else {})}
+    cfg = TenantSettings.objects.filter(tenant_id=tenant_id).first()
+    extra = {}
+    if cfg:
+        extra["gps"] = {"moving_seconds": cfg.gps_moving_seconds, "stopped_seconds": cfg.gps_stopped_seconds}
+        extra["doc_alert_days"] = cfg.doc_alert_days
+        if cfg.emergency_phone:
+            extra["emergency"] = {"name": cfg.emergency_name or "Contacto de emergencia", "phone": cfg.emergency_phone}
+    return {**ent.as_dict(), **extra}
 
 
 def pull(ctx: SyncContext, cursor: str | None, limit: int = MAX_PULL) -> dict:

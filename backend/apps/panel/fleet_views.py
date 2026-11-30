@@ -12,6 +12,7 @@ from apps.accounts.permissions import can
 from apps.core.errors import BusinessError
 from apps.dispatch import services as dispatch
 from apps.dispatch.models import Service, ServiceStatus
+from apps.documents.services import warnings_for
 from apps.fleet import services as fleet
 from apps.fleet.models import Customer, Driver, Vehicle, VehicleStatus, VehicleType
 from apps.inspections import services as inspections
@@ -352,6 +353,9 @@ def service_detail(request, pk):
                 vehicle = get_object_or_404(Vehicle, pk=request.POST.get("vehicle"), deleted_at__isnull=True)
                 dispatch.assign(service, driver=driver, vehicle=vehicle, actor=request.user, request=request)
                 messages.success(request, f"Asignado a {driver.full_name} con {vehicle.plate}.")
+                on = timezone.localtime(service.scheduled_start).date()
+                for w in warnings_for(request.tenant_id, vehicle=vehicle, driver=driver, on=on):
+                    messages.warning(request, f"Revisa antes de salir. {w}")
             elif action == "cancel":
                 odo = request.POST.get("odometer_km")
                 dispatch.transition(

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import finance_views, fleet_views, map_views, report_views, views
+from . import care_views, finance_views, fleet_views, map_views, report_views, views
 
 app_name = "panel"
 
@@ -24,6 +24,13 @@ urlpatterns = [
     path("servicios/", fleet_views.services_list, name="services"),
     path("servicios/<uuid:pk>/", fleet_views.service_detail, name="service-detail"),
     path("inspecciones/", fleet_views.inspections_list, name="inspections"),
+    path("documentos/", care_views.documents, name="documents"),
+    path("documentos/<uuid:pk>/archivo/", care_views.document_file, name="document-file"),
+    path("mantenimiento/", care_views.maintenance, name="maintenance"),
+    path("mantenimiento/ordenes/<uuid:pk>/", care_views.maintenance_order, name="maintenance-order"),
+    path("incidentes/", care_views.incidents, name="incidents"),
+    path("incidentes/<uuid:pk>/", care_views.incident_detail, name="incident-detail"),
+    path("incidentes/fotos/<uuid:pk>/", care_views.incident_photo, name="incident-photo"),
     path("gastos/", finance_views.expenses_list, name="expenses"),
     path("gastos/comprobantes/<uuid:pk>/", finance_views.attachment_view, name="attachment"),
     path("anticipos/", finance_views.advances, name="advances"),

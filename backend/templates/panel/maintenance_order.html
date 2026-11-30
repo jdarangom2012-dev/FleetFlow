@@ -1,0 +1,22 @@
+{% extends "panel/base.html" %}
+{% load ff %}
+{% block title %}Orden de mantenimiento{% endblock %}
+{% block content %}
+<p class="mb-2"><a class="text-primary underline" href="{% url 'panel:maintenance' %}">← Mantenimiento</a></p>
+<h1 class="mb-4 text-2xl font-semibold">{{ o.vehicle.plate }} · {{ o.title }}</h1>
+<div class="grid gap-4 lg:grid-cols-[1fr_22rem]">
+<section class="ff-card self-start"><dl class="grid gap-3 text-sm sm:grid-cols-2">
+<div><dt class="text-muted">Estado</dt><dd class="font-semibold">{{ o.get_status_display }}</dd></div><div><dt class="text-muted">Tipo</dt><dd>{{ o.get_kind_display }}</dd></div>
+<div><dt class="text-muted">Vehículo</dt><dd>{{ o.vehicle.get_status_display }} · {{ o.vehicle.odometer_km|km }}</dd></div><div><dt class="text-muted">Taller</dt><dd>{{ o.workshop|default:"—" }}</dd></div>
+<div><dt class="text-muted">Fecha programada</dt><dd>{{ o.due_date|date:"d/m/Y"|default:"—" }}</dd></div><div><dt class="text-muted">Inicio</dt><dd>{{ o.started_at|date:"d/m/Y H:i"|default:"—" }}</dd></div>
+<div><dt class="text-muted">Cierre</dt><dd>{{ o.closed_at|date:"d/m/Y H:i"|default:"—" }}</dd></div><div><dt class="text-muted">Odómetro al cerrar</dt><dd>{% if o.odometer_km != None %}{{ o.odometer_km|km }}{% else %}—{% endif %}</dd></div>
+{% if show_costs %}<div><dt class="text-muted">Costo</dt><dd>{% if o.cost_cop != None %}{{ o.cost_cop|cop }}{% else %}—{% endif %}</dd></div>{% endif %}
+{% if o.incident_id %}<div><dt class="text-muted">Incidente</dt><dd><a class="text-primary underline" href="{% url 'panel:incident-detail' o.incident_id %}">Ver incidente</a></dd></div>{% endif %}
+</dl>{% if o.notes %}<p class="mt-3">{{ o.notes }}</p>{% endif %}{% if o.cancel_reason %}<p class="mt-3">Motivo de cancelación: {{ o.cancel_reason }}</p>{% endif %}</section>
+{% if can_manage and is_open %}<div class="space-y-4">
+{% if planned %}<section class="ff-card"><h2 class="mb-2 font-semibold">Iniciar</h2><p class="mb-3 text-sm text-muted">{% if o.vehicle_unavailable %}El vehículo pasará a «En taller» hasta cerrar la orden.{% else %}El vehículo sigue disponible.{% endif %}</p><form method="post">{% csrf_token %}<button name="action" value="start" class="ff-btn-primary w-full">Iniciar orden</button></form></section>{% endif %}
+<section class="ff-card"><h2 class="mb-3 font-semibold">Cerrar</h2><form method="post" novalidate>{% csrf_token %}<input type="hidden" name="action" value="close">{% for field in form %}{% include "panel/partials/field.html" %}{% endfor %}<button class="ff-btn-primary w-full">Cerrar orden</button></form></section>
+<section class="ff-card"><h2 class="mb-2 font-semibold">Cancelar</h2><form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel"><label class="block text-sm font-semibold" for="cr">Motivo *</label><input id="cr" name="reason" class="ff-input mb-2" required maxlength="300"><button class="ff-btn-secondary w-full">Cancelar orden</button></form></section>
+</div>{% endif %}
+</div>
+{% endblock %}

@@ -49,6 +49,8 @@ INSTALLED_APPS = [
     "apps.tracking",
     "apps.sync",
     "apps.incidents",
+    "apps.documents",
+    "apps.maintenance",
     "apps.platform_admin",
     "apps.panel",
     "apps.api",

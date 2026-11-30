@@ -1,0 +1,16 @@
+{% extends "panel/base.html" %}
+{% block title %}Incidente{% endblock %}
+{% block content %}
+<p class="mb-2"><a class="text-primary underline" href="{% url 'panel:incidents' %}">← Incidentes</a></p>
+<h1 class="mb-4 text-2xl font-semibold">{{ i.get_type_display }}{% if i.vehicle %} · {{ i.vehicle.plate }}{% endif %}</h1>
+<div class="grid gap-4 lg:grid-cols-[1fr_22rem]">
+<div>
+<section class="ff-card"><p class="whitespace-pre-line">{{ i.description }}</p><p class="mt-3 text-sm text-muted">{{ i.get_severity_display }} · {{ i.get_status_display }} · {{ i.occurred_at|date:"d/m/Y H:i" }} · {{ i.reported_by.full_name }}{% if i.service %} · <a class="text-primary underline" href="{% url 'panel:service-detail' i.service_id %}">Servicio</a>{% endif %}</p></section>
+{% if photos %}<section class="ff-card mt-4"><h2 class="mb-2 font-semibold">Fotos</h2><div class="flex flex-wrap gap-3">{% for p in photos %}<a href="{% url 'panel:incident-photo' p.pk %}" target="_blank" rel="noopener"><img src="{% url 'panel:incident-photo' p.pk %}" alt="Foto {{ forloop.counter }} del incidente" class="h-40 rounded-lg border border-divider" loading="lazy"></a>{% endfor %}</div></section>{% endif %}
+<section class="ff-card mt-4"><h2 class="mb-2 font-semibold">Seguimiento</h2>{% if updates %}<ol class="divide-y divide-divider text-sm">{% for u in updates %}<li class="py-2"><strong>{{ u.created_at|date:"d/m H:i" }} · {{ u.author.full_name }}</strong>{% if u.from_status != u.to_status %} · {{ u.get_from_status_display }} → {{ u.get_to_status_display }}{% endif %}<br>{{ u.note }}</li>{% endfor %}</ol>{% else %}<p class="text-muted">Aún no hay gestión.</p>{% endif %}
+{% for o in orders %}<p class="mt-2 text-sm"><a class="text-primary underline" href="{% url 'panel:maintenance-order' o.pk %}">Orden: {{ o.title }}</a> · {{ o.get_status_display }}</p>{% endfor %}</section>
+</div>
+{% if can_manage %}<div class="space-y-4 self-start"><section class="ff-card"><h2 class="mb-3 font-semibold">Gestionar</h2><form method="post">{% csrf_token %}<label class="block text-sm font-semibold" for="nt">Qué se hizo *</label><textarea id="nt" name="note" class="ff-input mb-3" rows="3" required maxlength="500"></textarea><label class="block text-sm font-semibold" for="to">Estado</label><select id="to" name="to" class="ff-input mb-3"><option value="">Sin cambio</option>{% for v, l in next_states %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select><button class="ff-btn-primary w-full">Guardar</button></form></section>
+{% if can_order %}<section class="ff-card"><form method="post">{% csrf_token %}<button name="action" value="order" class="ff-btn-secondary w-full">Crear orden de mantenimiento</button></form></section>{% endif %}</div>{% endif %}
+</div>
+{% endblock %}

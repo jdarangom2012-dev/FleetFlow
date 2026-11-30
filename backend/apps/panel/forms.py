@@ -107,6 +107,30 @@ class SupportGrantForm(forms.Form):
 
 
 class TenantSettingsForm(forms.ModelForm):
+    alert_days = forms.CharField(
+        label="Días de aviso de documentos",
+        help_text="Separados por coma, de 1 a 365. Ejemplo: 30, 15, 7.",
+        max_length=40,
+        widget=forms.TextInput(attrs={"class": INPUT}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["alert_days"].initial = ", ".join(str(d) for d in self.instance.doc_alert_days or [])
+
+    def clean_alert_days(self):
+        try:
+            days = sorted({int(x) for x in self.cleaned_data["alert_days"].split(",") if x.strip()}, reverse=True)
+        except ValueError:
+            days = []
+        if not days or len(days) > 6 or days[-1] < 1 or days[0] > 365:
+            raise forms.ValidationError("Escribe hasta seis números de 1 a 365, separados por coma.")
+        return days
+
+    def save(self, commit=True):
+        self.instance.doc_alert_days = self.cleaned_data["alert_days"]
+        return super().save(commit)
+
     class Meta:
         model = TenantSettings
         fields = [
@@ -118,8 +142,12 @@ class TenantSettingsForm(forms.ModelForm):
             "cost_allocation_method",
             "speed_limit_kmh",
             "gps_retention_days",
+            "emergency_name",
+            "emergency_phone",
         ]
         help_texts = {
+            "emergency_name": "Quién atiende. Ejemplo: Coordinación 24 horas.",
+            "emergency_phone": "La app muestra un botón para llamar. No garantiza despacho ni reemplaza la línea 123.",
             "gps_moving_seconds": "Cada cuánto se guarda la posición con el vehículo en movimiento. Propuesta: 30 s.",
             "gps_stopped_seconds": "Cada cuánto se guarda la posición con el vehículo detenido. Propuesta: 120 s.",
             "offline_login_hours": "Horas que alguien puede entrar sin conexión tras su último inicio en línea. Propuesta: 72 h.",
@@ -133,3 +161,4 @@ class TenantSettingsForm(forms.ModelForm):
             f: forms.NumberInput(attrs={"class": INPUT})
             for f in ["gps_moving_seconds", "gps_stopped_seconds", "offline_login_hours", "speed_limit_kmh", "gps_retention_days"]
         }
+        widgets |= {f: forms.TextInput(attrs={"class": INPUT}) for f in ["emergency_name", "emergency_phone"]}

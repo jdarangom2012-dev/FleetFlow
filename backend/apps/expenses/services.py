@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import hashlib
-import uuid
 from datetime import date, datetime, timedelta
 
-from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import IntegrityError, transaction
 from django.db.models import Sum
@@ -14,6 +11,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.audit.models import Category, Scope
+from apps.core import files
 from apps.core.errors import BusinessError
 from apps.tenancy.models import TenantSettings
 
@@ -267,38 +265,18 @@ def void(expense: Expense, *, actor, reason: str, replacement: dict | None = Non
 
 # ------------------------------------------------------------ comprobantes
 
-MAGIC = [(b"\xff\xd8\xff", "image/jpeg", "jpg"), (b"\x89PNG\r\n\x1a\n", "image/png", "png"), (b"%PDF-", "application/pdf", "pdf")]
-
-
-def sniff(data: bytes) -> tuple[str, str] | None:
-    for sig, mime, ext in MAGIC:
-        if data.startswith(sig):
-            return mime, ext
-    return None
-
 
 @transaction.atomic
 def store_attachment(
     *, expense: Expense, data: bytes, declared_sha256: str, actor, attachment_id=None, max_bytes: int, request=None
 ) -> Attachment:
-    if not data:
-        raise BusinessError(status_code=422, code="empty_file", title="El archivo está vacío.")
-    if len(data) > max_bytes:
-        raise BusinessError(status_code=413, code="file_too_large", title=f"El comprobante supera {max_bytes // (1024 * 1024)} MB.")
-    kind = sniff(data)
-    if kind is None:
-        raise BusinessError(status_code=415, code="unsupported_file", title="Solo se aceptan fotos JPEG o PNG y archivos PDF.")
-    digest = hashlib.sha256(data).hexdigest()
-    if declared_sha256 and declared_sha256.lower() != digest:
-        raise BusinessError(status_code=422, code="checksum_mismatch", title="El archivo llegó incompleto o dañado. La app lo reintentará.")
+    digest, mime, ext = files.check(data, max_bytes=max_bytes, declared_sha256=declared_sha256)
     existing = Attachment.objects.filter(expense=expense, sha256=digest).first() or (
         Attachment.objects.filter(pk=attachment_id).first() if attachment_id else None
     )
     if existing:
         return existing  # reintento idempotente
-    mime, ext = kind
-    key = f"tenants/{expense.tenant_id}/expenses/{expense.id}/{uuid.uuid4().hex}.{ext}"
-    saved_key = default_storage.save(key, ContentFile(data))
+    saved_key = files.save(expense.tenant_id, f"expenses/{expense.id}", data, ext)
     kwargs = {"id": attachment_id} if attachment_id else {}
     try:
         att = Attachment.objects.create(

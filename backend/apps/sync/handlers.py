@@ -23,6 +23,7 @@ class IncidentPayload(serializers.Serializer):
     occurred_at = serializers.DateTimeField()
     latitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-90, max_value=90, required=False, allow_null=True)
     longitude = serializers.DecimalField(max_digits=9, decimal_places=6, min_value=-180, max_value=180, required=False, allow_null=True)
+    service_id = serializers.UUIDField(required=False, allow_null=True)
 
     def validate_occurred_at(self, value):
         if value > timezone.now() + MAX_FUTURE_SKEW:
@@ -57,6 +58,7 @@ class IncidentHandler(EntityHandler):
             "occurred_at": obj.occurred_at.isoformat(),
             "latitude": str(obj.latitude) if obj.latitude is not None else None,
             "longitude": str(obj.longitude) if obj.longitude is not None else None,
+            "service_id": str(obj.service_id) if obj.service_id else None,
             "status": obj.status,
             "reported_by": str(obj.reported_by_id),
             "version": obj.version,
@@ -72,6 +74,21 @@ class IncidentHandler(EntityHandler):
     def owner_user_id(self, obj):
         return obj.reported_by_id
 
+    @staticmethod
+    def _service(service_id, ctx):
+        """Solo un servicio que fue del propio conductor. Si no lo es, la novedad se guarda sin vínculo: no se pierde."""
+        if not service_id:
+            return None, None
+        from apps.dispatch.models import Assignment
+
+        a = (
+            Assignment.objects.filter(service_id=service_id, driver__user_id=ctx.user.pk)
+            .select_related("service", "vehicle")
+            .order_by("-created_at")
+            .first()
+        )
+        return (a.service, a.vehicle) if a else (None, None)
+
     def apply(self, *, operation, entity_id, payload, base_version, ctx):
         if not can(ctx.roles, "incident.report"):
             raise SyncRejected("permission_denied", "Tu rol no permite reportar novedades.")
@@ -85,7 +102,9 @@ class IncidentHandler(EntityHandler):
             ser = IncidentPayload(data=payload)
             if not ser.is_valid():
                 raise SyncRejected("validation_error", "Datos inválidos", _errors(serializers.ValidationError(ser.errors)))
-            return Incident.objects.create(id=entity_id, reported_by=ctx.user, **ser.validated_data)
+            data = dict(ser.validated_data)
+            service, vehicle = self._service(data.pop("service_id", None), ctx)
+            return Incident.objects.create(id=entity_id, reported_by=ctx.user, service=service, vehicle=vehicle, **data)
         if obj is None or obj.deleted_at is not None:
             raise SyncRejected("not_found", "El registro no existe o fue eliminado.")
         if obj.reported_by_id != ctx.user.pk and not can(ctx.roles, "incident.view_all"):
@@ -99,7 +118,8 @@ class IncidentHandler(EntityHandler):
             if not ser.is_valid():
                 raise SyncRejected("validation_error", "Datos inválidos", _errors(serializers.ValidationError(ser.errors)))
             for k, v in ser.validated_data.items():
-                setattr(obj, k, v)
+                if k != "service_id":  # el servicio no cambia después de reportar
+                    setattr(obj, k, v)
             obj.save()
             return obj
         if operation == "delete":
@@ -110,6 +130,48 @@ class IncidentHandler(EntityHandler):
 
 
 register(IncidentHandler())
+
+
+def _docs(vehicle) -> list[dict]:
+    from apps.documents.models import Document
+
+    return [
+        {"label": d.label, "expires_at": d.expires_at.isoformat()}
+        for d in Document.objects.filter(vehicle=vehicle, status="VIGENTE").order_by("expires_at")
+    ]
+
+
+class DocumentHandler(EntityHandler):
+    """Solo lectura: los documentos del propio conductor. Los del vehículo llegan con su servicio."""
+
+    def __init__(self):
+        super().__init__(entity="document", module="DOCUMENTS", operations=())
+
+    def visible_queryset(self, ctx):
+        from apps.documents.models import Document
+
+        return Document.objects.filter(driver__user_id=ctx.user.pk, status="VIGENTE")
+
+    def owner_user_id(self, obj):
+        return obj.driver.user_id
+
+    def is_deleted(self, obj):
+        return False
+
+    def serialize(self, obj) -> dict:
+        return {
+            "id": str(obj.id),
+            "label": obj.label,
+            "number": obj.number,
+            "expires_at": obj.expires_at.isoformat(),
+            "version": obj.version,
+        }
+
+    def apply(self, **kw):  # pragma: no cover - solo lectura
+        raise SyncRejected("invalid_operation", "Los documentos se registran en el panel.")
+
+
+register(DocumentHandler())
 
 
 # ----------------------------------------------------------------- Sprint 03
@@ -151,7 +213,14 @@ class ServiceHandler(EntityHandler):
             "notes": obj.notes,
             "status": obj.status,
             "version": obj.version,
-            "vehicle": {"id": str(a.vehicle_id), "plate": a.vehicle.plate, "odometer_km": a.vehicle.odometer_km} if a else None,
+            "vehicle": {
+                "id": str(a.vehicle_id),
+                "plate": a.vehicle.plate,
+                "odometer_km": a.vehicle.odometer_km,
+                "documents": _docs(a.vehicle),
+            }
+            if a
+            else None,
             "driver_id": str(a.driver_id) if a else None,
             "odometer_start": trip.odometer_start if trip else None,
             "stops": [

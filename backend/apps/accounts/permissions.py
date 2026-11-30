@@ -25,6 +25,13 @@ MATRIX: dict[str, set[str]] = {
     # Novedades (matriz: reportar OW/AD/DI/CO; gestionar y ver todas OW/AD/DI, Auditor solo ver)
     "incident.report": {R.OWNER, R.ADMIN, R.DISPATCHER, R.DRIVER},
     "incident.view_all": {R.OWNER, R.ADMIN, R.DISPATCHER, R.AUDITOR},
+    "incident.manage": {R.OWNER, R.ADMIN, R.DISPATCHER},
+    # Documentos y mantenimiento (Sprint 08)
+    "documents.view": {R.OWNER, R.ADMIN, R.DISPATCHER, R.AUDITOR},
+    "documents.manage": {R.OWNER, R.ADMIN},
+    "maintenance.view": {R.OWNER, R.ADMIN, R.DISPATCHER, R.FINANCE, R.AUDITOR},
+    "maintenance.costs": {R.OWNER, R.ADMIN, R.FINANCE, R.AUDITOR},
+    "maintenance.manage": {R.OWNER, R.ADMIN},
     # Dispositivos y sincronización
     "sync.use": {R.OWNER, R.ADMIN, R.DISPATCHER, R.FINANCE, R.DRIVER, R.AUDITOR},
     "devices.view": {R.OWNER, R.ADMIN, R.AUDITOR},
