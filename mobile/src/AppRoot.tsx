@@ -14,10 +14,12 @@ import { LoginScreen, MfaScreen, TenantSelect } from "./features/auth/screens";
 import { captureReceipt } from "./features/expenses/receipts";
 import { receiptsNeedingAttention } from "./features/expenses/repository";
 import { ExpenseForm, ExpensesScreen } from "./features/expenses/screens";
+import { alertDays, docState, emergencyContact, listDocuments } from "./features/documents/repository";
+import { DocumentsScreen, EmergencyCard } from "./features/documents/screens";
 import { HomeScreen, MoreScreen } from "./features/home/screens";
 import { IncidentForm } from "./features/incidents/IncidentForm";
 import { IncidentList } from "./features/incidents/IncidentList";
-import { listIncidents } from "./features/incidents/repository";
+import { listIncidents, photoProblems } from "./features/incidents/repository";
 import { InspectionForm, ServiceDetail, ServicesList } from "./features/services/screens";
 import { hasModule } from "./features/entitlements";
 import { permissionState, requestPermission, setTrackingDb, startTracking, stopTracking } from "./features/tracking/native";
@@ -33,7 +35,7 @@ import { useTheme } from "./ui/theme";
 type Tenant = { tenant_id: string; name: string; roles: string[]; entitlements: Entitlements | null };
 type Stage = "boot" | "login" | "mfa" | "tenant" | "main";
 
-type Tab = "home" | "services" | "service" | "inspection" | "expenses" | "new-expense" | "incidents" | "sync" | "more" | "new-incident";
+type Tab = "home" | "services" | "service" | "inspection" | "expenses" | "new-expense" | "incidents" | "sync" | "more" | "new-incident" | "documents";
 
 export function AppRoot() {
   const theme = useTheme();
@@ -274,6 +276,7 @@ export function AppRoot() {
           <IncidentForm
             db={db}
             newId={newId}
+            capture={captureReceipt}
             onCancel={() => setTab("incidents")}
             onSaved={() => {
               setTab("incidents");
@@ -281,8 +284,13 @@ export function AppRoot() {
             }}
           />
         )}
-        {tab === "sync" && <SyncCenter status={status} review={listForReview(db)} receipts={receiptsNeedingAttention(db)} gps={gpsStatus(db)} onSyncNow={() => engine.syncNow()} />}
-        {tab === "more" && <MoreScreen mode={theme.mode} onMode={theme.setMode} onLogout={logout} email={user?.email ?? ""} />}
+        {tab === "sync" && <SyncCenter status={status} review={listForReview(db)} receipts={receiptsNeedingAttention(db)} photos={photoProblems(db)} gps={gpsStatus(db)} onSyncNow={() => engine.syncNow()} />}
+        {tab === "more" && <MoreScreen mode={theme.mode} onMode={theme.setMode} onLogout={logout} email={user?.email ?? ""}
+            onDocuments={() => setTab("documents")}
+            docAlerts={listDocuments(db).filter((d) => docState(d.expires_at, new Date(), alertDays(db)).level !== "ok").length}
+            emergency={<EmergencyCard contact={emergencyContact(db)} />}
+          />}
+        {tab === "documents" && <DocumentsScreen items={listDocuments(db)} maxDays={alertDays(db)} onBack={() => setTab("more")} />}
       </View>
       <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderColor: c.divider, backgroundColor: c.surface, paddingBottom: Platform.OS === "android" ? 16 : 0 }}>
         {tabs.map((t) => {

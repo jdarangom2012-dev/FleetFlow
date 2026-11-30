@@ -104,6 +104,7 @@ class Command(BaseCommand):
         self._flota(tenant)
         self._finanzas(tenant)
         self._historial(tenant)
+        self._cuidado(tenant)
 
         out = settings.BASE_DIR / ".demo"
         out.mkdir(exist_ok=True)
@@ -182,6 +183,70 @@ class Command(BaseCommand):
                     )
                     dispatch.transition(s, "PROGRAMADO", actor=owner, actor_roles={"OWNER"})
                     dispatch.assign(s, driver=driver, vehicle=van, actor=owner)
+
+    def _cuidado(self, tenant):
+        """Sprint 08: documentos, planes e incidentes ficticios en distintos estados."""
+        from django.utils import timezone
+
+        from apps.documents import services as docs
+        from apps.documents.models import Document
+        from apps.fleet.models import Driver, Vehicle
+        from apps.incidents import services as incidents
+        from apps.incidents.models import Incident
+        from apps.maintenance import services as maint
+        from apps.maintenance.models import MaintenancePlan
+
+        owner = User.objects.get(email="dueno@transportes-ejemplo.test")
+        conductor = User.objects.get(email="conductor@transportes-ejemplo.test")
+        with context.tenant_context(tenant.id, user_id=owner.pk):
+            TenantSettings.objects.filter(tenant=tenant, emergency_phone="").update(
+                emergency_name="Coordinación Demo", emergency_phone="300 000 0000"
+            )
+            day = docs.today(tenant.id)
+            abc, deff = Vehicle.objects.get(plate="ABC123"), Vehicle.objects.get(plate="DEF456")
+            if not Document.objects.exists():
+                for vehicle, kind, days in ((abc, "SOAT", 5), (abc, "RTM", 200), (deff, "SOAT", -3), (deff, "POLIZA", 25)):
+                    docs.create(
+                        tenant_id=tenant.id,
+                        actor=owner,
+                        type=kind,
+                        vehicle=vehicle,
+                        number="DEMO-0001",
+                        expires_at=day + timedelta(days=days),
+                    )
+                docs.create(
+                    tenant_id=tenant.id,
+                    actor=owner,
+                    type="LICENCIA",
+                    driver=Driver.objects.get(user=conductor),
+                    expires_at=day + timedelta(days=300),
+                )
+            if not MaintenancePlan.objects.exists():
+                for vehicle, name, km, days, back in (
+                    (abc, "Cambio de aceite", 5000, 180, 4700),
+                    (deff, "Revisión de frenos", 10000, None, 10200),
+                    (deff, "Alineación y balanceo", None, 365, 0),
+                ):
+                    maint.create_plan(
+                        tenant_id=tenant.id,
+                        actor=owner,
+                        vehicle=vehicle,
+                        name=name,
+                        every_km=km,
+                        every_days=days,
+                        last_km=vehicle.odometer_km - back,
+                        last_date=day - timedelta(days=60),
+                    )
+            if not Incident.objects.filter(vehicle=abc).exists():
+                incidents.report(
+                    tenant_id=tenant.id,
+                    actor=conductor,
+                    type="MECANICA",
+                    severity="ALTA",
+                    vehicle=abc,
+                    description="Ruido ficticio en el freno delantero al bajar por Las Palmas",
+                    occurred_at=timezone.now() - timedelta(hours=3),
+                )
 
     def _historial(self, tenant):
         """Sprint 06: viajes y gastos ficticios de seis meses para el dashboard y los reportes."""

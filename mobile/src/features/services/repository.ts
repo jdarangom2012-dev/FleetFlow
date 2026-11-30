@@ -18,7 +18,7 @@ export interface ServiceData {
   notes: string;
   status: ServiceStatus;
   version: number;
-  vehicle: { id: string; plate: string; odometer_km: number } | null;
+  vehicle: { id: string; plate: string; odometer_km: number; documents?: { label: string; expires_at: string }[] } | null;
   odometer_start: number | null;
   stops: { id: string; sequence: number; kind: string; address: string; status: string }[];
 }

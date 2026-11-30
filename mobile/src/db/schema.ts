@@ -4,7 +4,7 @@ import type { SqlDb } from "./types";
  * Esquema local. Una base por (usuario, empresa): cambiar de empresa nunca mezcla datos.
  * Los tokens NO se guardan aquí (van en SecureStore).
  */
-const MIGRATIONS: string[] = [
+export const MIGRATIONS: string[] = [
   `CREATE TABLE incidents (
      id TEXT PRIMARY KEY,
      type TEXT NOT NULL,
@@ -99,6 +99,28 @@ const MIGRATIONS: string[] = [
      heading REAL,
      captured_at TEXT NOT NULL
    );`,
+  // Sprint 08: documentos, fotos de novedades y servicio vinculado. Borrar el cursor obliga a descargar todo de nuevo
+  // (trae los documentos que el servidor ya tenía); los pendientes del outbox no se tocan.
+  `CREATE TABLE documents (
+     id TEXT PRIMARY KEY,
+     label TEXT NOT NULL,
+     number TEXT NOT NULL,
+     expires_at TEXT NOT NULL
+   );
+   CREATE TABLE incident_photos (
+     id TEXT PRIMARY KEY,
+     incident_id TEXT NOT NULL,
+     local_uri TEXT NOT NULL,
+     sha256 TEXT NOT NULL,
+     mime TEXT NOT NULL,
+     status TEXT NOT NULL,             -- pending | uploaded | failed
+     attempts INTEGER NOT NULL DEFAULT 0,
+     next_attempt_at TEXT,
+     last_error TEXT,
+     created_at TEXT NOT NULL
+   );
+   ALTER TABLE incidents ADD COLUMN service_id TEXT;
+   DELETE FROM sync_state WHERE key = 'cursor';`,
 ];
 
 export function migrate(db: SqlDb): void {

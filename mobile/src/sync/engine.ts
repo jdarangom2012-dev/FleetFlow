@@ -12,7 +12,8 @@
 import { ApiError, type Entitlements, type PushEvent, type PushResult, type SyncApi } from "../api/types";
 import { getState, setState } from "../db/schema";
 import type { SqlDb } from "../db/types";
-import { deleteFromServer, markConflict, upsertFromServer } from "../features/incidents/repository";
+import { removeDocument, upsertDocumentFromServer } from "../features/documents/repository";
+import { deleteFromServer, markConflict, pendingPhotos, photosToUpload, upsertFromServer } from "../features/incidents/repository";
 import { uploadGps } from "../features/tracking/queue";
 import { markExpenseConflict, pendingReceipts, receiptsToUpload, upsertAdvanceFromServer, upsertExpenseFromServer } from "../features/expenses/repository";
 import { markServiceConflict, removeService, upsertInspectionFromServer, upsertServiceFromServer } from "../features/services/repository";
@@ -64,6 +65,7 @@ const APPLY: Record<string, { upsert: (db: SqlDb, d: Record<string, unknown>) =>
   },
   inspection: { upsert: upsertInspectionFromServer, remove: () => undefined, conflict: () => undefined },
   expense: { upsert: upsertExpenseFromServer, remove: () => undefined, conflict: markExpenseConflict },
+  document: { upsert: upsertDocumentFromServer, remove: removeDocument, conflict: () => undefined },
   advance: { upsert: upsertAdvanceFromServer, remove: () => undefined, conflict: () => undefined },
 };
 
@@ -115,7 +117,7 @@ export class SyncEngine {
     const c = countByStatus(this.deps.db);
     return {
       phase,
-      pending: pendingCount(this.deps.db) + pendingReceipts(this.deps.db),
+      pending: pendingCount(this.deps.db) + pendingReceipts(this.deps.db) + pendingPhotos(this.deps.db),
       sentInRun: 0,
       totalInRun: 0,
       held: c.held,
@@ -264,22 +266,28 @@ export class SyncEngine {
     }
   }
 
-  /** Comprobantes: se suben cuando su gasto ya existe en el servidor. Errores de red reintentan; archivos inválidos van a revisión. */
+  /** Comprobantes y fotos: se suben cuando su registro ya existe en el servidor. */
   private async uploadReceipts(force = false) {
     const { db, api } = this.deps;
-    if (!api.uploadReceipt) return;
-    for (const r of receiptsToUpload(db, this.clock.now(), force)) {
+    if (api.uploadReceipt) await this.uploadQueue("receipts", receiptsToUpload(db, this.clock.now(), force), (r) => api.uploadReceipt!(r));
+    if (api.uploadPhoto) await this.uploadQueue("incident_photos", photosToUpload(db, this.clock.now(), force), (p) => api.uploadPhoto!(p));
+  }
+
+  /** Errores de red reintentan con espera; un archivo inválido queda para revisión y no frena lo demás. */
+  private async uploadQueue<T extends { id: string; attempts: number }>(table: "receipts" | "incident_photos", rows: T[], upload: (r: T) => Promise<void>) {
+    const { db } = this.deps;
+    for (const r of rows) {
       try {
-        await api.uploadReceipt(r);
-        db.run("UPDATE receipts SET status = 'uploaded', last_error = NULL WHERE id = ?", [r.id]);
+        await upload(r);
+        db.run(`UPDATE ${table} SET status = 'uploaded', last_error = NULL WHERE id = ?`, [r.id]);
       } catch (e) {
-        console.warn("Comprobante no subido", r.id, e instanceof ApiError ? `${e.status} ${e.code}` : "", e instanceof Error ? e.message : String(e));
-        if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429) {
-          db.run("UPDATE receipts SET status = 'failed', last_error = ? WHERE id = ?", [e.message, r.id]);
+        console.warn("Archivo no subido", r.id, e instanceof ApiError ? `${e.status} ${e.code}` : "", e instanceof Error ? e.message : String(e));
+        if (e instanceof ApiError && e.status >= 400 && e.status < 500 && ![401, 403, 429].includes(e.status)) {
+          db.run(`UPDATE ${table} SET status = 'failed', last_error = ? WHERE id = ?`, [e.message, r.id]);
           continue;
         }
         const wait = backoffMs(r.attempts + 1, this.random);
-        db.run("UPDATE receipts SET attempts = attempts + 1, next_attempt_at = ?, last_error = ? WHERE id = ?", [
+        db.run(`UPDATE ${table} SET attempts = attempts + 1, next_attempt_at = ?, last_error = ? WHERE id = ?`, [
           new Date(this.clock.now().getTime() + wait).toISOString(),
           e instanceof Error ? e.message : "Error",
           r.id,

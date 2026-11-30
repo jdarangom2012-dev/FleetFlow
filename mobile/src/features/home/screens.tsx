@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import type { ReactNode } from "react";
+import { ScrollView, Text, View } from "react-native";
 
 import type { Entitlements } from "../../api/types";
 import { Button, Card, HelpButton, Screen } from "../../ui/components";
@@ -31,7 +32,7 @@ export function HomeScreen({ userName, tenantName, entitlements, onReport }: { u
   );
 }
 
-export function MoreScreen({ mode, onMode, onLogout, email }: { mode: ThemeMode; onMode: (m: ThemeMode) => void; onLogout: () => void; email: string }) {
+export function MoreScreen({ mode, onMode, onLogout, email, onDocuments, docAlerts = 0, emergency }: { onDocuments?: () => void; docAlerts?: number; emergency?: ReactNode; mode: ThemeMode; onMode: (m: ThemeMode) => void; onLogout: () => void; email: string }) {
   const { c } = useTheme();
   const modes: { value: ThemeMode; label: string }[] = [
     { value: "auto", label: "Automático" },
@@ -40,6 +41,9 @@ export function MoreScreen({ mode, onMode, onLogout, email }: { mode: ThemeMode;
   ];
   return (
     <Screen title="Más">
+      <ScrollView>
+      {onDocuments ? <Button label={docAlerts ? `! Documentos (${docAlerts} por atender)` : "Documentos"} kind="secondary" onPress={onDocuments} testID="more-documents" /> : null}
+      {emergency}
       <Card>
         <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 8 }}>
           <Text style={{ color: c.text, fontWeight: "700", fontSize: 16, flex: 1 }}>Tema</Text>
@@ -55,6 +59,7 @@ export function MoreScreen({ mode, onMode, onLogout, email }: { mode: ThemeMode;
         <Button label="Cerrar sesión" kind="secondary" onPress={onLogout} testID="logout" />
         <Text style={{ color: c["text-muted"], marginTop: 6 }}>Si tienes pendientes, se conservan protegidos en el teléfono y se enviarán cuando vuelvas a ingresar.</Text>
       </Card>
+      </ScrollView>
     </Screen>
   );
 }

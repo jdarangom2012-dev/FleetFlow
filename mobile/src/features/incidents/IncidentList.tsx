@@ -10,6 +10,8 @@ const STATE_LABEL: Record<Incident["local_state"], string> = {
   conflict: "⚠ Requiere revisión",
 };
 
+const MANAGED: Record<string, string> = { ABIERTA: "Abierta", EN_GESTION: "En gestión", CERRADA: "Cerrada" };
+
 export function IncidentList({ items, onNew }: { items: Incident[]; onNew: () => void }) {
   const { c } = useTheme();
   return (
@@ -26,9 +28,9 @@ export function IncidentList({ items, onNew }: { items: Incident[]; onNew: () =>
             </Text>
             <Text style={{ color: c.text, marginVertical: 4 }}>{item.description}</Text>
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ color: c["text-muted"] }}>{new Date(item.occurred_at).toLocaleString("es-CO", { timeZone: "America/Bogota" })}</Text>
+              <Text style={{ color: c["text-muted"] }}>{new Date(item.occurred_at).toLocaleString("es-CO", { timeZone: "America/Bogota" })}{item.photos ? ` · 📷 ${item.photos}` : ""}</Text>
               <Text style={{ color: item.local_state === "conflict" ? c.error : item.local_state === "pending" ? c.info : c.success, fontWeight: "600" }}>
-                {STATE_LABEL[item.local_state]}
+                {item.local_state === "synced" ? `✓ ${MANAGED[item.status] ?? "Enviada"}` : STATE_LABEL[item.local_state]}
               </Text>
             </View>
           </Card>

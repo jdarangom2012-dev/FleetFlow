@@ -2,7 +2,7 @@
  * Cliente HTTP de la API v1. Inyecta el token y la empresa activa (X-Tenant-ID),
  * refresca el token UNA vez ante un 401 (con una sola renovación en curso) y normaliza errores.
  */
-import { ApiError, type GpsPoint, type GpsResult, type BootstrapResponse, type PullResponse, type PushEvent, type PushResult, type ReceiptUpload, type SyncApi } from "./types";
+import { ApiError, type GpsPoint, type GpsResult, type PhotoUpload, type BootstrapResponse, type PullResponse, type PushEvent, type PushResult, type ReceiptUpload, type SyncApi } from "./types";
 
 export interface TokenStore {
   getAccess(): Promise<string | null>;
@@ -114,6 +114,15 @@ export class HttpClient implements SyncApi {
     const ext = r.mime === "application/pdf" ? "pdf" : r.mime === "image/png" ? "png" : "jpg";
     form.append("file", this.uploadable(r.local_uri, `comprobante.${ext}`, r.mime));
     await this.request("POST", "/attachments", form);
+  }
+
+  async uploadPhoto(p: PhotoUpload): Promise<void> {
+    const form = new FormData();
+    form.append("photo_id", p.id);
+    form.append("incident_id", p.incident_id);
+    form.append("sha256", p.sha256);
+    form.append("file", this.uploadable(p.local_uri, p.mime === "image/png" ? "foto.png" : "foto.jpg", p.mime));
+    await this.request("POST", "/incidents/photos", form);
   }
 
   uploadGps(deviceId: string, points: GpsPoint[]): Promise<GpsResult> {

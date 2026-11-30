@@ -17,7 +17,7 @@ type ReceiptRow = { id: string; status: string; attempts: number; last_error: st
 
 const ENTITY_LABEL: Record<string, string> = { incident: "Novedad", expense: "Gasto", inspection: "Inspección", service_transition: "Servicio" };
 
-export function SyncCenter({ status, review, receipts = [], gps, onSyncNow }: { status: SyncStatus; review: OutboxRow[]; receipts?: ReceiptRow[]; gps?: { pending: number; dropped: number; error: string | null }; onSyncNow: () => void }) {
+export function SyncCenter({ status, review, receipts = [], photos = [], gps, onSyncNow }: { status: SyncStatus; review: OutboxRow[]; receipts?: ReceiptRow[]; photos?: { id: string; last_error: string | null; description: string }[]; gps?: { pending: number; dropped: number; error: string | null }; onSyncNow: () => void }) {
   const { c } = useTheme();
   const { text } = syncLabel(status);
   return (
@@ -34,6 +34,13 @@ export function SyncCenter({ status, review, receipts = [], gps, onSyncNow }: { 
           {status.message ? <Text style={{ color: c["text-muted"], marginTop: 6 }}>{status.message}</Text> : null}
           <Text style={{ color: c["text-muted"], marginTop: 6 }}>Pendientes: {status.pending} · Retenidos: {status.held} · Para revisión: {status.review}</Text>
         </Card>
+        {photos.map((p) => (
+          <Card key={p.id}>
+            <Text style={{ color: c.error, fontWeight: "700" }}>📷 Una foto no se pudo subir</Text>
+            <Text style={{ color: c.text, marginTop: 4 }}>{p.description}</Text>
+            <Text style={{ color: c["text-muted"] }}>Motivo: {p.last_error ?? "Archivo no válido"}</Text>
+          </Card>
+        ))}
         {gps && (gps.pending || gps.dropped || gps.error) ? (
           <Card>
             <Text style={{ color: c.text, fontWeight: "700" }}>📍 Posiciones por enviar: {gps.pending}</Text>
