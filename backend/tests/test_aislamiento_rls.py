@@ -55,6 +55,12 @@ TENANT_TABLES = [
     "billing_discountrule",
     "billing_discounttier",
     "billing_promotion",
+    "tracking_gpspoint",
+    "tracking_latestposition",
+    "tracking_geofence",
+    "tracking_geofencestate",
+    "tracking_geofenceevent",
+    "tracking_speedalert",
 ]
 
 

@@ -22,6 +22,7 @@ Formato: fecha, decisión, alternativas consideradas, consecuencias, responsable
 | 2026-11-29 | Modelo comercial obligatorio: cobro mensual por vehículo, 15.000/30.000/50.000 COP, multiempresa, superadministración Jazzmin (`06-modelo-comercial-licenciamiento.md` §15 "Definido") | Precios propuestos 5.000/10.000/15.000 | Integración documental v0.3 y ADR-024 **propuesto**; los cambios al código esperan aprobación | Juan (documento 06) |
 | 2026-11-29 | ADR-024 aprobado: documento 06 aplicado, sin mínimo por empresa, descuento marginal por tramo, Sprint 05 comercial antes del dashboard; margen y equilibrio se recalculan antes de cerrar precios | Mantener lo construido; descuento por tramo completo | Migraciones del Sprint 05; los precios quedan configurados pero sin cerrar | Juan |
 | 2026-11-29 | Arranque del Sprint 06; costos fijos y soporte según la recomendación de `sprint-06/02-escenario-arranque.md` | Supuesto anterior de 45 millones | Precios provisionales hasta tener cifras reales | Juan |
+| Sprint 07 aprobado; MapLibre primero y Google Maps cuando Juan autorice su facturación | Juan, 2026-11-29: "Si claro lo que recomiendes" | ADR-026 |
 
 ## Pendientes
 
@@ -34,6 +35,8 @@ Formato: fecha, decisión, alternativas consideradas, consecuencias, responsable
 | Activar la facturación de Google Maps Platform y crear claves | Solo con autorización | Sprint 06 |
 | IA (ADR-009) y revisión jurídica (ADR-011), incluidos los términos de Google para seguimiento de flota | Cotizar; priorizar código abierto | Sprints 06, 07 y piloto |
 | Servicios de pago (Apple Developer, hosting, tiles) | No contratar sin autorización; iOS se compilará en la Mac de Juan | Publicación en App Store y piloto |
+
+| Teselas de mapa para producción (propias o proveedor) | Definir antes del piloto; las públicas de OSM son solo para desarrollo | Piloto |
 
 ### Pendientes del modelo comercial (v0.3)
 | Decisión | Propuesta | Bloquea |

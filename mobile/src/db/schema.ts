@@ -87,6 +87,18 @@ const MIGRATIONS: string[] = [
      delivered_at TEXT NOT NULL,
      status TEXT NOT NULL
    );`,
+  // Sprint 07: posiciones por enviar (solo durante un servicio en curso)
+  `CREATE TABLE gps_points (
+     seq INTEGER PRIMARY KEY AUTOINCREMENT,
+     id TEXT NOT NULL UNIQUE,
+     service_id TEXT NOT NULL,
+     lat REAL NOT NULL,
+     lon REAL NOT NULL,
+     accuracy REAL NOT NULL,
+     speed_kmh REAL,
+     heading REAL,
+     captured_at TEXT NOT NULL
+   );`,
 ];
 
 export function migrate(db: SqlDb): void {

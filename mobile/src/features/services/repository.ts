@@ -52,7 +52,10 @@ type Row = { id: string; data: string; status: ServiceStatus; local_state: Local
 const toLocal = (r: Row): LocalService => ({ id: r.id, data: JSON.parse(r.data), status: r.status, local_state: r.local_state });
 
 export function listServices(db: SqlDb): LocalService[] {
-  return db.all<Row>("SELECT * FROM services WHERE removed = 0 ORDER BY scheduled_start").map(toLocal);
+  // Primero lo que falta por hacer, en orden; después lo terminado, lo más reciente arriba.
+  const rows = db.all<Row>("SELECT * FROM services WHERE removed = 0 ORDER BY scheduled_start").map(toLocal);
+  const done = (s: LocalService) => s.status === "FINALIZADO" || s.status === "CANCELADO";
+  return [...rows.filter((s) => !done(s)), ...rows.filter(done).reverse()];
 }
 
 export function getService(db: SqlDb, id: string): LocalService | undefined {

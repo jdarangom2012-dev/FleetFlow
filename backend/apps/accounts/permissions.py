@@ -52,6 +52,10 @@ MATRIX: dict[str, set[str]] = {
     "settlements.prepare": {R.OWNER, R.FINANCE},
     "settlements.close": {R.OWNER, R.FINANCE},
     "settlements.view_all": {R.OWNER, R.FINANCE, R.AUDITOR},
+    # Rastreo (Sprint 07)
+    "tracking.view": {R.OWNER, R.ADMIN, R.DISPATCHER, R.AUDITOR},
+    "tracking.send": {R.DRIVER},  # solo posiciones de sus propios viajes
+    "geofences.manage": {R.OWNER, R.ADMIN, R.DISPATCHER},
     # Dashboard y reportes (Sprint 06)
     "reports.dashboard": {R.OWNER, R.ADMIN, R.DISPATCHER, R.FINANCE, R.AUDITOR},
     "reports.operational": {R.OWNER, R.ADMIN, R.DISPATCHER, R.FINANCE, R.AUDITOR},

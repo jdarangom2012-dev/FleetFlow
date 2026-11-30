@@ -32,3 +32,6 @@ backend/media/
 backend/.demo/
 backend/.django_tailwind_cli/
 backend/static/css/panel.css
+
+# APK de prueba locales
+mobile/dist-apk/

@@ -51,3 +51,13 @@ def millones(value):
         tenths = (n + 50_000) // 100_000
         return f"{tenths // 10},{tenths % 10} M"
     return f"{(n + 500) // 1000} mil" if n >= 1000 else str(n)
+
+
+@register.filter
+def km_decimal(value):
+    return f"{value} km".replace(".", ",")
+
+
+@register.filter
+def kmh(value):
+    return "—" if value is None else f"{value} km/h"

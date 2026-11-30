@@ -10,7 +10,10 @@ NAV = [
             ("Conductores", "panel:drivers", "fleet.view", "CORE", "Personas que conducen y su licencia."),
             ("Clientes", "panel:customers", "fleet.view", "CORE", "Quienes solicitan servicios."),
             ("Inspecciones", "panel:inspections", "inspection.view", "INSPECTIONS", "Hallazgos críticos que impiden salir."),
-            ("Mapa", None, None, "GPS", "Disponible en el Sprint 07."),
+            ("Mapa", "panel:map", "tracking.view", "GPS", "Última posición de los vehículos en servicio."),
+            ("Historial", "panel:map-history", "tracking.view", "GPS", "Recorrido de un vehículo en un día."),
+            ("Geocercas", "panel:geofences", "tracking.view", "GEOFENCES", "Zonas con avisos de entrada y salida."),
+            ("Alertas", "panel:map-alerts", "tracking.view", "GEOFENCES", "Velocidad y entradas o salidas de zonas."),
         ],
     ),
     (

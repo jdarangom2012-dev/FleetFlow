@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
 
 import type { SqlDb } from "../../db/types";
@@ -47,7 +47,7 @@ export function ServicesList({ db, onOpen }: { db: SqlDb; onOpen: (id: string) =
   );
 }
 
-export function ServiceDetail({ db, id, newId, onBack, onInspect, onChanged }: { db: SqlDb; id: string; newId: () => string; onBack: () => void; onInspect: () => void; onChanged: () => void }) {
+export function ServiceDetail({ db, id, newId, tracking, onBack, onInspect, onChanged }: { db: SqlDb; id: string; newId: () => string; tracking?: ReactNode; onBack: () => void; onInspect: () => void; onChanged: () => void }) {
   const { c } = useTheme();
   const [odometer, setOdometer] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +74,7 @@ export function ServiceDetail({ db, id, newId, onBack, onInspect, onChanged }: {
 
   return (
     <Screen title="Servicio">
-      <ScrollView>
+      <ScrollView keyboardShouldPersistTaps="handled">
         <Button label="← Mis servicios" kind="secondary" onPress={onBack} />
         {s.local_state === "conflict" ? (
           <Card>
@@ -101,6 +101,7 @@ export function ServiceDetail({ db, id, newId, onBack, onInspect, onChanged }: {
             </Text>
           ))}
         </Card>
+        {s.status === "EN_CAMINO" || s.status === "RECOGIDO" ? tracking : null}
         {error ? <Text accessibilityRole="alert" style={{ color: c.error, fontWeight: "600", marginBottom: 8 }}>Error: {error}</Text> : null}
         {step && s.local_state !== "conflict" ? (
           needsInspection ? (

@@ -139,3 +139,12 @@ El panel deja consultar los anticipos y liquidaciones ya registrados cuando la e
 | Dashboard financiero, rentabilidad y reportes avanzados | ✅ | 🟡 si el Dueño lo activa | ❌ | ✅ | ❌ | ✅ |
 | Reporte de gastos | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ |
 | Exportar a Excel (solo lo que puede ver) | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
+
+## 6. Rastreo (Sprint 07, implementado)
+| Acción | Módulo | OW | AD | DI | FI | CO | AU |
+|---|---|---|---|---|---|---|---|
+| Mapa, historial y alertas | GPS | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ |
+| Crear, desactivar y eliminar geocercas | GEOFENCES | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Enviar posiciones de sus propios viajes | GPS | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ |
+
+El conductor no ve el mapa en este sprint. El personal de NautilusTech no tiene acceso a posiciones.

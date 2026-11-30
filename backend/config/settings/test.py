@@ -7,6 +7,7 @@ PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]  # pruebas 
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 LOGIN_MAX_ATTEMPTS = 5
 CELERY_TASK_ALWAYS_EAGER = True
+CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}
 
 import tempfile  # noqa: E402
 

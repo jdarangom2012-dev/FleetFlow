@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from apps.core.ids import uuid7
@@ -63,6 +64,9 @@ class TenantSettings(models.Model):
     finance_margin_for_admin = models.BooleanField("el Administrador ve el margen", default=False)
     cost_allocation_method = models.CharField(
         "reparto de gastos del vehículo", max_length=10, choices=CostAllocation.choices, default=CostAllocation.KM
+    )
+    speed_limit_kmh = models.PositiveSmallIntegerField(
+        "límite de velocidad (km/h)", null=True, blank=True, default=80, validators=[MinValueValidator(5), MaxValueValidator(200)]
     )
     updated_at = models.DateTimeField(auto_now=True)
 

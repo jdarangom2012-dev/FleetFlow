@@ -17,7 +17,7 @@ type ReceiptRow = { id: string; status: string; attempts: number; last_error: st
 
 const ENTITY_LABEL: Record<string, string> = { incident: "Novedad", expense: "Gasto", inspection: "Inspección", service_transition: "Servicio" };
 
-export function SyncCenter({ status, review, receipts = [], onSyncNow }: { status: SyncStatus; review: OutboxRow[]; receipts?: ReceiptRow[]; onSyncNow: () => void }) {
+export function SyncCenter({ status, review, receipts = [], gps, onSyncNow }: { status: SyncStatus; review: OutboxRow[]; receipts?: ReceiptRow[]; gps?: { pending: number; dropped: number; error: string | null }; onSyncNow: () => void }) {
   const { c } = useTheme();
   const { text } = syncLabel(status);
   return (
@@ -34,6 +34,13 @@ export function SyncCenter({ status, review, receipts = [], onSyncNow }: { statu
           {status.message ? <Text style={{ color: c["text-muted"], marginTop: 6 }}>{status.message}</Text> : null}
           <Text style={{ color: c["text-muted"], marginTop: 6 }}>Pendientes: {status.pending} · Retenidos: {status.held} · Para revisión: {status.review}</Text>
         </Card>
+        {gps && (gps.pending || gps.dropped || gps.error) ? (
+          <Card>
+            <Text style={{ color: c.text, fontWeight: "700" }}>📍 Posiciones por enviar: {gps.pending}</Text>
+            {gps.error ? <Text style={{ color: c["text-muted"], marginTop: 4 }}>Último intento: {gps.error}</Text> : null}
+            {gps.dropped ? <Text style={{ color: c.warning, marginTop: 4 }}>Se descartaron {gps.dropped} posiciones antiguas por falta de espacio.</Text> : null}
+          </Card>
+        ) : null}
         <Button label="Sincronizar ahora" onPress={onSyncNow} testID="sync-now" />
         {receipts.length ? (
           <>

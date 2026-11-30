@@ -31,6 +31,7 @@ export interface Entitlements {
   subscription_status: "PRUEBA" | "ACTIVA" | "PENDIENTE_PAGO" | "VENCIDA" | "SUSPENDIDA" | "CANCELADA";
   licenses: { used: number; max: number };
   quotas?: Record<string, { limit: number; used: number; resets_at: string }>;
+  gps?: { moving_seconds: number; stopped_seconds: number };
   /** Cuándo los recibió ESTE teléfono (su propio reloj). Informativo: el servidor siempre decide. */
   received_at?: string;
 }
@@ -78,7 +79,27 @@ export interface ReceiptUpload {
   mime: string;
 }
 
+export interface GpsPoint {
+  id: string;
+  service_id: string;
+  lat: number;
+  lon: number;
+  accuracy: number;
+  speed_kmh: number | null;
+  heading: number | null;
+  captured_at: string;
+}
+
+export interface GpsResult {
+  accepted: number;
+  duplicated: number;
+  rejected: { id: string; code: string }[];
+  retry: string[];
+}
+
 export interface SyncApi {
+  /** Envía posiciones de los propios viajes (hasta 500). Opcional. */
+  uploadGps?(deviceId: string, points: GpsPoint[]): Promise<GpsResult>;
   /** Sube un comprobante (multipart). Opcional: servidores sin comprobantes no lo implementan. */
   uploadReceipt?(r: ReceiptUpload): Promise<void>;
   push(deviceId: string, pendingCount: number, events: PushEvent[]): Promise<PushResult[]>;

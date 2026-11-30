@@ -237,3 +237,18 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
   - **Lectura siempre disponible**: dashboard y reportes funcionan con la cuenta vencida o suspendida.
   - **Sin librería de gráficos**: SVG generado en el servidor, con tabla alterna y ayuda por teclado.
 - **Consecuencias**: los reportes pasados cambian si se aprueba un gasto viejo o se cambia el reparto. Un cierre de periodos requeriría guardar resultados.
+
+## ADR-026 Rastreo GPS, mapa y tiempo real (Sprint 07)
+- **Fecha**: 2026-11-29 · **Estado**: Aceptado. Concreta ADR-007 y ADR-018. Juan aprobó empezar con MapLibre (gratis) y conectar Google Maps cuando autorice su facturación.
+- **Decisiones**:
+  - **Privacidad por viaje**: el teléfono captura solo con un servicio en curso, plan con GPS y consentimiento. El servidor vuelve a comprobarlo: el punto debe ser de un viaje del propio conductor y caer dentro de él.
+  - **Permiso «mientras se usa la app»** con servicio en primer plano y notificación visible en Android. No se pide ubicación permanente. Consecuencia: se inicia con la app abierta.
+  - **Cola aparte del outbox**, en la base cifrada, hasta 20.000 posiciones (varios días). Un fallo del GPS no frena gastos ni cierres. El servidor responde por punto: aceptado, duplicado, rechazado o reintentar (la salida aún no llegó).
+  - **PostGIS sin GDAL**: columnas generadas, triggers y SQL parametrizado; evita instalar GDAL en Windows.
+  - **Tabla particionada por mes** con RLS forzado en cada partición. Tarea diaria crea particiones y aplica la retención de la empresa.
+  - **Orden por hora de captura**: un punto atrasado entra al historial y no mueve la última posición ni dispara alertas.
+  - **Geocercas con histéresis** (dos puntos seguidos) y **velocidad sostenida**. Son avisos, nunca sanciones.
+  - **WebSocket con ticket** de un solo uso y 60 s, ligado a usuario y empresa; se revalida cada minuto y se renueva a los 15. Si cae, sondeo cada 20 s.
+  - **Límite de lectura de Redis en 30 s**: con redis-py 8 el valor por defecto (5 s) cortaba los canales sin movimiento.
+  - **`FleetMap`** aísla el proveedor; cambiar a Google es otro adaptador. Las teselas públicas de OpenStreetMap son **solo para desarrollo**: su política no permite uso comercial intensivo. Producción configura `MAP_TILES_URL`.
+- **Consecuencias**: antes del piloto hay que elegir teselas propias o un proveedor. La calidad depende del teléfono, su señal y su ahorro de batería; no sustituye un rastreador antirrobo.

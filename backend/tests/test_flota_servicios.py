@@ -389,3 +389,17 @@ def test_api_servicios_respeta_matriz():
     assert (
         api_as(driver_user, t).post("/api/v1/vehicles", {"plate": "DRV001", "type": "VAN", "capacity": 4}, format="json").status_code == 403
     )
+
+
+def test_cancelar_libera_el_horario_y_el_conductor_ve_la_cancelacion():
+    """Regresión: un servicio cancelado dejaba ocupados al conductor y al vehículo en ese horario."""
+    t, owner, driver_user, v, d, c = setup_tenant()
+    s1 = new_service(t, owner, c)
+    with context.tenant_context(t.id, user_id=owner.pk):
+        dispatch.assign(s1, driver=d, vehicle=v, actor=owner)
+        dispatch.transition(s1, "CANCELADO", actor=owner, actor_roles={"OWNER"}, reason="Prueba")
+        s2 = new_service(t, owner, c, start=s1.scheduled_start)
+        dispatch.assign(s2, driver=d, vehicle=v, actor=owner)
+    body = api_as(driver_user, t).get("/api/v1/sync/bootstrap").json()
+    states = {r["entity_id"] if "entity_id" in r else r["id"]: r for r in body["records"] if r["entity"] == "service"}
+    assert {str(s1.pk), str(s2.pk)} <= set(states)

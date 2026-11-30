@@ -461,6 +461,36 @@ for f, cap, helps in S6:
     for t, d in helps:
         parts.append(f'<dt>{esc(t)} {help_btn(t, d)}</dt><dd>{esc(d)}</dd>')
     parts.append('</dl></section>')
+S7 = [
+    ("panel-mapa-light.png", "Mapa en vivo (tema claro)", [
+        ("Colores", "Verde: menos de 90 segundos. Naranja: hasta 5 minutos. Gris: sin señal."),
+        ("En vivo", "Las posiciones llegan solas. Si se corta, se actualiza cada 20 segundos.")]),
+    ("panel-mapa-vehiculo-light.png", "Detalle de un vehículo", [("Precisión", "Margen de error del GPS del celular, en metros.")]),
+    ("panel-mapa-dark.png", "Mapa en tema oscuro", [("Lista", "Toca un vehículo para centrarlo. Funciona aunque el fondo del mapa no cargue.")]),
+    ("panel-mapa-movil.png", "Mapa en celular", [("Acercar", "Usa + y −, o pellizca el mapa.")]),
+    ("panel-historial.png", "Historial de recorridos", [
+        ("Distancia GPS", "Estimada. La lectura oficial es el odómetro."),
+        ("Vacíos", "Veces que pasaron más de 5 minutos sin posiciones durante un viaje.")]),
+    ("panel-geocercas.png", "Geocercas", [
+        ("Radio", "Mínimo 50 metros. Con menos de 100 puede haber avisos falsos."),
+        ("Límite de velocidad", "Dentro de la zona se usa el menor entre este y el de la empresa.")]),
+    ("panel-alertas.png", "Alertas de velocidad y geocercas", [("Alertas", "Informativas. No son sanciones.")]),
+    ("app-consentimiento.png", "App: consentimiento antes de activar la ubicación", [("Aceptar y activar", "Tu empresa te ve solo durante el servicio.")]),
+    ("app-activa.png", "App: ubicación activa", [("Ubicación activa", "Se apaga sola al finalizar el servicio.")]),
+    ("app-notificacion.png", "App: notificación mientras está activa", [("Notificación", "Siempre visible mientras se captura la ubicación.")]),
+    ("app-pendientes.png", "App: posiciones guardadas sin conexión", [("Posiciones por enviar", "Se envían solas al volver la señal.")]),
+]
+import os
+parts.append('</main>')
+parts.append('<h2 id="rastreo">11. Mapa y ubicación (Sprint 07)</h2><p>Capturas reales con recorridos ficticios. Desde el plan Profesional. La ubicación se captura solo durante un servicio en curso, con consentimiento del conductor. No es un rastreador antirrobo.</p><main>')
+for f, cap, helps in S7:
+    if not os.path.exists(os.path.join(os.path.dirname(OUT) or ".", "sprint-07", "evidencias", f)):
+        raise SystemExit("Falta la captura " + f)
+    w = "max-width:390px" if ("movil" in f or f.startswith("app-")) else "width:100%"
+    parts.append(f'<section class="wide"><h3>{esc(cap)}</h3><img src="sprint-07/evidencias/{f}" alt="{esc(cap)}" loading="lazy" style="{w};border-radius:12px;border:1px solid var(--bd)"><dl class="jz-help">')
+    for t, d in helps:
+        parts.append(f'<dt>{esc(t)} {help_btn(t, d)}</dt><dd>{esc(d)}</dd>')
+    parts.append('</dl></section>')
 parts.append('</main></body></html>')
 open(OUT,"w",encoding="utf-8").write("".join(parts))
 print("ok", uid[0], "ayudas")

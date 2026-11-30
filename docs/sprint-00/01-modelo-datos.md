@@ -117,7 +117,10 @@ erDiagram
 |---|---|---|
 | GPSPoint | id (UUID cliente), device_id, trip_id, vehicle_id, location geography(Point), accuracy_m, speed, heading, captured_at, received_at, low_accuracy | Particionado mensual por `captured_at`; índice GiST; idempotente por id |
 | LatestPosition | vehicle_id PK compuesta, point_id, captured_at | Actualizar solo si `captured_at` es más reciente |
-| Geofence / GeofenceEvent | name, polygon o center+radius; vehicle_id, kind ENTRADA/SALIDA, at | Histéresis y deduplicación |
+| Geofence / GeofenceState / GeofenceEvent | name, polígono o centro y radio (50 m a 50 km), speed_limit_kmh?; inside, pending; kind ENTRADA/SALIDA, at | Histéresis de dos puntos; evento único por geocerca, vehículo, tipo y hora |
+| SpeedAlert | vehicle_id, driver_id, trip_id, geofence_id?, limit_kmh, max_kmh, started_at, ended_at? | Una abierta por vehículo; se cierra al terminar el viaje. Informativa |
+
+Implementado en el Sprint 07. `TenantSettings.speed_limit_kmh` (80 por defecto, opcional). Tabla móvil `gps_points`.
 
 ### sync
 | Entidad | Campos clave | Reglas |

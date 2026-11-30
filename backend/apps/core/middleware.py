@@ -35,6 +35,19 @@ class RequestIdMiddleware:
         return response
 
 
+def map_csp() -> str:
+    """CSP de las páginas con mapa: teselas del servidor configurado, worker local y WebSocket propio."""
+    from urllib.parse import urlparse
+
+    tiles = urlparse(settings.MAP_TILES_URL)
+    host = f"{tiles.scheme}://{tiles.netloc}" if tiles.netloc else ""
+    return (
+        CSP.replace("img-src 'self' data:", f"img-src 'self' data: blob: {host}".rstrip())
+        .replace("connect-src 'self'", f"connect-src 'self' {host}".rstrip())
+        .replace("font-src", "worker-src 'self'; font-src", 1)
+    )
+
+
 class SecurityHeadersMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response

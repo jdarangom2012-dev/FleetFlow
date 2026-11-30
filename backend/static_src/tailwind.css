@@ -68,3 +68,17 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; } }
 @utility ff-th { @apply whitespace-nowrap py-2 pr-3 text-left text-sm font-semibold text-muted; }
 @utility ff-td { @apply py-2 pr-3 align-top; }
+
+/* Mapa */
+.ff-map { height: 60vh; min-height: 320px; border-radius: 14px; overflow: hidden; border: 1px solid var(--ff-divider); }
+.ff-marker { color: #fff; font: 700 12px/1 system-ui, sans-serif; padding: 5px 8px; border-radius: 8px; border: 2px solid #fff; box-shadow: 0 1px 6px #0006; cursor: pointer; }
+.ff-popup { color: #172b3a; font-size: 13px; }
+.ff-vehicle { display: block; width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--ff-divider); background: var(--ff-surface); color: var(--ff-text); font-size: 14px; min-height: 44px; }
+.ff-vehicle:hover { background: var(--ff-surface-2); }
+
+/* La atribución va sobre teselas claras: texto oscuro también en el tema oscuro. */
+.ff-map .maplibregl-ctrl-attrib,
+.ff-map .maplibregl-ctrl-attrib a {
+  background: #ffffffd9;
+  color: #1d2939;
+}

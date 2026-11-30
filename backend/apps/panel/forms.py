@@ -116,15 +116,20 @@ class TenantSettingsForm(forms.ModelForm):
             "double_control",
             "finance_margin_for_admin",
             "cost_allocation_method",
+            "speed_limit_kmh",
+            "gps_retention_days",
         ]
         help_texts = {
             "gps_moving_seconds": "Cada cuánto se guarda la posición con el vehículo en movimiento. Propuesta: 30 s.",
             "gps_stopped_seconds": "Cada cuánto se guarda la posición con el vehículo detenido. Propuesta: 120 s.",
             "offline_login_hours": "Horas que alguien puede entrar sin conexión tras su último inicio en línea. Propuesta: 72 h.",
             "double_control": "Si está activo, quien registró o aprobó todos los gastos no puede cerrar sola la liquidación.",
+            "speed_limit_kmh": "Aviso informativo si se supera de forma sostenida. Vacío: sin aviso general.",
+            "gps_retention_days": "Días que se guarda el recorrido detallado. Después se borra. Propuesta: 90.",
             "cost_allocation_method": "Cómo se reparten entre los viajes los gastos del vehículo que no son de un servicio.",
             "finance_margin_for_admin": "Permite que el Administrador vea el margen y el dashboard financiero.",
         }
         widgets = {
-            f: forms.NumberInput(attrs={"class": INPUT}) for f in ["gps_moving_seconds", "gps_stopped_seconds", "offline_login_hours"]
+            f: forms.NumberInput(attrs={"class": INPUT})
+            for f in ["gps_moving_seconds", "gps_stopped_seconds", "offline_login_hours", "speed_limit_kmh", "gps_retention_days"]
         }

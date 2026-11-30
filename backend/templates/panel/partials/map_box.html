@@ -1,0 +1,3 @@
+{% load static %}
+<div id="map" class="ff-map" role="region" aria-label="Mapa" data-tiles="{{ tiles }}" data-attribution="{{ attribution }}" data-worker="{% static 'vendor/maplibre/maplibre-gl-csp-worker.js' %}"></div>
+<p id="map-notice" role="status" class="mt-1 text-sm text-warning"></p>

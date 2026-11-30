@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import finance_views, fleet_views, report_views, views
+from . import finance_views, fleet_views, map_views, report_views, views
 
 app_name = "panel"
 
@@ -29,6 +29,12 @@ urlpatterns = [
     path("anticipos/", finance_views.advances, name="advances"),
     path("liquidaciones/", finance_views.settlements, name="settlements"),
     path("liquidaciones/<uuid:pk>/", finance_views.settlement_detail, name="settlement-detail"),
+    path("mapa/", map_views.live, name="map"),
+    path("mapa/posiciones/", map_views.positions, name="map-positions"),
+    path("mapa/ticket/", map_views.ticket, name="map-ticket"),
+    path("mapa/historial/", map_views.history, name="map-history"),
+    path("mapa/alertas/", map_views.alerts, name="map-alerts"),
+    path("geocercas/", map_views.geofences, name="geofences"),
     path("reportes/", report_views.reports_index, name="reports"),
     path("reportes/<slug:code>/", report_views.report, name="report"),
     path("seguridad/mfa/", views.mfa_setup, name="mfa-setup"),

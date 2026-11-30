@@ -1,19 +1,16 @@
 import NetInfo from "@react-native-community/netinfo";
 import Constants from "expo-constants";
-import * as Crypto from "expo-crypto";
 import * as Device from "expo-device";
-import * as SecureStore from "expo-secure-store";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, Platform, Pressable, SafeAreaView, StatusBar as RNStatusBar, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, Linking, Platform, Pressable, SafeAreaView, StatusBar as RNStatusBar, Text, View } from "react-native";
 
-import { HttpClient } from "./api/http";
+import { http, newId, session, setActiveTenant } from "./appContext";
 import { ApiError, type Entitlements } from "./api/types";
-import { Session, type StoredUser } from "./auth/session";
+import type { StoredUser } from "./auth/session";
 import { openEncryptedDb } from "./db/expoDb";
 import type { SqlDb } from "./db/types";
 import { LoginScreen, MfaScreen, TenantSelect } from "./features/auth/screens";
-import { File as FsFile } from "expo-file-system";
 import { captureReceipt } from "./features/expenses/receipts";
 import { receiptsNeedingAttention } from "./features/expenses/repository";
 import { ExpenseForm, ExpensesScreen } from "./features/expenses/screens";
@@ -22,29 +19,24 @@ import { IncidentForm } from "./features/incidents/IncidentForm";
 import { IncidentList } from "./features/incidents/IncidentList";
 import { listIncidents } from "./features/incidents/repository";
 import { InspectionForm, ServiceDetail, ServicesList } from "./features/services/screens";
+import { hasModule } from "./features/entitlements";
+import { permissionState, requestPermission, setTrackingDb, startTracking, stopTracking } from "./features/tracking/native";
+import { activeServiceId, gpsStatus, hasConsent, setConsent } from "./features/tracking/queue";
+import { TrackingCard, type TrackingState } from "./features/tracking/TrackingCard";
 import { SyncCenter } from "./features/sync/SyncCenter";
 import { SyncEngine, type SyncStatus } from "./sync/engine";
 import { listForReview } from "./sync/outbox";
 import { SyncBar } from "./ui/SyncBar";
+import { screenKey } from "./ui/screenKey";
 import { useTheme } from "./ui/theme";
-
-const API_BASE: string = (Constants.expoConfig?.extra as { apiBaseUrl?: string } | undefined)?.apiBaseUrl ?? "http://10.0.2.2:8010/api/v1";
-const newId = () => Crypto.randomUUID();
 
 type Tenant = { tenant_id: string; name: string; roles: string[]; entitlements: Entitlements | null };
 type Stage = "boot" | "login" | "mfa" | "tenant" | "main";
-const FORM_TABS = new Set<string>(["new-expense", "new-incident", "inspection"]);
 
 type Tab = "home" | "services" | "service" | "inspection" | "expenses" | "new-expense" | "incidents" | "sync" | "more" | "new-incident";
 
 export function AppRoot() {
   const theme = useTheme();
-  const session = useMemo(() => new Session(SecureStore), []);
-  const tenantRef = useRef<string | null>(null);
-  const http = useMemo(
-    () => new HttpClient(API_BASE, session, () => tenantRef.current, undefined, undefined, (uri) => new FsFile(uri) as unknown as Blob),
-    [session],
-  );
   const [stage, setStage] = useState<Stage>("boot");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,12 +50,13 @@ export function AppRoot() {
   const [tab, setTab] = useState<Tab>("home");
   const [tick, setTick] = useState(0);
   const [serviceId, setServiceId] = useState<string | null>(null);
+  const [tracking, setTracking] = useState<TrackingState>("off");
   const online = useRef(true);
 
   /** Abre la base cifrada de (usuario, empresa) y arranca el motor. Funciona sin conexión. */
   const enterTenant = useCallback(
     async (u: StoredUser, tenantId: string, name: string) => {
-      tenantRef.current = tenantId;
+      setActiveTenant(tenantId);
       await session.setTenant(tenantId);
       setTenantName(name);
       const database = await openEncryptedDb(u.id, tenantId);
@@ -73,6 +66,7 @@ export function AppRoot() {
         setStatus(s);
         setTick((t) => t + 1);
       });
+      setTrackingDb(database);
       setDb(database);
       setEngine(eng);
       setStage("main");
@@ -81,7 +75,7 @@ export function AppRoot() {
         .then(() => eng.sync())
         .catch(() => eng.sync());
     },
-    [http, session],
+    [],
   );
 
   // Arranque: acceso sin conexión solo con sesión previa en línea dentro de la ventana (72 h).
@@ -93,7 +87,7 @@ export function AppRoot() {
         await enterTenant(u, t, "");
       } else setStage("login");
     })();
-  }, [session, enterTenant]);
+  }, [enterTenant]);
 
   // Disparadores: recuperar red, volver a primer plano y cada 60 s.
   useEffect(() => {
@@ -111,6 +105,49 @@ export function AppRoot() {
       clearInterval(timer);
     };
   }, [engine]);
+
+  // Ubicación: se enciende y apaga sola según el servicio en curso, el plan y el consentimiento.
+  const refreshTracking = useCallback(async () => {
+    if (!db || !engine) return;
+    try {
+      const wanted = activeServiceId(db) !== null && hasModule(engine.entitlements(), "GPS", new Date());
+      if (!wanted) {
+        setTracking("off");
+        await stopTracking();
+        return;
+      }
+      if (!hasConsent(db)) {
+        setTracking("needs_consent");
+        return;
+      }
+      const p = await permissionState();
+      if (p !== "granted") {
+        setTracking(p);
+        return;
+      }
+      if (AppState.currentState === "active") await startTracking(); // Android exige iniciarla con la app abierta
+      setTracking("on");
+    } catch (e) {
+      console.warn("Ubicación", e instanceof Error ? e.message : String(e));
+      setTracking("error");
+    }
+  }, [db, engine]);
+
+  useEffect(() => {
+    refreshTracking();
+  }, [refreshTracking, tick]);
+
+  const onTrackingAction = async () => {
+    if (!db) return;
+    if (tracking === "blocked") {
+      await Linking.openSettings();
+      return;
+    }
+    setConsent(db, true);
+    const p = await requestPermission();
+    if (p !== "granted") setTracking(p);
+    else await refreshTracking();
+  };
 
   const afterTokens = async (tokens: { access: string; refresh: string }) => {
     await session.save(tokens.access, tokens.refresh);
@@ -151,6 +188,9 @@ export function AppRoot() {
   const logout = async () => {
     const refresh = await session.getRefresh();
     if (refresh) http.request("POST", "/auth/logout", { refresh }).catch(() => undefined);
+    await stopTracking().catch(() => undefined); // primero se apaga el GPS: sin sesión no se captura nada
+    setTracking("off");
+    setTrackingDb(null);
     await session.logout(); // la base local y los pendientes se conservan
     db?.close();
     setDb(null);
@@ -179,7 +219,7 @@ export function AppRoot() {
       <SyncBar status={status} onPress={() => setTab("sync")} />
       {/* Las listas se refrescan con cada sincronización; los formularios NO se vuelven a montar
           (volver de la cámara o la galería dispara una sincronización y borraría lo escrito). */}
-      <View style={{ flex: 1 }} key={FORM_TABS.has(tab) ? tab : `${tab}-${tick}`}>
+      <View style={{ flex: 1 }} key={screenKey(tab, tick, serviceId)}>
         {tab === "home" && <HomeScreen userName={user?.full_name || user?.email || ""} tenantName={tenantName} entitlements={engine.entitlements()} onReport={() => setTab("new-incident")} />}
         {tab === "services" && (
           <ServicesList
@@ -195,6 +235,7 @@ export function AppRoot() {
             db={db}
             id={serviceId}
             newId={newId}
+            tracking={<TrackingCard state={tracking} onPress={onTrackingAction} />}
             onBack={() => setTab("services")}
             onInspect={() => setTab("inspection")}
             onChanged={() => {
@@ -240,15 +281,15 @@ export function AppRoot() {
             }}
           />
         )}
-        {tab === "sync" && <SyncCenter status={status} review={listForReview(db)} receipts={receiptsNeedingAttention(db)} onSyncNow={() => engine.syncNow()} />}
+        {tab === "sync" && <SyncCenter status={status} review={listForReview(db)} receipts={receiptsNeedingAttention(db)} gps={gpsStatus(db)} onSyncNow={() => engine.syncNow()} />}
         {tab === "more" && <MoreScreen mode={theme.mode} onMode={theme.setMode} onLogout={logout} email={user?.email ?? ""} />}
       </View>
-      <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderColor: c.divider, backgroundColor: c.surface }}>
+      <View accessibilityRole="tablist" style={{ flexDirection: "row", borderTopWidth: 1, borderColor: c.divider, backgroundColor: c.surface, paddingBottom: Platform.OS === "android" ? 16 : 0 }}>
         {tabs.map((t) => {
           const active = tab === t.key;
           return (
             <Pressable key={t.key} accessibilityRole="tab" accessibilityState={{ selected: active }} onPress={() => setTab(t.key)} style={{ flex: 1, minHeight: 56, alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ color: active ? c.primary : c["text-muted"], fontWeight: active ? "700" : "500" }}>{t.label}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontSize: 12, paddingHorizontal: 2, color: active ? c.primary : c["text-muted"], fontWeight: active ? "700" : "500" }}>{t.label}</Text>
             </Pressable>
           );
         })}

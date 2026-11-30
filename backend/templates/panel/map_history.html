@@ -1,0 +1,24 @@
+{% extends "panel/base.html" %}
+{% load ff %}
+{% block title %}Historial{% endblock %}
+{% block width %}max-w-[100rem]{% endblock %}
+{% block content %}
+{% include "panel/partials/map_head.html" %}
+<div data-fleetmap="history">
+<h1 class="mb-1 flex items-center gap-2 text-2xl font-semibold">Historial de recorridos <button type="button" class="ff-help" aria-label="Ayuda: Historial" data-ff-tip="Recorrido de un vehículo en un día. Cada consulta queda en la auditoría. Se borra según la retención de Ajustes.">?</button></h1>
+<form method="get" class="mb-4 mt-3 flex flex-wrap items-end gap-3">
+  <div><label class="block text-sm font-semibold" for="h-v">Vehículo</label><select id="h-v" name="vehiculo" class="ff-input !w-auto" required><option value="">Elige…</option>{% for v in vehicles %}<option value="{{ v.pk }}" {% if selected.pk == v.pk %}selected{% endif %}>{{ v.plate }}</option>{% endfor %}</select></div>
+  <div><label class="block text-sm font-semibold" for="h-f">Fecha</label><input id="h-f" type="date" name="fecha" value="{{ day|date:'Y-m-d' }}" class="ff-input !w-auto"></div>
+  <button class="ff-btn-primary">Ver recorrido</button>
+</form>
+{% if data %}
+<div class="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  {% include "panel/partials/kpi.html" with label="Posiciones" value=data.points help="Posiciones guardadas ese día." %}
+  {% include "panel/partials/kpi.html" with label="Distancia GPS" value=data.distance_km|km_decimal help="Estimada con el GPS. Es distinta del odómetro, que es la lectura oficial." %}
+  {% include "panel/partials/kpi.html" with label="Velocidad máxima" value=data.max_speed_kmh|kmh help="La mayor medida con buena precisión." %}
+  {% include "panel/partials/kpi.html" with label="Vacíos" value=data.gaps help="Veces que pasaron más de 5 minutos sin posiciones durante un viaje." %}
+</div>
+{% if data.points %}{% include "panel/partials/map_box.html" %}{{ data|json_script:"history-data" }}{{ fences|json_script:"fences-data" }}{% else %}<p class="text-muted">No hay posiciones de {{ selected.plate }} ese día.</p>{% endif %}
+{% endif %}
+</div>
+{% endblock %}

@@ -254,6 +254,16 @@ def apply_held_events(tenant_id) -> dict:
 # ---------------------------------------------------------------------- pull
 
 
+def entitlements_payload(tenant_id) -> dict | None:
+    from apps.tenancy.models import TenantSettings
+
+    ent = licensing.entitlements(tenant_id)
+    if ent is None:
+        return None
+    gps = TenantSettings.objects.filter(tenant_id=tenant_id).values_list("gps_moving_seconds", "gps_stopped_seconds").first()
+    return {**ent.as_dict(), **({"gps": {"moving_seconds": gps[0], "stopped_seconds": gps[1]}} if gps else {})}
+
+
 def pull(ctx: SyncContext, cursor: str | None, limit: int = MAX_PULL) -> dict:
     since = read_cursor(ctx.tenant_id, cursor)
     limit = max(1, min(limit, MAX_PULL))
@@ -288,12 +298,11 @@ def pull(ctx: SyncContext, cursor: str | None, limit: int = MAX_PULL) -> dict:
                 )
     changes.sort(key=lambda c: c["seq"])
     new_seq = rows[-1].seq if rows else since
-    ent = licensing.entitlements(ctx.tenant_id)
     return {
         "changes": changes,
         "cursor": make_cursor(ctx.tenant_id, new_seq),
         "has_more": has_more,
-        "entitlements": ent.as_dict() if ent else None,
+        "entitlements": entitlements_payload(ctx.tenant_id),
     }
 
 
@@ -328,10 +337,9 @@ def bootstrap(ctx: SyncContext, page_token: str | None, page_size: int = 200) ->
             break
     done = entity_index >= len(handlers)
     next_token = None if done else signing.dumps({**state, "entity_index": entity_index, "after": after}, salt=CURSOR_SALT + ".bootstrap")
-    ent = licensing.entitlements(ctx.tenant_id)
     return {
         "records": records,
         "next": next_token,
         "cursor": make_cursor(ctx.tenant_id, state["seq"]) if done else None,
-        "entitlements": ent.as_dict() if ent else None,
+        "entitlements": entitlements_payload(ctx.tenant_id),
     }

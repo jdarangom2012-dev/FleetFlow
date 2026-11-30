@@ -191,3 +191,15 @@ Sustituye lo propuesto en el catálogo: no existe `POST /exports`; el Excel se d
 | `GET /dashboard?from=&to=` | Módulo REPORTS. `operational` para Dueño, Administrador, Despachador, Financiero y Auditor. `financial` (ingreso, costo, margen, `margin_pct` nulo sin ingreso, cobertura y avisos) solo para quien ve dinero |
 | `GET /reports/{type}?from=&to=&vehicle=&driver=&status=` | `vehiculos`, `viajes`, `gastos`, `servicios` (REPORTS); `clientes`, `rutas`, `comparativo` (REPORTS_ADVANCED). Responde `columns`, `rows`, `totals`, `notes` y `reconciliation`. Cada reporte acepta solo sus filtros |
 | Errores | `422 invalid_date`, `invalid_period`, `period_too_long` (más de un año), `invalid_filter`, `too_many_rows` (más de 20.000); `403 module_not_in_plan`; `404` si el reporte no existe |
+
+## 10. Rastreo implementado (Sprint 07)
+| Endpoint | Contrato |
+|---|---|
+| `POST /tracking/batch` | Conductor, módulo GPS. `{device_id, points: [{id, service_id, lat, lon, accuracy, speed_kmh, heading, captured_at}]}`, máximo 500. Responde `{accepted, duplicated, rejected: [{id, code}], retry: [id]}`. El teléfono borra todo menos `retry` |
+| Códigos por punto | `malformed`, `invalid_date`, `future_date`, `too_old`, `invalid_coordinates`, `not_assigned`, `outside_trip` |
+| `GET /tracking/latest` · `GET /tracking/history?vehicle=&from=&to=` | Dueño, Administrador, Despachador y Auditor. Historial de hasta 2 días, auditado |
+| `POST /tracking/ws-ticket` · `WS /ws/fleet?ticket=` | Ticket de un uso, 60 s. Mensajes `snapshot` y `position`; cierre 4403 (sin permiso) y 4001 (renovar) |
+| `GET /geofences` | Geocercas de la empresa. Se crean y editan en el panel |
+| `entitlements.gps` | `{moving_seconds, stopped_seconds}` en `pull` y `bootstrap` |
+
+Cambios frente a la propuesta: no hay CRUD público de geocercas ni `GET /geofence-events`; se usan desde el panel.

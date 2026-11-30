@@ -18,6 +18,7 @@ ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.
 ADMIN_URL = env("ADMIN_URL", default="nt-admin/")
 
 INSTALLED_APPS = [
+    "daphne",  # runserver ASGI (WebSocket) en desarrollo
     "jazzmin",  # debe ir antes de django.contrib.admin
     "django.contrib.admin",
     "django.contrib.auth",
@@ -45,6 +46,7 @@ INSTALLED_APPS = [
     "apps.inspections",
     "apps.expenses",
     "apps.reports",
+    "apps.tracking",
     "apps.sync",
     "apps.incidents",
     "apps.platform_admin",
@@ -198,11 +200,28 @@ from .jazzmin import JAZZMIN_SETTINGS, JAZZMIN_UI_TWEAKS  # noqa: E402,F401
 
 FF_ENVIRONMENT = env("DJANGO_ENV", default="development")
 
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {
+            # redis-py corta toda lectura a los 5 s, justo lo que espera channels_redis: sin este margen, un canal
+            # quieto se desconecta solo (test_canal_quieto_no_se_desconecta).
+            "hosts": [{"address": env("REDIS_URL", default="redis://127.0.0.1:6380/0"), "socket_timeout": 30}],
+            "capacity": 500,
+            "expiry": 30,
+        },
+    }
+}
+# Mapa (ADR-018 y ADR-026): MapLibre. Las teselas públicas de OSM son solo para desarrollo; producción usa las propias.
+MAP_TILES_URL = env("MAP_TILES_URL", default="https://tile.openstreetmap.org/{z}/{x}/{y}.png")
+MAP_ATTRIBUTION = env("MAP_ATTRIBUTION", default="© OpenStreetMap contributors")
+
 CELERY_BROKER_URL = env("REDIS_URL", default="redis://127.0.0.1:6380/0")
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 CELERY_TASK_SERIALIZER = "json"
 CELERY_TIMEZONE = "America/Bogota"
 CELERY_BEAT_SCHEDULE = {
+    "tracking-daily": {"task": "tracking.daily", "schedule": crontab(hour=3, minute=0)},
     "billing-daily": {"task": "billing.run_daily", "schedule": crontab(hour=2, minute=15)},  # 2:15 a. m. en Colombia
 }
 

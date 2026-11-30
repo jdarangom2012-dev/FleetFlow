@@ -47,6 +47,7 @@ Versiones alineadas con `bundledNativeModules.json` de Expo 58.1.0. Se instalan 
 |---|---|
 | tailwindcss | 4.3.x mediante el binario standalone que gestiona django-tailwind-cli |
 | htmx.org | 2.0.11, servido como archivo local (sin CDN, por CSP) |
+| maplibre-gl | 5.24.1 (BSD-3), archivo local, compilación CSP con su worker (Sprint 07) |
 | @googlemaps/js-api-loader | 2.1.x (`@types/google.maps` 3.67) |
 | @playwright/test | 1.65.x (pruebas E2E del panel y de la consola) |
 

@@ -18,7 +18,10 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.nautilustech.fleetflow"
+      "package": "com.nautilustech.fleetflow",
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -37,6 +40,15 @@
           "cameraPermission": "FleetFlow usa la cámara para fotografiar facturas y comprobantes de gastos.",
           "photosPermission": "FleetFlow usa tus fotos para adjuntar comprobantes de gastos.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "FleetFlow usa tu ubicación solo durante un servicio en curso, para que tu empresa vea el recorrido.",
+          "isAndroidForegroundServiceEnabled": true,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": true
         }
       ]
     ],

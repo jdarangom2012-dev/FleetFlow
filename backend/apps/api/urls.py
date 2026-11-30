@@ -1,7 +1,7 @@
 from django.urls import path
 from drf_spectacular.views import SpectacularAPIView
 
-from . import auth_views, expense_views, fleet_views, report_views, sync_views, views
+from . import auth_views, expense_views, fleet_views, report_views, sync_views, tracking_views, views
 
 app_name = "api"
 
@@ -20,6 +20,11 @@ urlpatterns = [
     path("tenant", views.TenantView.as_view(), name="tenant"),
     path("tenant/settings", views.TenantSettingsView.as_view(), name="tenant-settings"),
     path("tenant/subscription", views.SubscriptionView.as_view(), name="tenant-subscription"),
+    path("tracking/batch", tracking_views.BatchView.as_view(), name="tracking-batch"),
+    path("tracking/latest", tracking_views.LatestView.as_view(), name="tracking-latest"),
+    path("tracking/history", tracking_views.HistoryView.as_view(), name="tracking-history"),
+    path("tracking/ws-ticket", tracking_views.TicketView.as_view(), name="tracking-ticket"),
+    path("geofences", tracking_views.GeofencesView.as_view(), name="geofences"),
     path("dashboard", report_views.DashboardView.as_view(), name="dashboard"),
     path("reports/<slug:code>", report_views.ReportView.as_view(), name="report"),
     path("tenant/billing-periods", views.BillingPeriodsView.as_view(), name="tenant-billing-periods"),

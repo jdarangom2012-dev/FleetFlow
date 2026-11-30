@@ -234,6 +234,9 @@ def transition(
         trip.ended_at = occurred_at
         trip.status = TripStatus.CLOSED
         trip.save(update_fields=["odometer_end", "ended_at", "status", "updated_at", "version"])
+        from apps.tracking.services import close_alerts_for_trip
+
+        close_alerts_for_trip(trip)
         vehicle = assignment.vehicle
         if odometer_km > vehicle.odometer_km:
             Vehicle.objects.filter(pk=vehicle.pk).update(odometer_km=odometer_km)
@@ -243,6 +246,10 @@ def transition(
             )
     if to == S.CANCELLED:
         service.cancel_reason = reason.strip()[:300]
+        if trip is None and assignment is not None:
+            # Libera el horario: un rango vacío no se cruza con nada y el conductor sigue viendo la cancelación.
+            assignment.period = DateTimeTZRange(empty=True)
+            assignment.save(update_fields=["period", "updated_at", "version"])
     service.status = to
     service.save(update_fields=["status", "cancel_reason", "updated_at", "version"])
     _event(service, from_status, to, actor, occurred_at, source, note=reason)
