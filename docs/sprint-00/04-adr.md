@@ -224,3 +224,16 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
   - **Retiro de módulo** (`ModuleWithdrawal`): decide si un evento offline se aplica, se retiene o se rechaza. La hora del teléfono no es confiable, por eso lo "anterior al retiro" se acepta solo 72 h.
   - **Suspensión** administrativa: un pago nunca la levanta; reactivar vuelve al estado anterior.
   - **Trigger de vehículos**: reconoce PENDIENTE_PAGO y la prueba terminada, con la fecha de Colombia.
+
+## ADR-025 Rentabilidad, reportes y Excel (Sprint 06)
+- **Fecha**: 2026-11-29 · **Estado**: Aceptado.
+- **Decisiones**:
+  - **Ingreso reconocido**: tarifa de un servicio FINALIZADO, una sola vez, en la fecha en que terminó su último viaje, en la zona horaria de la empresa. No es dinero recibido.
+  - **Costo**: gastos APROBADOS. El anticipo no es costo. Los pendientes se informan aparte.
+  - **Dos vistas que concilian**: por vehículo (gastos con fecha en el periodo) y por viaje (todos sus gastos más su parte de los gastos del vehículo sin servicio). Un puente explica la diferencia y siempre cierra en cero.
+  - **Reparto** por km o por cantidad de viajes (`TenantSettings.cost_allocation_method`), con mayor residuo para que sume exacto. Se calcula al consultar. `CostAllocation` deja de ser tabla hasta que exista un cierre contable.
+  - **Una sola definición por reporte** (`apps/reports/catalog.py`) para panel, API y Excel.
+  - **Excel**: openpyxl. El texto de las personas se guarda como texto literal, nunca como fórmula. Cada exportación queda en la auditoría.
+  - **Lectura siempre disponible**: dashboard y reportes funcionan con la cuenta vencida o suspendida.
+  - **Sin librería de gráficos**: SVG generado en el servidor, con tabla alterna y ayuda por teclado.
+- **Consecuencias**: los reportes pasados cambian si se aprueba un gasto viejo o se cambia el reparto. Un cierre de periodos requeriría guardar resultados.

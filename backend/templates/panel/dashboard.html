@@ -1,24 +1,87 @@
 {% extends "panel/base.html" %}
+{% load ff %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <h1 class="mb-1 text-2xl font-semibold">Dashboard</h1>
-<p class="mb-6 text-muted">Resumen de tu cuenta. Los indicadores de operación y finanzas llegan con los módulos de los próximos sprints.</p>
+{% if not show_ops and not show_money %}
+<p class="mb-6 text-muted">Resumen de tu cuenta.</p>
+{% else %}
+<p class="mb-4 text-muted">Operación{% if show_money %} y finanzas{% endif %} de {{ period.label }}.</p>
+{% include "panel/partials/period.html" %}
+{% endif %}
+
+{% if show_ops %}
+<h2 class="mb-3 text-lg font-semibold">Operación</h2>
 <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-  <div class="ff-card">
-    <p class="flex items-center gap-2 text-sm text-muted">Plan <button type="button" class="ff-help" aria-label="Ayuda: Plan" data-ff-tip="Conjunto de módulos contratados. Solo NautilusTech lo cambia.">?</button></p>
-    <p class="mt-1 text-2xl font-semibold">{{ ff_entitlements.plan_name|default:"—" }}</p>
+  {% include "panel/partials/kpi.html" with label="Servicios de hoy" value=ops.today_total help="Servicios programados para hoy, en cualquier estado." %}
+  {% include "panel/partials/kpi.html" with label="Viajes terminados" value=ops.finished help="Servicios finalizados cuyo viaje terminó en el periodo." %}
+  {% include "panel/partials/kpi.html" with label="Kilómetros" value=ops.km|km help="Suma de odómetro final menos inicial de los viajes cerrados en el periodo." %}
+  {% include "panel/partials/kpi.html" with label="Vehículos activos" value=ops.vehicles_active help="Vehículos activos hoy. Los que están en taller se cuentan aparte." %}
+</div>
+<div class="mt-4 grid gap-4 lg:grid-cols-2">
+  <section class="ff-card"><h3 class="mb-2 font-semibold">Hoy</h3>
+    {% if ops.today %}<ul class="space-y-1">{% for s in ops.today %}<li class="flex justify-between"><span>{{ s.label }}</span><span class="font-semibold">{{ s.n }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="text-muted">No hay servicios programados para hoy.</p>{% endif %}
+  </section>
+  <section class="ff-card"><h3 class="mb-2 flex items-center gap-2 font-semibold">Requiere atención <button type="button" class="ff-help" aria-label="Ayuda: Requiere atención" data-ff-tip="Situación actual, no depende del periodo elegido. Los servicios cancelados sí son del periodo.">?</button></h3>
+    <ul class="space-y-1">
+      <li class="flex justify-between"><span>Hallazgos críticos sin resolver</span><span class="font-semibold {% if ops.critical_inspections %}text-error{% endif %}">{{ ops.critical_inspections }}</span></li>
+      <li class="flex justify-between"><span>Novedades abiertas</span><span class="font-semibold">{{ ops.open_incidents }}</span></li>
+      <li class="flex justify-between"><span>Licencias de conducción vencidas o por vencer en 30 días</span><span class="font-semibold {% if ops.licenses_expiring %}text-warning{% endif %}">{{ ops.licenses_expiring }}</span></li>
+      <li class="flex justify-between"><span>Vehículos en taller</span><span class="font-semibold">{{ ops.vehicles_workshop }}</span></li>
+      <li class="flex justify-between"><span>Servicios cancelados en el periodo</span><span class="font-semibold">{{ ops.cancelled }} de {{ ops.scheduled_total }}</span></li>
+    </ul>
+  </section>
+</div>
+{% endif %}
+
+{% if show_money %}
+<h2 class="mb-3 mt-8 text-lg font-semibold">Finanzas <span class="ff-badge bg-info-tint text-info">Margen estimado</span></h2>
+{% if p.warnings %}<ul class="mb-4 rounded-lg bg-warning-tint px-4 py-3 text-sm text-warning">{% for w in p.warnings %}<li>! {{ w }}</li>{% endfor %}</ul>{% endif %}
+<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+  {% include "panel/partials/kpi.html" with label="Ingreso" value=p.total.income|cop help="Tarifas de los servicios finalizados en el periodo. No es dinero recibido." %}
+  {% include "panel/partials/kpi.html" with label="Costo" value=p.total.cost|cop help="Gastos aprobados con fecha en el periodo. Los anticipos no son costo." %}
+  {% include "panel/partials/kpi.html" with label="Margen" value=p.total.margin|cop help="Ingreso menos costo. No incluye mantenimiento programado, depreciación ni nómina." %}
+  {% include "panel/partials/kpi.html" with label="Margen %" value=p.total.pct|pct help="Margen dividido por el ingreso. Sin ingreso no se calcula." %}
+  {% include "panel/partials/kpi.html" with label="Gastos por aprobar" value=pending.amount|cop help="Todos los gastos pendientes, sin importar el periodo. No cuentan como costo hasta aprobarlos." note=pending.count|stringformat:"d gasto(s)" %}
+  {% if advances is not None %}{% include "panel/partials/kpi.html" with label="Anticipos por liquidar" value=advances|cop help="Dinero entregado a conductores que todavía no se ha liquidado." %}{% endif %}
+</div>
+<section class="ff-card mt-4" aria-labelledby="tendencia">
+  <div class="mb-2 flex flex-wrap items-center justify-between gap-3">
+    <h3 id="tendencia" class="flex items-center gap-2 font-semibold">Ingreso y costo por mes <button type="button" class="ff-help" aria-label="Ayuda: Ingreso y costo por mes" data-ff-tip="Seis meses hasta el final del periodo elegido. Pasa el cursor, toca o usa Tab sobre un mes para ver los valores.">?</button></h3>
+    <p class="flex gap-4 text-sm"><span class="flex items-center gap-2"><span class="inline-block size-3 rounded-sm" style="background:var(--ff-chart-income)"></span>Ingreso</span><span class="flex items-center gap-2"><span class="inline-block size-3 rounded-sm" style="background:var(--ff-chart-cost)"></span>Costo</span></p>
   </div>
-  <div class="ff-card">
-    <p class="flex items-center gap-2 text-sm text-muted">Licencias en uso <button type="button" class="ff-help" aria-label="Ayuda: Licencias" data-ff-tip="Vehículos activos o en taller que ocupan cupo, frente a los contratados.">?</button></p>
-    <p class="mt-1 text-2xl font-semibold">{{ ff_entitlements.vehicles_used }} de {{ ff_entitlements.max_vehicles }}</p>
-  </div>
-  <div class="ff-card">
-    <p class="flex items-center gap-2 text-sm text-muted">Usuarios activos <button type="button" class="ff-help" aria-label="Ayuda: Usuarios" data-ff-tip="Personas con acceso activo a esta empresa.">?</button></p>
-    <p class="mt-1 text-2xl font-semibold">{{ active_users }}</p>
-  </div>
-  <div class="ff-card">
-    <p class="flex items-center gap-2 text-sm text-muted">Estado <button type="button" class="ff-help" aria-label="Ayuda: Estado" data-ff-tip="PRUEBA, ACTIVA o PENDIENTE_PAGO: operación normal. VENCIDA o SUSPENDIDA: solo lectura, sin pérdida de datos.">?</button></p>
-    <p class="mt-1 text-2xl font-semibold">{{ ff_entitlements.subscription_status|default:"—" }}</p>
-  </div>
+  <div class="overflow-x-auto"><svg viewBox="0 0 {{ trend.width }} 210" class="w-full min-w-[560px] max-w-4xl" role="group" aria-label="Columnas de ingreso y costo por mes">
+    <g stroke="var(--ff-divider)" stroke-width="1"><line x1="50" x2="{{ trend.width }}" y1="20" y2="20"/><line x1="50" x2="{{ trend.width }}" y1="100" y2="100"/><line x1="50" x2="{{ trend.width }}" y1="{{ trend.base }}" y2="{{ trend.base }}"/></g>
+    <g fill="var(--ff-text-muted)" font-size="10" text-anchor="end"><text x="46" y="23">{{ trend.top|millones }}</text><text x="46" y="103">{{ trend.half|millones }}</text><text x="46" y="183">0</text></g>
+    {% for b in trend.bars %}<g class="ff-mark" tabindex="0" role="img" aria-label="{{ b.month|date:'F Y' }}: ingreso {{ b.income|cop }}, costo {{ b.cost|cop }}, margen {{ b.margin|cop }}" data-ff-tip="{{ b.month|date:'F Y' }}: ingreso {{ b.income|cop }} · costo {{ b.cost|cop }} · margen {{ b.margin|cop }}">
+      <rect x="{{ b.hit_x }}" y="10" width="98" height="{{ trend.base }}" fill="transparent"/>
+      {% if b.hi %}<rect x="{{ b.xi }}" y="{{ b.yi }}" width="{{ trend.bar }}" height="{{ b.hi }}" rx="3" fill="var(--ff-chart-income)"/>{% endif %}
+      {% if b.hc %}<rect x="{{ b.xc }}" y="{{ b.yc }}" width="{{ trend.bar }}" height="{{ b.hc }}" rx="3" fill="var(--ff-chart-cost)"/>{% endif %}
+      <text x="{{ b.mid }}" y="198" text-anchor="middle" font-size="11" fill="var(--ff-text-muted)">{{ b.month|date:"M Y" }}</text>
+    </g>{% endfor %}
+  </svg></div>
+  <details class="mt-2 text-sm"><summary class="cursor-pointer text-primary underline">Ver como tabla</summary>
+    <table class="mt-2 w-full max-w-xl"><thead><tr><th class="ff-th">Mes</th><th class="ff-th !text-right">Ingreso</th><th class="ff-th !text-right">Costo</th><th class="ff-th !text-right">Margen</th></tr></thead><tbody>{% for b in trend.bars %}<tr class="border-t border-divider"><td class="ff-td">{{ b.month|date:"F Y" }}</td><td class="ff-td text-right">{{ b.income|cop }}</td><td class="ff-td text-right">{{ b.cost|cop }}</td><td class="ff-td text-right">{{ b.margin|cop }}</td></tr>{% endfor %}</tbody></table>
+  </details>
+</section>
+<div class="mt-4 grid gap-4 lg:grid-cols-2">
+  <section class="ff-card"><h3 class="mb-2 flex items-center gap-2 font-semibold">Vehículos con mayor margen <button type="button" class="ff-help" aria-label="Ayuda: Vehículos con mayor margen" data-ff-tip="Los cinco primeros del periodo. El reporte completo está en Reportes.">?</button></h3>
+    {% if top_vehicles %}<table class="w-full text-sm"><thead><tr><th class="ff-th">Vehículo</th><th class="ff-th !text-right">Ingreso</th><th class="ff-th !text-right">Costo</th><th class="ff-th !text-right">Margen</th><th class="ff-th !text-right">%</th></tr></thead><tbody>{% for v in top_vehicles %}<tr class="border-t border-divider"><td class="ff-td font-semibold">{{ v.plate }}</td><td class="ff-td text-right">{{ v.income|cop }}</td><td class="ff-td text-right">{{ v.cost|cop }}</td><td class="ff-td text-right font-semibold {% if v.margin < 0 %}text-error{% endif %}">{{ v.margin|cop }}</td><td class="ff-td text-right">{{ v.pct|pct }}</td></tr>{% endfor %}</tbody></table>
+    <a class="mt-2 inline-block text-primary underline" href="{% url 'panel:report' 'vehiculos' %}?desde={{ period.start|date:'Y-m-d' }}&hasta={{ period.end|date:'Y-m-d' }}">Ver reporte completo</a>
+    {% else %}<p class="text-muted">Sin viajes ni gastos aprobados en el periodo.</p>{% endif %}
+  </section>
+  <section class="ff-card"><h3 class="mb-2 font-semibold">Costos por categoría</h3>
+    {% if categories %}<ul class="space-y-2 text-sm">{% for c in categories %}<li><div class="flex justify-between"><span>{{ c.name }}</span><span class="font-semibold">{{ c.amount|cop }}</span></div><div class="mt-1 h-2 rounded-full bg-surface-2"><div class="h-2 rounded-full" style="width:{{ c.width }}%;background:var(--ff-chart-cost)"></div></div></li>{% endfor %}</ul>
+    {% else %}<p class="text-muted">Sin gastos aprobados en el periodo.</p>{% endif %}
+  </section>
+</div>
+{% endif %}
+
+<h2 class="mb-3 mt-8 text-lg font-semibold">Cuenta</h2>
+<div class="grid gap-4 sm:grid-cols-3">
+  {% include "panel/partials/kpi.html" with label="Plan" value=ff_entitlements.plan_name|default:"—" help="Conjunto de módulos contratados. Solo NautilusTech lo cambia." %}
+  <div class="ff-card"><p class="flex items-center gap-2 text-sm text-muted">Licencias en uso <button type="button" class="ff-help" aria-label="Ayuda: Licencias" data-ff-tip="Vehículos activos o en taller que ocupan cupo, frente a los contratados.">?</button></p><p class="mt-1 text-2xl font-semibold">{{ ff_entitlements.vehicles_used }} de {{ ff_entitlements.max_vehicles }}</p></div>
+  {% include "panel/partials/kpi.html" with label="Estado" value=ff_entitlements.status_label|default:"—" help="Prueba, activa o pago pendiente: operación normal. Vencida o suspendida: solo lectura, sin pérdida de datos." %}
 </div>
 {% endblock %}

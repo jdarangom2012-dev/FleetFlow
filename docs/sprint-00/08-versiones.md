@@ -60,3 +60,5 @@ Versiones alineadas con `bundledNativeModules.json` de Expo 58.1.0. Se instalan 
 | Nginx | `nginx:stable-alpine` (Sprint 10) |
 
 Las versiones se fijan con lockfiles: `requirements/*.txt` generados con hashes (pip-tools) y `package-lock.json`. Cualquier cambio de versión mayor requiere un ADR.
+
+Sprint 06: se agregó `openpyxl` 3.1.5 (exportación a Excel), fijada con hashes en `requirements/`.

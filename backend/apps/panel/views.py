@@ -109,12 +109,6 @@ def select_tenant(request):
     return render(request, "panel/select_tenant.html", {"rows": rows})
 
 
-@tenant_required()
-def dashboard(request):
-    users = Membership.objects.filter(status=MembershipStatus.ACTIVE).count()
-    return render(request, "panel/dashboard.html", {"active_users": users})
-
-
 @tenant_required(action="subscription.view")
 def subscription(request):
     form = forms.ChangeRequestForm(request.POST or None)

@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "apps.dispatch",
     "apps.inspections",
     "apps.expenses",
+    "apps.reports",
     "apps.sync",
     "apps.incidents",
     "apps.platform_admin",

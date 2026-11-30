@@ -22,7 +22,7 @@
   }
 
   document.addEventListener("click", function (e) {
-    var help = e.target.closest(".ff-help");
+    var help = e.target.closest(".ff-help, .ff-mark");
     if (help) {
       e.preventDefault();
       show(help); // clic o toque siempre muestra (el hover previo no debe cerrarla); Escape o clic fuera la cierra
@@ -40,10 +40,10 @@
     var confirmBtn = e.target.closest("[data-ff-confirm]");
     if (confirmBtn && !window.confirm(confirmBtn.getAttribute("data-ff-confirm"))) { e.preventDefault(); }
   });
-  document.addEventListener("mouseover", function (e) { var h = e.target.closest && e.target.closest(".ff-help"); if (h) show(h); });
-  document.addEventListener("mouseout", function (e) { if (e.target.closest && e.target.closest(".ff-help")) hide(); });
-  document.addEventListener("focusin", function (e) { if (e.target.classList && e.target.classList.contains("ff-help")) show(e.target); });
-  document.addEventListener("focusout", function (e) { if (e.target.classList && e.target.classList.contains("ff-help")) hide(); });
+  document.addEventListener("mouseover", function (e) { var h = e.target.closest && e.target.closest(".ff-help, .ff-mark"); if (h) show(h); });
+  document.addEventListener("mouseout", function (e) { if (e.target.closest && e.target.closest(".ff-help, .ff-mark")) hide(); });
+  document.addEventListener("focusin", function (e) { if (e.target.classList && e.target.matches(".ff-help, .ff-mark")) show(e.target); });
+  document.addEventListener("focusout", function (e) { if (e.target.classList && e.target.matches(".ff-help, .ff-mark")) hide(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
 
   // Tema: aplica al instante y guarda la preferencia en el servidor (cookie).

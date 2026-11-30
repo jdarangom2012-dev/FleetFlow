@@ -292,7 +292,7 @@ parts = [f'<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name
  'Cada <b>?</b> tiene su propia ayuda: se abre con clic, toque o teclado (Enter/Espacio) y muestra un tooltip al pasar el cursor. '
  'El manual se actualizará con capturas reales en cada sprint. Funciones marcadas con insignia dependen del plan contratado.</p>',
  '<nav class="toc" aria-label="Contenido"><a href="#app">1. App móvil</a><a href="#panel">2. Panel empresarial</a>'
- '<a href="#consola">3. Consola de superadministración (Jazzmin)</a><a href="#glosario">4. Glosario de licencias</a><a href="#capturas">5. Capturas reales (Sprint 01)</a><a href="#movil">6. App móvil real (Sprint 02)</a><a href="#servicios">7. Servicios y flota (Sprint 03)</a><a href="#gastos">8. Gastos, anticipos y liquidaciones (Sprint 04)</a><a href="#comercial">9. Modelo comercial (Sprint 05)</a></nav>',
+ '<a href="#consola">3. Consola de superadministración (Jazzmin)</a><a href="#glosario">4. Glosario de licencias</a><a href="#capturas">5. Capturas reales (Sprint 01)</a><a href="#movil">6. App móvil real (Sprint 02)</a><a href="#servicios">7. Servicios y flota (Sprint 03)</a><a href="#gastos">8. Gastos, anticipos y liquidaciones (Sprint 04)</a><a href="#comercial">9. Modelo comercial (Sprint 05)</a><a href="#reportes">10. Dashboard y reportes (Sprint 06)</a></nav>',
  '<h2 id="app">1. App móvil (conductor)</h2><main>', *[phone(*s) for s in MOBILE], '</main>',
  '<h2 id="panel">2. Panel empresarial (web)</h2><p>Para Dueño, Administrador, Despachador, Financiero y Auditor. Es independiente de la consola de NautilusTech: los usuarios de empresa no tienen acceso al Django Admin.</p><main>',
  *[phone(*s) for s in PANEL], '</main>',
@@ -429,6 +429,35 @@ for t, d in ESTADOS:
 parts.append('</dl><main>')
 for f, cap, helps in S5:
     parts.append(f'<section class="wide"><h3>{esc(cap)}</h3><img src="sprint-05/evidencias/{f}" alt="{esc(cap)}" loading="lazy" style="width:100%;border-radius:12px;border:1px solid var(--bd)"><dl class="jz-help">')
+    for t, d in helps:
+        parts.append(f'<dt>{esc(t)} {help_btn(t, d)}</dt><dd>{esc(d)}</dd>')
+    parts.append('</dl></section>')
+S6 = [
+    ("panel-dashboard-light.png", "Dashboard operativo y financiero (tema claro)", [
+        ("Ingreso", "Tarifas de los servicios finalizados en el periodo. No es dinero recibido."),
+        ("Costo", "Gastos aprobados con fecha en el periodo. Los anticipos no son costo."),
+        ("Margen", "Ingreso menos costo. Es estimado: no incluye mantenimiento programado, depreciación ni nómina."),
+        ("Margen %", "Margen dividido por el ingreso. Sin ingreso no se calcula.")]),
+    ("panel-dashboard-dark.png", "Dashboard en tema oscuro", [
+        ("Gráfico por mes", "Pasa el cursor, toca o usa Tab sobre un mes. También puedes verlo como tabla.")]),
+    ("panel-dashboard-movil.png", "Dashboard en celular", [
+        ("Periodo", "Elige desde y hasta. Por defecto, el mes en curso; máximo un año.")]),
+    ("panel-reportes.png", "Reportes disponibles", [
+        ("Reportes avanzados", "Clientes, rutas y comparativo, desde el plan Profesional.")]),
+    ("panel-reporte-vehiculos.png", "Rentabilidad por vehículo, con conciliación y exportación", [
+        ("Conciliación", "Explica por qué el costo por viaje y por vehículo pueden ser distintos. Cuadra peso a peso."),
+        ("Exportar", "Descarga todas las filas con los filtros actuales. Queda en la auditoría.")]),
+    ("panel-reporte-viajes.png", "Rentabilidad por viaje", [
+        ("Gastos repartidos", "Parte de los gastos del vehículo que no son de un servicio. Se reparten por km o por viaje, según Ajustes.")]),
+    ("panel-reporte-clientes.png", "Rentabilidad por cliente", [("Por cliente", "Viajes terminados agrupados por cliente.")]),
+    ("panel-reporte-comparativo.png", "Comparativo con el periodo anterior", [("Periodo anterior", "El inmediatamente anterior, de igual duración.")]),
+    ("panel-reportes-esencial.png", "Reportes en el plan Esencial", [("Candado", "Reporte de un plan superior; la ayuda dice cuál lo habilita.")]),
+]
+parts.append('</main>')
+parts.append('<h2 id="reportes">10. Dashboard y reportes (Sprint 06)</h2><p>Capturas reales con datos ficticios. El despachador ve la operación sin dinero; el Administrador ve el margen solo si el Dueño lo activa en Ajustes. Todo sigue disponible con la cuenta vencida o suspendida.</p><main>')
+for f, cap, helps in S6:
+    w = "max-width:390px" if "movil" in f else "width:100%"
+    parts.append(f'<section class="wide"><h3>{esc(cap)}</h3><img src="sprint-06/evidencias/{f}" alt="{esc(cap)}" loading="lazy" style="{w};border-radius:12px;border:1px solid var(--bd)"><dl class="jz-help">')
     for t, d in helps:
         parts.append(f'<dt>{esc(t)} {help_btn(t, d)}</dt><dd>{esc(d)}</dd>')
     parts.append('</dl></section>')

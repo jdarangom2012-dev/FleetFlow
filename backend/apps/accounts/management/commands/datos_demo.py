@@ -103,6 +103,7 @@ class Command(BaseCommand):
 
         self._flota(tenant)
         self._finanzas(tenant)
+        self._historial(tenant)
 
         out = settings.BASE_DIR / ".demo"
         out.mkdir(exist_ok=True)
@@ -181,6 +182,84 @@ class Command(BaseCommand):
                     )
                     dispatch.transition(s, "PROGRAMADO", actor=owner, actor_roles={"OWNER"})
                     dispatch.assign(s, driver=driver, vehicle=van, actor=owner)
+
+    def _historial(self, tenant):
+        """Sprint 06: viajes y gastos ficticios de seis meses para el dashboard y los reportes."""
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        from psycopg.types.range import TimestamptzRange
+
+        from apps.billing.services import add_months
+        from apps.dispatch.models import Assignment, Service, Stop, Trip
+        from apps.expenses.models import Expense, ExpenseCategory
+        from apps.fleet.models import Customer, Driver, Vehicle
+
+        tz = ZoneInfo("America/Bogota")
+        owner = User.objects.get(email="dueno@transportes-ejemplo.test")
+        with context.tenant_context(tenant.id, user_id=owner.pk):
+            if Service.objects.filter(reference__startswith="HIST-").exists():
+                return
+            drivers = list(Driver.objects.order_by("full_name"))
+            customers = list(Customer.objects.order_by("name"))
+            cat = {c.code: c for c in ExpenseCategory.objects.all()}
+            routes = [
+                ("Aeropuerto JMC, Rionegro", "Hotel Demo El Poblado", 280000, 42),
+                ("Calle 10 # 43-12, El Poblado", "Colegio Ficticio de Envigado", 150000, 18),
+                ("Terminal del Norte", "Centro Empresarial Ficticio", 190000, 25),
+            ]
+            today = datetime.now(tz).date()
+            n = 0
+            for back in range(5, -1, -1):
+                month = add_months(today.replace(day=1), -back)
+                for vi, plate in enumerate(("ABC123", "DEF456", "GHI789")):
+                    vehicle = Vehicle.objects.get(plate=plate)
+                    for k in range(4 + (5 - back) // 2 - vi):
+                        end = datetime(month.year, month.month, 3 + k * 4 + vi, 9 + vi * 3, 0, tzinfo=tz)
+                        if end >= datetime.now(tz):
+                            continue
+                        n += 1
+                        origin, dest, fare, km = routes[(k + vi) % 3]
+                        s = Service.objects.create(
+                            customer=customers[n % len(customers)],
+                            reference=f"HIST-{n:03d}",
+                            scheduled_start=end - timedelta(hours=1),
+                            scheduled_end=end,
+                            passengers_count=6,
+                            fare_cop=fare + back * 1000,
+                            status="FINALIZADO",
+                            created_by=owner,
+                        )
+                        Stop.objects.create(service=s, sequence=1, kind="RECOGIDA", address=origin, status="COMPLETADO", completed_at=end)
+                        Stop.objects.create(service=s, sequence=2, kind="DESTINO", address=dest, status="COMPLETADO", completed_at=end)
+                        a = Assignment.objects.create(
+                            service=s,
+                            driver=drivers[vi % len(drivers)],
+                            vehicle=vehicle,
+                            period=TimestamptzRange(end - timedelta(hours=1), end),
+                            assigned_by=owner,
+                        )
+                        Trip.objects.create(
+                            service=s,
+                            assignment=a,
+                            started_at=end - timedelta(hours=1),
+                            ended_at=end,
+                            odometer_start=10000 + n * 60,
+                            odometer_end=10000 + n * 60 + km,
+                            status="CERRADO",
+                        )
+                        common = {"driver": a.driver, "vehicle": vehicle, "status": "APROBADO", "created_by": owner, "reviewed_by": owner}
+                        Expense.objects.create(
+                            service=s, category=cat["PEAJE"], amount_cop=18000, occurred_at=end, vendor_name="Peaje Ficticio", **common
+                        )
+                        if k % 2 == 0:
+                            Expense.objects.create(
+                                category=cat["LAVADO"],
+                                amount_cop=35000 + vi * 60000,
+                                occurred_at=end,
+                                vendor_name="Lavadero Ficticio",
+                                **common,
+                            )
 
     def _finanzas(self, tenant):
         """Sprint 04: un anticipo y gastos ficticios del conductor demo (pendientes y aprobados)."""

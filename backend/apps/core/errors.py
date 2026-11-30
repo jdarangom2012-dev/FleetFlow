@@ -16,7 +16,7 @@ class BusinessError(exceptions.APIException):
     title = "No se pudo completar la operación"
 
     def __init__(self, detail=None, code=None, title=None, status_code=None, **extra):
-        super().__init__(detail=detail or self.title, code=code or self.default_code)
+        super().__init__(detail=detail or title or self.title, code=code or self.default_code)
         if status_code:
             self.status_code = status_code
         self.code = code or self.default_code

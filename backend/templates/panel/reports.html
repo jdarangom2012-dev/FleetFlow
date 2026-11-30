@@ -1,0 +1,14 @@
+{% extends "panel/base.html" %}
+{% block title %}Reportes{% endblock %}
+{% block content %}
+<h1 class="mb-1 text-2xl font-semibold">Reportes</h1>
+<p class="mb-6 text-muted">Elige un reporte, ajusta el periodo y expórtalo a Excel con los mismos totales.</p>
+<div class="grid gap-4 md:grid-cols-2">
+  {% for x in rows %}
+  <section class="ff-card"><h2 class="font-semibold">{% if x.locked %}<span aria-hidden="true">🔒</span> {% endif %}{{ x.r.title }}</h2>
+    <p class="mt-1 text-sm text-muted">{{ x.r.help }}</p>
+    {% if x.locked %}<p class="mt-3 text-sm">{{ x.locked }}</p>{% else %}<a class="ff-btn-secondary mt-3" href="{% url 'panel:report' x.r.code %}" aria-label="Abrir {{ x.r.title }}">Abrir</a>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

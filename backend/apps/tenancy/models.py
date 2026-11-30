@@ -44,6 +44,11 @@ class Tenant(TimestampedModel):
         return self.name
 
 
+class CostAllocation(models.TextChoices):
+    KM = "KM", "Por kilómetros recorridos"
+    SERVICE = "SERVICIO", "Por cantidad de viajes"
+
+
 class TenantSettings(models.Model):
     """Configuración operativa de la empresa (valores propuestos en docs/02-arquitectura.md)."""
 
@@ -56,6 +61,9 @@ class TenantSettings(models.Model):
     audio_retention_days = models.PositiveIntegerField("retención de audio (días)", default=7)
     double_control = models.BooleanField("doble control en liquidaciones", default=False)
     finance_margin_for_admin = models.BooleanField("el Administrador ve el margen", default=False)
+    cost_allocation_method = models.CharField(
+        "reparto de gastos del vehículo", max_length=10, choices=CostAllocation.choices, default=CostAllocation.KM
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

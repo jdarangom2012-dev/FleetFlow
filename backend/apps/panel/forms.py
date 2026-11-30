@@ -109,12 +109,20 @@ class SupportGrantForm(forms.Form):
 class TenantSettingsForm(forms.ModelForm):
     class Meta:
         model = TenantSettings
-        fields = ["gps_moving_seconds", "gps_stopped_seconds", "offline_login_hours", "double_control", "finance_margin_for_admin"]
+        fields = [
+            "gps_moving_seconds",
+            "gps_stopped_seconds",
+            "offline_login_hours",
+            "double_control",
+            "finance_margin_for_admin",
+            "cost_allocation_method",
+        ]
         help_texts = {
             "gps_moving_seconds": "Cada cuánto se guarda la posición con el vehículo en movimiento. Propuesta: 30 s.",
             "gps_stopped_seconds": "Cada cuánto se guarda la posición con el vehículo detenido. Propuesta: 120 s.",
             "offline_login_hours": "Horas que alguien puede entrar sin conexión tras su último inicio en línea. Propuesta: 72 h.",
             "double_control": "Si está activo, quien registró o aprobó todos los gastos no puede cerrar sola la liquidación.",
+            "cost_allocation_method": "Cómo se reparten entre los viajes los gastos del vehículo que no son de un servicio.",
             "finance_margin_for_admin": "Permite que el Administrador vea el margen y el dashboard financiero.",
         }
         widgets = {

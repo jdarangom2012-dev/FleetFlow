@@ -131,3 +131,11 @@ El panel deja consultar los anticipos y liquidaciones ya registrados cuando la e
 - **Estados nuevos** PENDIENTE_PAGO y VENCIDA (tabla de la sección 3). Código de error nuevo `subscription_expired`; `subscription_suspended` se mantiene.
 - **Cuotas**: al agotarse una cuota con `on_exceed = BLOQUEAR`, la acción de IA responde `quota_exceeded` y ofrece la captura manual, que nunca se bloquea.
 - **Pruebas**: la matriz celda por celda se amplía con plan × estado × rol para los módulos nuevos.
+
+## 5. Reportes (Sprint 06, implementado)
+| Acción | OW | AD | DI | FI | CO | AU |
+|---|---|---|---|---|---|---|
+| Dashboard operativo y reporte de servicios (sin dinero) | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
+| Dashboard financiero, rentabilidad y reportes avanzados | ✅ | 🟡 si el Dueño lo activa | ❌ | ✅ | ❌ | ✅ |
+| Reporte de gastos | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ |
+| Exportar a Excel (solo lo que puede ver) | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |

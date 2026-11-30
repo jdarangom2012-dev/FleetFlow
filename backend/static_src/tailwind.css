@@ -55,3 +55,16 @@
 @utility ff-help { @apply inline-grid size-6 cursor-pointer place-items-center rounded-full border border-primary bg-transparent text-xs font-bold text-primary; }
 @utility ff-tooltip { @apply absolute z-50 max-w-72 rounded-lg border border-accent bg-[#0b1c28] px-3 py-2 text-sm text-[#f2f6fa] shadow-lg; }
 @utility ff-badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-semibold; }
+
+/* Gráficos: colores validados para daltonismo en claro y oscuro (Sprint 06). El texto usa los tokens de texto. */
+:root, :root[data-theme="light"] { --ff-chart-income: #087f5b; --ff-chart-cost: #b45309; }
+:root[data-theme="dark"] { --ff-chart-income: #1fae86; --ff-chart-cost: #d97706; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --ff-chart-income: #1fae86; --ff-chart-cost: #d97706; }
+}
+/* Controles nativos (calendario, listas) acordes con el tema */
+:root { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; } }
+@utility ff-th { @apply whitespace-nowrap py-2 pr-3 text-left text-sm font-semibold text-muted; }
+@utility ff-td { @apply py-2 pr-3 align-top; }

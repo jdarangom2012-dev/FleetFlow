@@ -52,6 +52,12 @@ MATRIX: dict[str, set[str]] = {
     "settlements.prepare": {R.OWNER, R.FINANCE},
     "settlements.close": {R.OWNER, R.FINANCE},
     "settlements.view_all": {R.OWNER, R.FINANCE, R.AUDITOR},
+    # Dashboard y reportes (Sprint 06)
+    "reports.dashboard": {R.OWNER, R.ADMIN, R.DISPATCHER, R.FINANCE, R.AUDITOR},
+    "reports.operational": {R.OWNER, R.ADMIN, R.DISPATCHER, R.FINANCE, R.AUDITOR},
+    "reports.financial": {R.OWNER, R.FINANCE, R.AUDITOR},
+    "reports.financial_if_enabled": {R.ADMIN},  # solo si el Dueño lo activa en Ajustes
+    "reports.export": {R.OWNER, R.ADMIN, R.DISPATCHER, R.FINANCE, R.AUDITOR},
 }
 # El Administrador no puede asignar ni quitar el rol Dueño (nota 3 de la matriz).
 OWNER_ONLY_ROLES = {R.OWNER}

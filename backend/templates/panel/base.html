@@ -39,7 +39,7 @@
     </nav>
   </aside>
   <div class="flex min-w-0 flex-1 flex-col">
-    <header class="flex items-center justify-between gap-3 border-b border-divider bg-surface px-4 py-3">
+    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-divider bg-surface px-4 py-3">
       <div class="flex items-center gap-3">
         <button type="button" class="ff-btn-secondary md:hidden" data-ff-toggle="sidebar" aria-controls="sidebar" aria-expanded="false">Menú</button>
         <div>
@@ -47,7 +47,7 @@
           <p class="font-semibold">{{ request.session.ff_tenant_name|default:"" }}{% block tenant_name %}{% endblock %}</p>
         </div>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <form method="post" action="{% url 'panel:theme' %}" class="flex items-center gap-1" aria-label="Tema">
           {% csrf_token %}
           <label for="ff-theme" class="sr-only">Tema</label>
@@ -78,7 +78,7 @@
       <strong>Suscripción suspendida:</strong> puedes consultar y exportar. Tus datos y pendientes de sincronización se conservan.
     </div>
     {% endif %}
-    <main id="contenido" class="mx-auto w-full max-w-6xl flex-1 p-4 md:p-8">
+    <main id="contenido" class="mx-auto w-full {% block width %}max-w-6xl{% endblock %} min-w-0 flex-1 p-4 md:p-8">
       {% include "panel/partials/messages.html" %}
       {% block content %}{% endblock %}
     </main>

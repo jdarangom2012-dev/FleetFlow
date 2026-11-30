@@ -25,7 +25,7 @@ NAV = [
                 "SETTLEMENTS",
                 "Anticipos menos gastos aprobados por conductor y periodo.",
             ),
-            ("Reportes", None, None, "REPORTS", "Disponible en el Sprint 06."),
+            ("Reportes", "panel:reports", "reports.dashboard", "REPORTS", "Rentabilidad, gastos y servicios, con exportación a Excel."),
         ],
     ),
     (

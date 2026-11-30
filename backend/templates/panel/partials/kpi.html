@@ -1,0 +1,5 @@
+<div class="ff-card">
+  <p class="flex items-center gap-2 text-sm text-muted">{{ label }} <button type="button" class="ff-help" aria-label="Ayuda: {{ label }}" data-ff-tip="{{ help }}">?</button></p>
+  <p class="mt-1 text-2xl font-semibold">{{ value }}</p>
+  {% if note %}<p class="mt-1 text-sm text-muted">{{ note }}</p>{% endif %}
+</div>

@@ -1,0 +1,27 @@
+{% extends "panel/base.html" %}
+{% load ff %}
+{% block title %}{{ r.title }}{% endblock %}
+{% block width %}max-w-[100rem]{% endblock %}
+{% block content %}
+<p class="mb-1 text-sm"><a class="text-primary underline" href="{% url 'panel:reports' %}">← Reportes</a></p>
+<h1 class="mb-1 flex items-center gap-2 text-2xl font-semibold">{{ r.title }} <button type="button" class="ff-help" aria-label="Ayuda: {{ r.title }}" data-ff-tip="{{ r.help }}">?</button></h1>
+<p class="mb-4 text-muted">{{ period.label }}</p>
+{% include "panel/partials/period.html" %}
+{% if table.notes %}<ul class="mb-4 space-y-1 text-sm text-muted">{% for n in table.notes %}<li>• {{ n }}</li>{% endfor %}</ul>{% endif %}
+{% if can_export %}<div class="mb-4 flex items-center gap-2"><a class="ff-btn-primary" href="?{{ export_query }}">Exportar a Excel</a> <button type="button" class="ff-help" aria-label="Ayuda: Exportar" data-ff-tip="Descarga todas las filas con los filtros actuales. Queda registrado en la auditoría.">?</button></div>{% endif %}
+<section class="ff-card">
+  {% if rows %}
+  <div class="overflow-x-auto" role="region" aria-label="{{ r.title }}: tabla desplazable" tabindex="0"><table class="w-full text-sm">
+    <thead><tr>{% for label, kind in table.columns %}<th class="ff-th {% if kind != 'text' and kind != 'date' %}!text-right{% endif %}">{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in rows %}<tr class="border-t border-divider">{% for v, kind in row %}<td class="ff-td {% if kind != 'text' and kind != 'date' %}whitespace-nowrap text-right{% elif kind == 'text' %}min-w-24{% endif %}">{% cell v kind %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    {% if totals %}<tfoot><tr class="border-t-2 border-control font-semibold">{% for v, kind in totals %}<td class="ff-td {% if kind != 'text' and kind != 'date' %}whitespace-nowrap text-right{% endif %}">{% cell v kind %}</td>{% endfor %}</tr></tfoot>{% endif %}
+  </table></div>
+  {% if more %}<p class="mt-3 text-sm text-muted">Se muestran {{ rows|length }} filas; hay {{ more }} más. Los totales incluyen todas. Expórtalo para verlas.</p>{% endif %}
+  {% else %}<p class="text-muted">No hay datos en este periodo.</p>{% endif %}
+</section>
+{% if table.bridge %}
+<section class="ff-card mt-4" aria-labelledby="conc"><h2 id="conc" class="mb-2 flex items-center gap-2 font-semibold">Conciliación <button type="button" class="ff-help" aria-label="Ayuda: Conciliación" data-ff-tip="Explica por qué el costo por viaje y el costo por vehículo pueden ser distintos. Cuadra peso a peso.">?</button></h2>
+  <dl class="max-w-2xl space-y-1 text-sm">{% for label, value in table.bridge %}<div class="flex justify-between gap-4 {% if forloop.last %}border-t border-divider pt-1 font-semibold{% endif %}"><dt>{{ label }}</dt><dd>{{ value|cop }}</dd></div>{% endfor %}</dl>
+</section>
+{% endif %}
+{% endblock %}

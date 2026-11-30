@@ -21,6 +21,7 @@ Formato: fecha, decisión, alternativas consideradas, consecuencias, responsable
 | 2026-11-29 | Arranque del Sprint 04 (gastos, anticipos, liquidaciones) con los estados propuestos | — | Implementados según `01-modelo-datos.md` | Juan |
 | 2026-11-29 | Modelo comercial obligatorio: cobro mensual por vehículo, 15.000/30.000/50.000 COP, multiempresa, superadministración Jazzmin (`06-modelo-comercial-licenciamiento.md` §15 "Definido") | Precios propuestos 5.000/10.000/15.000 | Integración documental v0.3 y ADR-024 **propuesto**; los cambios al código esperan aprobación | Juan (documento 06) |
 | 2026-11-29 | ADR-024 aprobado: documento 06 aplicado, sin mínimo por empresa, descuento marginal por tramo, Sprint 05 comercial antes del dashboard; margen y equilibrio se recalculan antes de cerrar precios | Mantener lo construido; descuento por tramo completo | Migraciones del Sprint 05; los precios quedan configurados pero sin cerrar | Juan |
+| 2026-11-29 | Arranque del Sprint 06; costos fijos y soporte según la recomendación de `sprint-06/02-escenario-arranque.md` | Supuesto anterior de 45 millones | Precios provisionales hasta tener cifras reales | Juan |
 
 ## Pendientes
 

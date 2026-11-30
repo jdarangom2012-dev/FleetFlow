@@ -25,7 +25,7 @@ Unitarias reglas dinero/estados; integración API, tenant A no accede a B por ID
 Objetivos piloto propuestos: cero duplicados/pérdida en pruebas, p95 API ordinaria <500ms bajo carga definida, actualización GPS online <60s en condiciones normales, medir batería y costo; no SLA comercial hasta validación.
 
 ## Sprints y puertas
-**Roadmap v0.3 (orden aprobado 2026-11-29)**. Sprints 00 a 05 entregados. El modelo comercial se adelantó, porque el reparto de módulos y los estados que define cambian lo que verifica cada sprint posterior:
+**Roadmap v0.3 (orden aprobado 2026-11-29)**. Sprints 00 a 06 entregados. El modelo comercial se adelantó, porque el reparto de módulos y los estados que define cambian lo que verifica cada sprint posterior:
 - **05 Comercial y licenciamiento v2**: corrección del catálogo (precios 15.000/30.000/50.000, "Inteligente AI", módulos SETTLEMENTS/REPORTS_ADVANCED/ANOMALIES/SMART_REPORTS, mantenimiento en Esencial); PlanPrice versionado; estados PENDIENTE_PAGO y VENCIDA con gracia y tarea diaria; entitlements centralizados y offline; descuentos y promociones (inactivos); periodos de cobro y registro de pagos; dashboard comercial en Jazzmin; pantalla de suscripción con valor mensual en el panel; pruebas de doc 06 §13; manual.
 - **06** Dashboard, rentabilidad por vehículo y viaje, reportes y Excel (+ reportes avanzados en Profesional).
 - **07** GPS, mapa, historial, geocercas y alertas de velocidad.

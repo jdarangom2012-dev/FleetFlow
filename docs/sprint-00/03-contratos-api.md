@@ -182,3 +182,12 @@ Fuente: `docs/06-modelo-comercial-licenciamiento.md`. **La administración comer
 | Errores nuevos | `403 subscription_expired` (prueba terminada o gracia cumplida: solo lectura y exportación, sync `held`) · `429 quota_exceeded` con `{metric, limit, used, resets_at}` (la captura manual sigue disponible) · `403 module_not_in_plan` ahora incluye `{module, available_in: ["PROFESIONAL", "INTELIGENTE"]}` para que la ayuda diga qué plan lo habilita |
 | Sync de un módulo retirado | Evento con `occurred_at` anterior al cambio de plan → se aplica. Evento posterior → `held` con `code: module_not_in_plan`. La fecha la pone el teléfono, así que lo "anterior" solo se acepta hasta 72 h después del retiro; después también queda `held`. Un módulo que la empresa nunca tuvo → `rejected` |
 | Registro de consumo | Cada llamada a IA o a servicios de mapas facturables escribe `UsageRecord` en la misma transacción que su resultado; es idempotente por la referencia del trabajo |
+
+## 9. Dashboard y reportes implementados (Sprint 06)
+Sustituye lo propuesto en el catálogo: no existe `POST /exports`; el Excel se descarga desde el panel.
+
+| Endpoint | Contrato |
+|---|---|
+| `GET /dashboard?from=&to=` | Módulo REPORTS. `operational` para Dueño, Administrador, Despachador, Financiero y Auditor. `financial` (ingreso, costo, margen, `margin_pct` nulo sin ingreso, cobertura y avisos) solo para quien ve dinero |
+| `GET /reports/{type}?from=&to=&vehicle=&driver=&status=` | `vehiculos`, `viajes`, `gastos`, `servicios` (REPORTS); `clientes`, `rutas`, `comparativo` (REPORTS_ADVANCED). Responde `columns`, `rows`, `totals`, `notes` y `reconciliation`. Cada reporte acepta solo sus filtros |
+| Errores | `422 invalid_date`, `invalid_period`, `period_too_long` (más de un año), `invalid_filter`, `too_many_rows` (más de 20.000); `403 module_not_in_plan`; `404` si el reporte no existe |

@@ -64,7 +64,7 @@ erDiagram
 | Entidad | Campos clave | Reglas |
 |---|---|---|
 | Tenant | id, name, nit?, timezone (America/Bogota), created_by (staff) | Sin `tenant_id` (es la raíz). **Solo el Superadministrador lo crea** (consola). El estado operativo se deriva de `Subscription.status` |
-| TenantSettings | tenant_id, doc_alert_days [30,15,7], gps_moving_s 30, gps_stopped_s 120, offline_login_hours 72, gps_retention_days 90, audio_retention_days 7, receipt_required_over (COP), cost_allocation_method (KM/SERVICIO) | 1:1 con Tenant |
+| TenantSettings | tenant_id, doc_alert_days [30,15,7], gps_moving_s 30, gps_stopped_s 120, offline_login_hours 72, gps_retention_days 90, audio_retention_days 7, receipt_required_over (COP), cost_allocation_method (KM/SERVICIO, implementado en el Sprint 06) | 1:1 con Tenant |
 | User | id, email único, password (Argon2), mfa_secret cifrado, is_staff, is_superuser, last_login | Global. `is_staff`/`is_superuser` solo para personal NautilusTech; trigger impide que un staff tenga membresías y que un usuario con membresía sea staff |
 | Invitation | tenant_id, email, roles[], token_hash, expires_at (72 h), used_at, invited_by, kind (OWNER_INICIAL/USUARIO) | Única vía de alta de usuarios; token de un solo uso; `OWNER_INICIAL` solo la crea staff |
 | Membership | tenant_id, user_id, status (INVITADA/ACTIVA/SUSPENDIDA), invited_by | `UNIQUE(tenant_id,user_id)` |
@@ -101,7 +101,7 @@ erDiagram
 | Advance | driver_id, amount_cop, delivered_at, status (ENTREGADO/EN_LIQUIDACION/LIQUIDADO/ANULADO) | No es costo |
 | Settlement | driver_id, period_start, period_end, status (ABIERTA/EN_REVISION/CERRADA/ANULADA), approved_by, closed_at, balance_cop | balance = anticipos − gastos aprobados |
 | SettlementLine | settlement_id, expense_id?, advance_id?, amount_cop | `UNIQUE(expense_id) WHERE settlement activa` |
-| CostAllocation | source_type, source_id, trip_id, amount_cop, method (KM/SERVICIO/MANUAL) | suma = costo fuente (sin doble conteo) |
+| CostAllocation (no es tabla: se calcula al consultar, ADR-025) | source_type, source_id, trip_id, amount_cop, method (KM/SERVICIO/MANUAL) | suma = costo fuente (sin doble conteo) |
 
 ### maintenance / documents / incidents
 | Entidad | Campos clave |
