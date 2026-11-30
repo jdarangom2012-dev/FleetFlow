@@ -203,3 +203,15 @@ Sustituye lo propuesto en el catálogo: no existe `POST /exports`; el Excel se d
 | `entitlements.gps` | `{moving_seconds, stopped_seconds}` en `pull` y `bootstrap` |
 
 Cambios frente a la propuesta: no hay CRUD público de geocercas ni `GET /geofence-events`; se usan desde el panel.
+
+## 11. Documentos, mantenimiento e incidentes (Sprint 08)
+| Endpoint | Contrato |
+|---|---|
+| `GET /documents` · `GET /maintenance-plans` | Lectura con su estado (`VENCIDO`, `POR_VENCER`, `AL_DIA`). Se gestionan en el panel |
+| `POST /incidents/photos` | Multipart `{photo_id, incident_id, sha256, file}`. Quien reportó o quien gestiona. `415 unsupported_file`, `422 checksum_mismatch`, `too_many_photos` |
+| `GET /incidents/photos/{id}` | Quien reportó o quien ve todos |
+| Sync `incident` | Acepta `service_id` de un servicio propio; el vehículo se toma de la asignación |
+| Sync `document` | Solo lectura, del propio conductor. `service.vehicle.documents` trae los del vehículo |
+| `entitlements` | `doc_alert_days` y `emergency: {name, phone}` |
+
+Cambios frente a la propuesta: no hay CRUD público de documentos, planes ni órdenes.

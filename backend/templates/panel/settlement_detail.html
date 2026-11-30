@@ -4,7 +4,7 @@
 {% block content %}
 <a href="{% url 'panel:settlements' %}" class="text-sm text-primary underline">← Liquidaciones</a>
 <h1 class="mb-4 mt-2 text-2xl font-semibold">{{ st.driver.full_name }} · {{ st.period_start|date:"d/m/Y" }} – {{ st.period_end|date:"d/m/Y" }} <span class="ff-badge bg-surface-2 text-text align-middle text-sm">{{ st.get_status_display }}</span></h1>
-<div class="grid gap-4 lg:grid-cols-3">
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
   <section class="ff-card lg:col-span-2">
     <table class="w-full text-left text-sm">
       <thead><tr class="border-b border-divider text-muted"><th class="py-2">Concepto</th><th class="py-2 text-right">Valor</th></tr></thead>

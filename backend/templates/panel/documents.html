@@ -5,7 +5,7 @@
 <p class="mb-4 text-muted">Avisos a {{ days|join:", " }} días del vencimiento. Un documento vencido avisa al asignar un servicio, pero no lo bloquea.</p>
 {% if alerts %}<section class="ff-card mb-4" aria-labelledby="av"><h2 id="av" class="mb-2 font-semibold">Requieren atención ({{ alerts|length }})</h2>
 <ul class="divide-y divide-divider text-sm">{% for a in alerts %}<li class="flex flex-wrap justify-between gap-2 py-2"><span><strong>{{ a.subject }}</strong> · {{ a.label }}</span><span class="ff-badge {% if a.level == 3 %}bg-error-tint text-error{% else %}bg-warning-tint text-warning{% endif %}">{% if a.level == 3 %}⛔{% else %}!{% endif %} {{ a.text }} · {{ a.expires_at|date:"d/m/Y" }}</span></li>{% endfor %}</ul></section>{% endif %}
-<div class="grid gap-4 lg:grid-cols-[1fr_22rem]">
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
 <div>
 <section class="ff-card"><h2 class="mb-2 font-semibold">Actuales</h2>
 {% if rows %}<div class="overflow-x-auto" tabindex="0" role="region" aria-label="Documentos actuales"><table class="w-full text-sm"><thead><tr><th class="ff-th">De</th><th class="ff-th">Documento</th><th class="ff-th">Vence</th><th class="ff-th">Estado</th><th class="ff-th">Archivo</th>{% if can_manage %}<th class="ff-th">Corregir</th>{% endif %}</tr></thead><tbody>

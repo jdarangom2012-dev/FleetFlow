@@ -3,7 +3,7 @@
 {% block content %}
 <h1 class="mb-1 text-2xl font-semibold">Conductores</h1>
 <p class="mb-4 text-muted">Para que un conductor use la app, invítalo en <a class="text-primary underline" href="{% url 'panel:users' %}">Usuarios</a> con el rol Conductor y vincula aquí su cuenta.</p>
-<div class="grid gap-4 lg:grid-cols-3">
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
   <section class="ff-card lg:col-span-2">
     {% if drivers %}
     <div class="overflow-x-auto"><table class="w-full text-left text-sm">

@@ -8,7 +8,7 @@
   <h1 class="flex items-center gap-2 text-2xl font-semibold">Mapa <button type="button" class="ff-help" aria-label="Ayuda: Mapa" data-ff-tip="Última posición recibida de cada vehículo. Solo se captura durante un servicio. Verde: menos de 90 segundos. Naranja: hasta 5 minutos. Gris: sin señal.">?</button></h1>
   <p id="live-status" role="status" class="text-sm text-muted">◐ Conectando…</p>
 </div>
-<div class="grid gap-4 lg:grid-cols-[1fr_20rem]">
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_20rem]">
   <div>{% include "panel/partials/map_box.html" %}</div>
   <section aria-label="Vehículos"><ul id="vehicle-list" class="space-y-2"></ul><p id="no-vehicles" class="text-muted" hidden>Aún no hay posiciones. Aparecen cuando un conductor inicia un servicio con la app.</p></section>
 </div>

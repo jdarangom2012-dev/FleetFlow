@@ -4,7 +4,7 @@
 {% block content %}
 <h1 class="mb-1 text-2xl font-semibold">Liquidaciones</h1>
 <p class="mb-4 text-muted">Saldo = anticipos entregados − gastos aprobados. Si es positivo, el conductor devuelve; si es negativo, la empresa reembolsa. Cada gasto y anticipo entra en una sola liquidación.</p>
-<div class="grid gap-4 lg:grid-cols-3">
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
   <section class="ff-card lg:col-span-2">
     <h2 class="mb-3 font-semibold">Liquidaciones</h2>
     <ul class="divide-y divide-divider">{% for s in settlements %}

@@ -108,9 +108,9 @@ erDiagram
 |---|---|
 | InspectionTemplate / TemplateItem | name, version, items (code, label, critical_if_fail) |
 | Inspection / InspectionItem | vehicle_id, driver_id, trip_id?, template_version, result; item_code, ok, severity, note, attachment_ids; resolution_by/at |
-| Document | subject_type (VEHICULO/CONDUCTOR), subject_id, type (SOAT/RTM/LICENCIA/OTRO), number, expires_at |
-| MaintenancePlan / MaintenanceOrder | vehicle_id, every_km, every_days; due_date, due_km, cost_cop, status (PROGRAMADA/EN_CURSO/CERRADA/CANCELADA), vehicle_unavailable |
-| Incident | trip_id?, vehicle_id, type, severity, location, description, status |
+| Document | vehicle_id o driver_id (exactamente uno), type (SOAT/RTM/TARJETA/POLIZA/LICENCIA/OTRO), name, number, expires_at, status (VIGENTE/REEMPLAZADO/ANULADO), replaces_id?, archivo con SHA-256 |
+| MaintenancePlan / MaintenanceOrder | vehicle_id, name, every_km?, every_days?, last_km, last_date; plan_id?, incident_id?, kind, due_date?, cost_cop?, odometer_km, status (PROGRAMADA/EN_CURSO/CERRADA/CANCELADA), vehicle_unavailable, put_in_workshop |
+| Incident / IncidentUpdate / IncidentPhoto | service_id?, vehicle_id?, type, severity, ubicación, description, status, closed_at?; historial de gestión; hasta 5 fotos. `TenantSettings.emergency_name/phone`. Tablas móviles `documents` e `incident_photos` |
 
 ### tracking
 | Entidad | Campos clave | Reglas |

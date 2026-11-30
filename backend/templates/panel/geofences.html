@@ -5,7 +5,7 @@
 {% include "panel/partials/map_head.html" %}
 <div data-fleetmap="fences">
 <h1 class="mb-4 flex items-center gap-2 text-2xl font-semibold">Geocercas <button type="button" class="ff-help" aria-label="Ayuda: Geocercas" data-ff-tip="Zona virtual en el mapa. Avisa cuando un vehículo en servicio entra o sale. Dos posiciones seguidas confirman el cambio.">?</button></h1>
-<div class="grid gap-4 lg:grid-cols-[1fr_22rem]">
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
   <div>{% include "panel/partials/map_box.html" %}
     <section class="ff-card mt-4"><h2 class="mb-2 font-semibold">Zonas</h2>
     {% if rows %}<ul class="space-y-2">{% for g in rows %}<li class="flex flex-wrap items-center justify-between gap-2 border-t border-divider pt-2"><span><strong>{{ g.name }}</strong> <span class="text-sm text-muted">{% if g.radius_m %}{{ g.radius_m }} m{% else %}polígono{% endif %}{% if g.speed_limit_kmh %} · límite {{ g.speed_limit_kmh }} km/h{% endif %} · {% if g.active %}✓ activa{% else %}○ inactiva{% endif %}</span></span>

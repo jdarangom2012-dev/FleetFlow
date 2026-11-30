@@ -4,7 +4,7 @@
 {% block content %}
 <p class="mb-2"><a class="text-primary underline" href="{% url 'panel:maintenance' %}">← Mantenimiento</a></p>
 <h1 class="mb-4 text-2xl font-semibold">{{ o.vehicle.plate }} · {{ o.title }}</h1>
-<div class="grid gap-4 lg:grid-cols-[1fr_22rem]">
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
 <section class="ff-card self-start"><dl class="grid gap-3 text-sm sm:grid-cols-2">
 <div><dt class="text-muted">Estado</dt><dd class="font-semibold">{{ o.get_status_display }}</dd></div><div><dt class="text-muted">Tipo</dt><dd>{{ o.get_kind_display }}</dd></div>
 <div><dt class="text-muted">Vehículo</dt><dd>{{ o.vehicle.get_status_display }} · {{ o.vehicle.odometer_km|km }}</dd></div><div><dt class="text-muted">Taller</dt><dd>{{ o.workshop|default:"—" }}</dd></div>

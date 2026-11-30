@@ -16,7 +16,7 @@
   </div>
   {% if at_limit %}<p class="mt-2 text-sm">Para registrar otro vehículo, inactiva uno o <a class="text-primary underline" href="{% url 'panel:subscription' %}">solicita más licencias</a>.</p>{% endif %}
 </section>
-<div class="grid gap-4 lg:grid-cols-3">
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
   <section class="ff-card lg:col-span-2" aria-labelledby="lista">
     <h2 id="lista" class="mb-3 font-semibold">Flota</h2>
     {% if vehicles %}

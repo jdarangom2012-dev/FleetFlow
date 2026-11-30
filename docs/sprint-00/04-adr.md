@@ -252,3 +252,17 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
   - **Límite de lectura de Redis en 30 s**: con redis-py 8 el valor por defecto (5 s) cortaba los canales sin movimiento.
   - **`FleetMap`** aísla el proveedor; cambiar a Google es otro adaptador. Las teselas públicas de OpenStreetMap son **solo para desarrollo**: su política no permite uso comercial intensivo. Producción configura `MAP_TILES_URL`.
 - **Consecuencias**: antes del piloto hay que elegir teselas propias o un proveedor. La calidad depende del teléfono, su señal y su ahorro de batería; no sustituye un rastreador antirrobo.
+
+## ADR-027 Documentos, mantenimiento e incidentes (Sprint 08)
+- **Fecha**: 2026-11-29 · **Estado**: Aceptado; las dos primeras decisiones quedan abiertas a cambio por Juan.
+- **Decisiones**:
+  - **Un documento vencido avisa y no bloquea.** El sistema solo conoce la fecha que escribe la empresa; no consulta al RUNT ni certifica vigencia legal.
+  - **El costo de una orden no entra al margen.** La fuente del costo son los gastos aprobados; sumar ambos contaría dos veces la misma factura.
+  - **El estado se calcula al consultar**, con la fecha de la empresa (America/Bogota). No hay tabla de alertas ni tarea nocturna.
+  - **Un solo documento actual por tipo y dueño**, garantizado en la base. Renovar reemplaza y conserva; anular restaura el anterior.
+  - **Mantenimiento por km o fecha, lo que ocurra primero**, con el odómetro que registra el conductor. A lo sumo una orden abierta por plan.
+  - **Taller**: la orden recuerda si fue ella quien puso el vehículo en taller y solo entonces lo devuelve. Nunca activa uno que el Dueño dejó allí. Orden de bloqueo fija: vehículo y luego orden.
+  - **Incidente = novedad**: se amplía la entidad del Sprint 02; no se crea otra. La novedad con un servicio ajeno se guarda sin vínculo, para no perderla.
+  - **Fotos**: cola aparte en el teléfono, se suben cuando la novedad ya llegó. Máximo cinco, solo imagen, idempotentes por SHA-256. Misma verificación que los comprobantes (`apps/core/files.py`).
+  - **Documentos en el teléfono**: los del conductor como entidad propia; los del vehículo dentro del servicio asignado. Al actualizar la app se descarga todo de nuevo, sin tocar pendientes.
+- **Consecuencias**: no hay aviso si nadie abre el panel o la app; push y correo quedan para después.

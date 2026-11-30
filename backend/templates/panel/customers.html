@@ -3,7 +3,7 @@
 {% block content %}
 <h1 class="mb-1 text-2xl font-semibold">Clientes</h1>
 <p class="mb-4 text-muted">Empresas o personas que solicitan servicios. Guarda solo el contacto necesario.</p>
-<div class="grid gap-4 lg:grid-cols-3">
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
   <section class="ff-card lg:col-span-2">
     {% if customers %}
     <ul class="divide-y divide-divider">{% for c in customers %}

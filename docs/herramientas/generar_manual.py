@@ -491,6 +491,37 @@ for f, cap, helps in S7:
     for t, d in helps:
         parts.append(f'<dt>{esc(t)} {help_btn(t, d)}</dt><dd>{esc(d)}</dd>')
     parts.append('</dl></section>')
+S8 = [
+    ("panel-documentos-light.png", "Documentos y vencimientos (tema claro)", [
+        ("Requieren atención", "Vencidos y por vencer, del más urgente al menos. Los días de aviso se cambian en Ajustes."),
+        ("Renovar", "Registra uno del mismo tipo: el anterior se conserva."),
+        ("Anular", "Para corregir un error, con motivo. Vuelve el anterior.")]),
+    ("panel-documentos-dark.png", "Documentos en tema oscuro", [("Vigencia legal", "El aviso usa la fecha que escribes. No consulta al RUNT.")]),
+    ("panel-documentos-movil.png", "Documentos en celular", [("Archivo", "Opcional: foto o PDF de hasta 10 MB.")]),
+    ("panel-mantenimiento-light.png", "Planes y órdenes de mantenimiento (tema claro)", [
+        ("Próximo", "Kilómetros o fecha: cuenta lo que ocurra primero."),
+        ("Crear orden", "Al cerrarla, el plan empieza a contar de nuevo.")]),
+    ("panel-mantenimiento-dark.png", "Mantenimiento en tema oscuro", [("Deja el vehículo en taller", "No se puede asignar hasta cerrar la orden. Sigue ocupando licencia.")]),
+    ("panel-orden.png", "Orden en curso", [
+        ("Costo", "Informativo. No suma al margen: registra la factura como gasto."),
+        ("Servicios asignados", "Avisa si el vehículo tenía servicios pendientes.")]),
+    ("panel-incidentes.png", "Incidentes", [("Gravedad", "Crítica: impide seguir o hay riesgo para personas.")]),
+    ("panel-incidente.png", "Seguimiento de un incidente", [("Qué se hizo", "Obligatorio. Cada gestión queda en el historial.")]),
+    ("app-documentos.png", "App: documentos del conductor y de su vehículo", [("Documentos", "Se ven sin conexión. Los registra la empresa.")]),
+    ("app-mas.png", "App: documentos y botón de emergencia", [("Emergencia", "Abre el marcador. La llamada la haces tú; FleetFlow no despacha ayuda.")]),
+    ("app-novedad-foto.png", "App: reportar una novedad con fotos", [("Fotos", "Hasta cinco. Se suben solas cuando haya señal.")]),
+    ("panel-incidente-foto.png", "Panel: la foto que llegó desde la app", [("Fotos", "Solo las ven quien reportó y quienes gestionan.")]),
+]
+parts.append('</main>')
+parts.append('<h2 id="cuidado">12. Documentos, mantenimiento e incidentes (Sprint 08)</h2><p>Capturas reales con datos ficticios. Incluidos en todos los planes. Con la cuenta vencida o suspendida se consultan, sin cambios.</p><main>')
+for f, cap, helps in S8:
+    if not os.path.exists(os.path.join(os.path.dirname(OUT) or ".", "sprint-08", "evidencias", f)):
+        raise SystemExit("Falta la captura " + f)
+    w = "max-width:390px" if ("movil" in f or f.startswith("app-")) else "width:100%"
+    parts.append(f'<section class="wide"><h3>{esc(cap)}</h3><img src="sprint-08/evidencias/{f}" alt="{esc(cap)}" loading="lazy" style="{w};border-radius:12px;border:1px solid var(--bd)"><dl class="jz-help">')
+    for t, d in helps:
+        parts.append(f'<dt>{esc(t)} {help_btn(t, d)}</dt><dd>{esc(d)}</dd>')
+    parts.append('</dl></section>')
 parts.append('</main></body></html>')
 open(OUT,"w",encoding="utf-8").write("".join(parts))
 print("ok", uid[0], "ayudas")

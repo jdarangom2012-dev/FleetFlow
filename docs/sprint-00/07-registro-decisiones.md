@@ -23,6 +23,7 @@ Formato: fecha, decisión, alternativas consideradas, consecuencias, responsable
 | 2026-11-29 | ADR-024 aprobado: documento 06 aplicado, sin mínimo por empresa, descuento marginal por tramo, Sprint 05 comercial antes del dashboard; margen y equilibrio se recalculan antes de cerrar precios | Mantener lo construido; descuento por tramo completo | Migraciones del Sprint 05; los precios quedan configurados pero sin cerrar | Juan |
 | 2026-11-29 | Arranque del Sprint 06; costos fijos y soporte según la recomendación de `sprint-06/02-escenario-arranque.md` | Supuesto anterior de 45 millones | Precios provisionales hasta tener cifras reales | Juan |
 | Sprint 07 aprobado; MapLibre primero y Google Maps cuando Juan autorice su facturación | Juan, 2026-11-29: "Si claro lo que recomiendes" | ADR-026 |
+| Sprint 08 aprobado. Documento vencido avisa sin bloquear; costo de orden fuera del margen (reversibles) | Juan, 2026-11-29: "apruebo el Sprint 08" | ADR-027 |
 
 ## Pendientes
 

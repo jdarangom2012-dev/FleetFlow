@@ -148,3 +148,14 @@ El panel deja consultar los anticipos y liquidaciones ya registrados cuando la e
 | Enviar posiciones de sus propios viajes | GPS | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ |
 
 El conductor no ve el mapa en este sprint. El personal de NautilusTech no tiene acceso a posiciones.
+
+## 7. Documentos, mantenimiento e incidentes (Sprint 08, implementado; todos los planes)
+| Acción | OW | AD | DI | FI | CO | AU |
+|---|---|---|---|---|---|---|
+| Ver documentos | ✅ | ✅ | ✅ | ❌ | Los suyos y los de su vehículo | ✅ |
+| Registrar, renovar y anular documentos | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Ver mantenimiento | ✅ | ✅ | ✅ sin costos | ✅ | ❌ | ✅ |
+| Planes y órdenes | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Reportar incidentes | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ |
+| Gestionar y cerrar incidentes | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Ver todos los incidentes | ✅ | ✅ | ✅ | ❌ | Los suyos | ✅ |

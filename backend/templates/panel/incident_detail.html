@@ -3,7 +3,7 @@
 {% block content %}
 <p class="mb-2"><a class="text-primary underline" href="{% url 'panel:incidents' %}">← Incidentes</a></p>
 <h1 class="mb-4 text-2xl font-semibold">{{ i.get_type_display }}{% if i.vehicle %} · {{ i.vehicle.plate }}{% endif %}</h1>
-<div class="grid gap-4 lg:grid-cols-[1fr_22rem]">
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
 <div>
 <section class="ff-card"><p class="whitespace-pre-line">{{ i.description }}</p><p class="mt-3 text-sm text-muted">{{ i.get_severity_display }} · {{ i.get_status_display }} · {{ i.occurred_at|date:"d/m/Y H:i" }} · {{ i.reported_by.full_name }}{% if i.service %} · <a class="text-primary underline" href="{% url 'panel:service-detail' i.service_id %}">Servicio</a>{% endif %}</p></section>
 {% if photos %}<section class="ff-card mt-4"><h2 class="mb-2 font-semibold">Fotos</h2><div class="flex flex-wrap gap-3">{% for p in photos %}<a href="{% url 'panel:incident-photo' p.pk %}" target="_blank" rel="noopener"><img src="{% url 'panel:incident-photo' p.pk %}" alt="Foto {{ forloop.counter }} del incidente" class="h-40 rounded-lg border border-divider" loading="lazy"></a>{% endfor %}</div></section>{% endif %}
