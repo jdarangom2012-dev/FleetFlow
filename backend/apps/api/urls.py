@@ -1,7 +1,7 @@
 from django.urls import path
 from drf_spectacular.views import SpectacularAPIView
 
-from . import auth_views, care_views, expense_views, fleet_views, report_views, sync_views, tracking_views, views
+from . import ai_views, auth_views, care_views, expense_views, fleet_views, report_views, sync_views, tracking_views, views
 
 app_name = "api"
 
@@ -51,6 +51,10 @@ urlpatterns = [
     path("maintenance-plans", care_views.MaintenanceView.as_view(), name="maintenance-plans"),
     path("incidents/photos", care_views.IncidentPhotoUploadView.as_view(), name="incident-photo-upload"),
     path("incidents/photos/<uuid:pk>", care_views.IncidentPhotoView.as_view(), name="incident-photo"),
+    # Voz y lectura de facturas (Sprint 09)
+    path("ai/jobs", ai_views.JobsView.as_view(), name="ai-jobs"),
+    path("ai/jobs/<uuid:pk>", ai_views.JobView.as_view(), name="ai-job"),
+    path("ai/jobs/<uuid:pk>/discard", ai_views.JobDiscardView.as_view(), name="ai-job-discard"),
     # Comprobantes (Sprint 04)
     path("attachments", expense_views.AttachmentUploadView.as_view(), name="attachment-upload"),
     path("attachments/<uuid:pk>", expense_views.AttachmentDownloadView.as_view(), name="attachment-download"),

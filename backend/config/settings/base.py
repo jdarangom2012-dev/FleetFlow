@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "apps.incidents",
     "apps.documents",
     "apps.maintenance",
+    "apps.ai",
     "apps.platform_admin",
     "apps.panel",
     "apps.api",
@@ -219,11 +220,18 @@ CHANNEL_LAYERS = {
 MAP_TILES_URL = env("MAP_TILES_URL", default="https://tile.openstreetmap.org/{z}/{x}/{y}.png")
 MAP_ATTRIBUTION = env("MAP_ATTRIBUTION", default="© OpenStreetMap contributors")
 
+# Voz y lectura de facturas (ADR-028). null = sin motor: la captura manual sigue igual.
+AI_STT_PROVIDER = env("AI_STT_PROVIDER", default="null")
+AI_OCR_PROVIDER = env("AI_OCR_PROVIDER", default="null")
+AI_MODELS_DIR = env("AI_MODELS_DIR", default=str(BASE_DIR / ".models"))
+
 CELERY_BROKER_URL = env("REDIS_URL", default="redis://127.0.0.1:6380/0")
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 CELERY_TASK_SERIALIZER = "json"
 CELERY_TIMEZONE = "America/Bogota"
 CELERY_BEAT_SCHEDULE = {
+    "ai-requeue": {"task": "ai.requeue", "schedule": 60.0},
+    "ai-purge": {"task": "ai.purge", "schedule": crontab(hour=3, minute=30)},
     "tracking-daily": {"task": "tracking.daily", "schedule": crontab(hour=3, minute=0)},
     "billing-daily": {"task": "billing.run_daily", "schedule": crontab(hour=2, minute=15)},  # 2:15 a. m. en Colombia
 }

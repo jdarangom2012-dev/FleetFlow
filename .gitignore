@@ -35,3 +35,6 @@ backend/static/css/panel.css
 
 # APK de prueba locales
 mobile/dist-apk/
+
+# Modelos de IA locales
+backend/.models/

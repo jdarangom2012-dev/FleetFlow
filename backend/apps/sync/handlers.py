@@ -398,6 +398,7 @@ class FuelPayload(serializers.Serializer):
 
 class ExpensePayload(serializers.Serializer):
     vehicle_id = serializers.UUIDField()
+    ai_job_id = serializers.UUIDField(required=False, allow_null=True)
     service_id = serializers.UUIDField(required=False, allow_null=True)
     category = serializers.CharField(max_length=20)
     amount_cop = serializers.IntegerField(min_value=1, max_value=50_000_000)
@@ -442,6 +443,7 @@ class ExpenseHandler(EntityHandler):
             "notes": obj.notes,
             "status": obj.status,
             "status_reason": obj.status_reason,
+            "source": obj.source,
             "possible_duplicate": obj.possible_duplicate_of_id is not None,
             "receipts": obj.attachments.count(),
             "fuel": {
@@ -486,7 +488,7 @@ class ExpenseHandler(EntityHandler):
                     raise SyncRejected("not_found", "Conductor o vehículo no encontrado en la empresa.")
                 service = Service.objects.filter(pk=data.get("service_id")).first() if data.get("service_id") else None
                 fuel = dict(data["fuel"]) if data.get("fuel") else None
-                return money.create_expense(
+                expense = money.create_expense(
                     tenant_id=ctx.tenant_id,
                     actor=ctx.user,
                     actor_roles=ctx.roles,
@@ -501,6 +503,11 @@ class ExpenseHandler(EntityHandler):
                     fuel=fuel,
                     expense_id=entity_id,
                 )
+                if data.get("ai_job_id"):
+                    from apps.ai.services import confirm
+
+                    confirm(data["ai_job_id"], user=ctx.user, expense=expense)
+                return expense
             if existing is None:
                 raise SyncRejected("not_found", "El gasto no existe.")
             changes = {k: v for k, v in data.items() if k in ("amount_cop", "occurred_at", "vendor_name", "notes", "fuel")}

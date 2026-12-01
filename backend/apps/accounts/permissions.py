@@ -32,6 +32,8 @@ MATRIX: dict[str, set[str]] = {
     "maintenance.view": {R.OWNER, R.ADMIN, R.DISPATCHER, R.FINANCE, R.AUDITOR},
     "maintenance.costs": {R.OWNER, R.ADMIN, R.FINANCE, R.AUDITOR},
     "maintenance.manage": {R.OWNER, R.ADMIN},
+    # Voz y lectura de facturas (Sprint 09): solo el conductor, sus propios gastos
+    "ai.capture": {R.DRIVER},
     # Dispositivos y sincronización
     "sync.use": {R.OWNER, R.ADMIN, R.DISPATCHER, R.FINANCE, R.DRIVER, R.AUDITOR},
     "devices.view": {R.OWNER, R.ADMIN, R.AUDITOR},
