@@ -17,7 +17,17 @@ from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from apps.accounts import passwords
 from apps.accounts import services as account_services
-from apps.accounts.models import Invitation, InvitationKind, Membership, MembershipRole, Role, StaffUser, SupportAccessGrant, User
+from apps.accounts.models import (
+    Invitation,
+    InvitationKind,
+    Membership,
+    MembershipRole,
+    MembershipStatus,
+    Role,
+    StaffUser,
+    SupportAccessGrant,
+    User,
+)
 from apps.audit import services as audit
 from apps.audit.models import AuditEvent, Category
 from apps.billing import services as billing
@@ -303,6 +313,29 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
                     )
                 messages.success(request, f"Acceso de {user.email} guardado.")
                 return redirect(back)
+        elif request.method == "POST" and request.POST.get("action") == "status":
+            reason = request.POST.get("reason", "").strip()[:300]
+            if not reason:
+                messages.error(request, "Escribe el motivo.")
+                return redirect(request.path)
+            with context.system_context(tenant_id=tenant.pk), transaction.atomic():
+                m = Membership.all_objects.select_for_update(of=("self",)).get(pk=membership.pk)
+                before = m.status
+                m.status = MembershipStatus.ACTIVE if before != MembershipStatus.ACTIVE else MembershipStatus.SUSPENDED
+                m.save(update_fields=["status", "updated_at", "version"])
+                audit.record(
+                    category=Category.PERMISSION,
+                    action="Administrador " + ("reactivado" if m.status == MembershipStatus.ACTIVE else "suspendido"),
+                    request=request,
+                    tenant_id=tenant.pk,
+                    obj=m,
+                    changes={"anterior": before, "nuevo": m.status},
+                    reason=reason,
+                )
+            messages.success(
+                request, f"{membership.user.email}: acceso {'reactivado' if m.status == MembershipStatus.ACTIVE else 'suspendido'}."
+            )
+            return redirect(back)
         elif request.method == "POST" and request.POST.get("action") == "mfa_off":
             reason = request.POST.get("reason", "").strip()[:300]
             if not reason:
@@ -324,6 +357,7 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
             "target": membership.user,
             "back": back,
             "form": form,
+            "membership": membership,
             "has_mfa": TOTPDevice.objects.filter(user=membership.user, confirmed=True).exists(),
         }
         return TemplateResponse(request, "platform_admin/password_link.html", ctx)

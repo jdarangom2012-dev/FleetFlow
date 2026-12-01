@@ -6,7 +6,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 
 from apps.accounts import services as account_services
-from apps.accounts.models import Invitation, Membership, MembershipRole, MembershipStatus, Role, SupportAccessGrant, User
+from apps.accounts.models import Invitation, InvitationKind, Membership, MembershipRole, MembershipStatus, Role, SupportAccessGrant, User
 from apps.accounts.permissions import can
 from apps.audit import services as audit
 from apps.audit.models import AuditEvent, Category, Scope
@@ -256,8 +256,11 @@ class MembershipDetailView(TenantAPIView):
                 if not can(request.roles, "users.suspend") or m.user_id == request.user.pk:
                     raise account_services.InvitationError("No puedes cambiar el estado de esta persona.")
                 target_roles = {r.role for r in m.roles.all()}
-                if Role.OWNER in target_roles and Role.OWNER not in request.roles:
-                    raise account_services.InvitationError("Solo un Dueño puede suspender a otro Dueño.")
+                privileged = target_roles & {Role.OWNER, Role.ADMIN}
+                # Por seguridad, el Dueño puede suspender de inmediato a un Administrador; reactivarlo es de NautilusTech.
+                emergency = privileged == {Role.ADMIN} and Role.OWNER in request.roles and ser.validated_data["status"] == "SUSPENDIDA"
+                if privileged and not emergency:
+                    raise account_services.InvitationError("Solo NautilusTech cambia el estado de Dueños y Administradores.")
                 m.refresh_from_db()
                 m.status = ser.validated_data["status"]
                 m.save(update_fields=["status", "updated_at", "version"])
@@ -319,7 +322,7 @@ class InvitationRevokeView(TenantAPIView):
     action_perms = {"POST": "users.invite"}
 
     def post(self, request, pk):
-        inv = Invitation.objects.filter(pk=pk).first()
+        inv = Invitation.objects.filter(pk=pk, kind=InvitationKind.USER).first()
         if inv is None:
             from rest_framework.exceptions import NotFound
 

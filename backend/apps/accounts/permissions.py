@@ -72,8 +72,8 @@ MATRIX: dict[str, set[str]] = {
     "reports.financial_if_enabled": {R.ADMIN},  # solo si el Dueño lo activa en Ajustes
     "reports.export": {R.OWNER, R.ADMIN, R.DISPATCHER, R.FINANCE, R.AUDITOR},
 }
-# El Administrador no puede asignar ni quitar el rol Dueño (nota 3 de la matriz).
-OWNER_ONLY_ROLES = {R.OWNER}
+# Solo el superadministrador de NautilusTech nombra, quita o reactiva Dueños y Administradores (Juan, 2026-11-30).
+PLATFORM_ONLY_ROLES = {R.OWNER, R.ADMIN}
 
 
 def can(roles: set[str], action: str) -> bool:
@@ -92,8 +92,4 @@ def roles_in(user, tenant_id) -> set[str]:
 
 
 def assignable_roles(actor_roles: set[str]) -> set[str]:
-    if R.OWNER in actor_roles:
-        return set(Role.values)
-    if R.ADMIN in actor_roles:
-        return set(Role.values) - OWNER_ONLY_ROLES
-    return set()
+    return set(Role.values) - PLATFORM_ONLY_ROLES if actor_roles & {R.OWNER, R.ADMIN} else set()

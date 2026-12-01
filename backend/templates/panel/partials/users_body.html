@@ -24,7 +24,7 @@
       {% for inv in invitations %}
       <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-divider px-3 py-2">
         <span>{{ inv.email }} · <span class="text-muted">{{ inv.status_label }}, expira {{ inv.expires_at|date:"d/m/Y H:i" }}</span></span>
-        {% if inv.status_label == "Pendiente" %}
+        {% if inv.kind != "USUARIO" %}<span class="text-sm text-muted">Enviada por NautilusTech</span>{% elif inv.status_label == "Pendiente" %}
         <form method="post" action="{% url 'panel:revoke-invitation' inv.id %}">{% csrf_token %}<button class="ff-btn-secondary !min-h-9 text-sm" data-ff-confirm="¿Revocar la invitación a {{ inv.email }}?">Revocar</button></form>
         {% endif %}
       </li>

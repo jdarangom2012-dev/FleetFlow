@@ -25,7 +25,7 @@ Formato: fecha, decisión, alternativas consideradas, consecuencias, responsable
 | Sprint 07 aprobado; MapLibre primero y Google Maps cuando Juan autorice su facturación | Juan, 2026-11-29: "Si claro lo que recomiendes" | ADR-026 |
 | Sprint 08 aprobado. Documento vencido avisa sin bloquear; costo de orden fuera del margen (reversibles) | Juan, 2026-11-29: "apruebo el Sprint 08" | ADR-027 |
 | Sprint 09 aprobado. Motores propios y gratuitos de voz y lectura; descargas autorizadas | Juan, 2026-11-30: "apruebo el Sprint 09", "autorizo las descargas" | ADR-028 |
-| El superadministrador asocia Dueños y Administradores de cada empresa desde la consola | Juan, 2026-11-30: "eso lo debe hacer el super user" | Implementado. Falta decidir si el Dueño conserva el permiso de invitar administradores |
+| El superadministrador asocia Dueños y Administradores de cada empresa desde la consola | Juan, 2026-11-30: "eso lo debe hacer el super user" | Implementado. El Dueño ya no nombra administradores ("El superusuario crea las empresas y el administrador de la empresa") |
 | Verificación en dos pasos opcional para empresas; obligatoria para NautilusTech. Riesgo aceptado: sin ella, la cuenta queda protegida solo por la contraseña | Juan, 2026-11-30: "2" | `COMPANY_MFA_REQUIRED` (apagado). Se puede volver a exigir sin programar |
 
 ## Pendientes

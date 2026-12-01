@@ -46,6 +46,8 @@ def create_invitation(
         roles = list(roles) or [Role.OWNER]
         if set(roles) - {Role.OWNER, Role.ADMIN}:
             raise InvitationError("NautilusTech solo asocia Dueños y Administradores.")
+    elif set(roles) & {Role.OWNER, Role.ADMIN}:
+        raise InvitationError("Solo NautilusTech nombra Dueños y Administradores.")
     invalid = set(roles) - set(Role.values)
     if not roles or invalid:
         raise InvitationError("Roles no válidos.")
@@ -104,6 +106,8 @@ def accept_invitation(*, raw_token: str, password: str | None, full_name: str = 
     inv = find_invitation(raw_token)
     if inv is None or not inv.is_usable:
         raise InvitationError("El enlace no es válido o ya venció. Pide una nueva invitación.")
+    if inv.kind == InvitationKind.USER and set(inv.roles) & {Role.OWNER, Role.ADMIN}:  # invitaciones anteriores a la regla
+        raise InvitationError("Solo NautilusTech nombra Dueños y Administradores. Pide una nueva invitación.")
     user = User.objects.filter(email=inv.email).first()
     if user is not None and user.is_staff:
         raise InvitationError("Ese correo pertenece a una cuenta interna de NautilusTech.")

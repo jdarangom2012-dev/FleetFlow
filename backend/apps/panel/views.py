@@ -17,7 +17,7 @@ from django_otp.plugins.otp_totp.models import TOTPDevice
 from apps.accounts import passwords
 from apps.accounts import services as account_services
 from apps.accounts.backends import canonical
-from apps.accounts.models import Invitation, Membership, MembershipRole, MembershipStatus, SupportAccessGrant, User
+from apps.accounts.models import Invitation, InvitationKind, Membership, MembershipRole, MembershipStatus, SupportAccessGrant, User
 from apps.accounts.permissions import assignable_roles, can
 from apps.audit import services as audit
 from apps.audit.models import Category, Scope
@@ -201,7 +201,7 @@ def users(request):
 @require_POST
 @tenant_required(action="users.invite", write=True)
 def revoke_invitation(request, pk):
-    inv = Invitation.objects.filter(pk=pk).first()
+    inv = Invitation.objects.filter(pk=pk, kind=InvitationKind.USER).first()  # las de NautilusTech no las revoca la empresa
     if inv and inv.used_at is None and inv.revoked_at is None:
         inv.revoked_at = timezone.now()
         inv.save(update_fields=["revoked_at", "updated_at", "version"])

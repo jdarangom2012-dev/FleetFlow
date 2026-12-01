@@ -99,7 +99,7 @@ Leyenda: ✅ permitido · 🟡 permitido con alcance limitado (ver nota) · ❌ 
 Notas:
 1. Soporte: solo lectura, solo con concesión vigente otorgada por el Dueño, con expiración; cada acceso queda en auditoría y el Dueño puede verlo.
 2. Configurable por el Dueño (por defecto denegado para margen).
-3. El Administrador no puede asignar ni quitar el rol Dueño, ni elevarse a sí mismo.
+3. Dueño y Administrador invitan conductores, despachadores, finanzas y auditores. **Solo el superadministrador nombra, quita o reactiva Dueños y Administradores** (2026-11-30). El Dueño puede suspender de urgencia a un Administrador.
 4. El conductor solo ve su propio perfil y sus dispositivos.
 5. Solo recursos asignados al conductor (servicio con `Assignment` vigente, vehículo de esa asignación, sus propios gastos).
 6. Solo para corregir en nombre del conductor, con motivo y auditado.
