@@ -34,8 +34,11 @@ class Command(BaseCommand):
             raise CommandError("Comando prohibido en producción.")
         lines = []
 
+        # Contraseña común para pruebas locales (FF_DEMO_PASSWORD en .env, fuera de Git). Solo con DEBUG.
+        fixed = settings.DEMO_PASSWORD if settings.DEBUG else ""
+
         def password():
-            return secrets.token_urlsafe(14)
+            return fixed or secrets.token_urlsafe(14)
 
         def staff(email, superuser):
             pw = password()

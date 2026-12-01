@@ -52,6 +52,24 @@
   }
 
   document.addEventListener("DOMContentLoaded", decorate);
+
+  // "Ver contraseña" en todo campo de contraseña. Al enviar vuelve a ocultarse.
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("input[type='password']").forEach(function (input) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn btn-link btn-sm p-0 mt-1";
+      var set = function (on) {
+        input.type = on ? "text" : "password";
+        b.textContent = on ? "Ocultar contraseña" : "Ver contraseña";
+        b.setAttribute("aria-pressed", String(on));
+      };
+      set(false);
+      b.addEventListener("click", function () { set(input.type === "password"); });
+      if (input.form) input.form.addEventListener("submit", function () { set(false); });
+      input.insertAdjacentElement("afterend", b);
+    });
+  });
   document.addEventListener("click", function (e) {
     var btn = e.target.closest(".ff-help");
     if (btn) { e.preventDefault(); show(btn); return; }

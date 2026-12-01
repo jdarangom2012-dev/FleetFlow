@@ -108,6 +108,7 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+DEMO_PASSWORD = env("FF_DEMO_PASSWORD", default="")  # solo datos_demo en desarrollo
 LOGIN_URL = "panel:login"
 
 LANGUAGE_CODE = "es-co"

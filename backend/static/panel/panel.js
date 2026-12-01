@@ -46,6 +46,24 @@
   document.addEventListener("focusout", function (e) { if (e.target.classList && e.target.matches(".ff-help, .ff-mark")) hide(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
 
+  // "Ver contraseña" en todo campo de contraseña. Al enviar vuelve a ocultarse.
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("input[type='password']").forEach(function (input) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "mt-1 text-sm font-semibold text-primary underline";
+      var set = function (on) {
+        input.type = on ? "text" : "password";
+        b.textContent = on ? "Ocultar contraseña" : "Ver contraseña";
+        b.setAttribute("aria-pressed", String(on));
+      };
+      set(false);
+      b.addEventListener("click", function () { set(input.type === "password"); });
+      if (input.form) input.form.addEventListener("submit", function () { set(false); });
+      input.insertAdjacentElement("afterend", b);
+    });
+  });
+
   // Tema: aplica al instante y guarda la preferencia en el servidor (cookie).
   document.addEventListener("change", function (e) {
     if (!e.target.matches("[data-ff-theme]")) return;
