@@ -1,3 +1,4 @@
+import { AppState } from "react-native";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { ApiError, type AiResult, type Entitlements, type SyncApi } from "../../api/types";
@@ -166,6 +167,22 @@ test("a los 60 segundos se detiene sola y salir cierra el micrófono", async () 
   } finally {
     jest.useRealTimers();
   }
+});
+
+test("si la app pasa a segundo plano, la grabación termina y se guarda", async () => {
+  const listeners: ((s: string) => void)[] = [];
+  const spy = jest.spyOn(AppState, "addEventListener").mockImplementation(((_e: string, fn: (s: string) => void) => {
+    listeners.push(fn);
+    return { remove: () => undefined };
+  }) as never);
+  const db = setup();
+  const r = recorder();
+  await wrap(<VoiceScreen db={db} newId={ids.newId} recorder={r} onSaved={() => undefined} onCancel={() => undefined} />);
+  await fireEvent.press(screen.getByText("Grabar"));
+  await act(async () => listeners.forEach((f) => f("background")));
+  expect(r.stop).toHaveBeenCalledTimes(1);
+  expect(listDrafts(db)).toHaveLength(1);
+  spy.mockImplementation((() => ({ remove: () => undefined })) as never); // el simulado de RN no se puede restaurar
 });
 
 test("micrófono negado: explica y no guarda", async () => {

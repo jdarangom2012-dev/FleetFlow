@@ -72,7 +72,7 @@ test("orden: el vehículo entra al taller y vuelve al cerrar", async ({ page }) 
   await login(page);
   await page.goto("/app/mantenimiento/");
   const title = `Frenos ${Date.now() % 100000}`;
-  await page.selectOption("#id_o-vehicle", { label: "GHI789" });
+  await page.selectOption("#id_o-vehicle", { label: "DEF456" });
   await page.fill("#id_o-title", title);
   await page.locator("section", { hasText: "Orden correctiva" }).getByRole("button", { name: "Crear orden" }).click();
   await page.getByRole("link", { name: new RegExp(title) }).click();

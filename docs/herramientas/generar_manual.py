@@ -522,6 +522,25 @@ for f, cap, helps in S8:
     for t, d in helps:
         parts.append(f'<dt>{esc(t)} {help_btn(t, d)}</dt><dd>{esc(d)}</dd>')
     parts.append('</dl></section>')
+S9 = [
+    ("app-gastos.png", "App: registrar a mano, por voz o con la factura", [("Gasto por voz y Leer factura", "Con el plan Inteligente AI. Registrar a mano siempre está disponible.")]),
+    ("app-consentimiento.png", "App: consentimiento antes del primer uso", [("Aceptar", "Explica qué se envía y cuándo se borra.")]),
+    ("app-borrador.png", "App: propuesta lista para revisar", [("Revisar", "Nada se guarda hasta que tú confirmes.")]),
+    ("app-revisar.png", "App: revisar la propuesta", [("Revisa antes de guardar", "Corrige lo que haga falta. Lo que no se encontró llega vacío.")]),
+    ("app-voz.png", "App: gasto por voz", [("Vehículo detenido", "Úsalo solo estacionado.")]),
+    ("app-grabando.png", "App: grabando", [("Terminar", "Se detiene sola a los 60 segundos o al salir de la app.")]),
+    ("app-cola.png", "App: grabación en cola", [("Se enviará cuando haya señal", "Se guarda en el teléfono.")]),
+    ("app-no-se-entendio.png", "App: no se entendió", [("Registrar a mano", "No consume cuota.")]),
+]
+parts.append('</main>')
+parts.append('<h2 id="ia">13. Gasto por voz y lectura de facturas (Sprint 09)</h2><p>Capturas reales con datos ficticios. Plan Inteligente AI. La IA propone y el conductor confirma; si un dato es dudoso, queda vacío.</p><main>')
+for f, cap, helps in S9:
+    if not os.path.exists(os.path.join(os.path.dirname(OUT) or ".", "sprint-09", "evidencias", f)):
+        raise SystemExit("Falta la captura " + f)
+    parts.append(f'<section class="wide"><h3>{esc(cap)}</h3><img src="sprint-09/evidencias/{f}" alt="{esc(cap)}" loading="lazy" style="max-width:390px;border-radius:12px;border:1px solid var(--bd)"><dl class="jz-help">')
+    for t, d in helps:
+        parts.append(f'<dt>{esc(t)} {help_btn(t, d)}</dt><dd>{esc(d)}</dd>')
+    parts.append('</dl></section>')
 parts.append('</main></body></html>')
 open(OUT,"w",encoding="utf-8").write("".join(parts))
 print("ok", uid[0], "ayudas")

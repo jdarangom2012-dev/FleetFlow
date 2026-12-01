@@ -13,7 +13,7 @@ D:\Android\Sdk\platform-tools\adb.exe devices
 ```
 
 ```powershell
-D:\Android\Sdk\platform-tools\adb.exe install -r D:\Obras\FleetFlow\mobile\dist-apk\fleetflow-sprint-08.apk
+D:\Android\Sdk\platform-tools\adb.exe install -r D:\Obras\FleetFlow\mobile\dist-apk\fleetflow-sprint-09.apk
 ```
 
 ## 2. Encender el servidor y conectarlo al celular

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { AppState, ScrollView, Text, View } from "react-native";
 
 import type { SqlDb } from "../../db/types";
 import { Button, Card, HelpButton, Screen } from "../../ui/components";
@@ -59,6 +59,15 @@ export function VoiceScreen({ db, newId, recorder, onSaved, onCancel }: { db: Sq
   useEffect(() => {
     if (seconds !== null && seconds >= MAX_SECONDS) finish();
   });
+  // Al salir de la app se termina y se guarda: el micrófono nunca queda abierto en segundo plano.
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "background") finishRef.current();
+    });
+    return () => sub.remove();
+  }, []);
   useEffect(
     () => () => {
       if (live.current) {
