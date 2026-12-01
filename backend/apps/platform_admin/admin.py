@@ -2,17 +2,18 @@
 (servicios, gastos, archivos, GPS): decisión aprobada el 2026-11-29 (ADR-013)."""
 
 from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
 from django.db import connection, transaction
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import timezone
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from apps.accounts import services as account_services
-from apps.accounts.models import Invitation, InvitationKind, StaffUser, SupportAccessGrant
+from apps.accounts.models import Invitation, InvitationKind, Membership, MembershipRole, Role, StaffUser, SupportAccessGrant, User
 from apps.audit import services as audit
 from apps.audit.models import AuditEvent, Category
 from apps.billing import services as billing
@@ -27,6 +28,7 @@ from apps.billing.models import (
     UsageQuota,
     UsageRecord,
 )
+from apps.core import context
 from apps.core.errors import BusinessError
 from apps.licensing import services as licensing
 from apps.licensing.models import (
@@ -156,8 +158,8 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
     list_filter = (SubscriptionStatusFilter, PlanFilter)
     search_fields = ("name", "nit")
     search_help_text = "Buscar por nombre o NIT"
-    readonly_fields = ("usage_summary", "created_at")
-    fields = ("name", "nit", "timezone", "usage_summary", "created_at")
+    readonly_fields = ("usage_summary", "admins_summary", "created_at")
+    fields = ("name", "nit", "timezone", "admins_summary", "usage_summary", "created_at")
 
     def get_form(self, request, obj=None, **kwargs):
         if obj is None:
@@ -168,6 +170,8 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
     def get_fields(self, request, obj=None):
         if obj is None:
             return ("name", "nit", "timezone", "plan", "max_vehicles", "status", "starts_at", "ends_at", "owner_email", "reason")
+        if not request.user.is_superuser:
+            return tuple(f for f in self.fields if f != "admins_summary")
         return self.fields
 
     def get_readonly_fields(self, request, obj=None):
@@ -211,6 +215,28 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
         sub = self._sub(obj)
         return sub.ends_at if sub and sub.ends_at else "Sin fecha de fin"
 
+    @admin.display(description="Administradores de la empresa")
+    def admins_summary(self, obj):
+        """Solo cuentas y roles; ningún dato operativo. El personal de soporte no los ve."""
+        if obj is None or obj.pk is None:
+            return "Se invita al Dueño al crear la empresa."
+        with context.system_context(tenant_id=obj.pk):
+            rows = list(
+                MembershipRole.all_objects.filter(tenant=obj, role__in=[Role.OWNER, Role.ADMIN])
+                .select_related("membership__user")
+                .order_by("role", "membership__user__email")
+            )
+            data = [
+                (r.membership.user.full_name, r.membership.user.email, Role(r.role).label, r.membership.get_status_display()) for r in rows
+            ]
+        items = (
+            format_html_join("", "<li>{} · {} · <strong>{}</strong> · {}</li>", data)
+            if data
+            else format_html("<li>{}</li>", "Ninguno todavía")
+        )
+        url = reverse("admin:accounts_invitation_add") + f"?tenant={obj.pk}"
+        return format_html('<ul class="mb-2">{}</ul><a class="btn btn-sm btn-success" href="{}">Asociar administrador</a>', items, url)
+
     @admin.display(description="Uso actual")
     def usage_summary(self, obj):
         usage = usage_by_tenant().get(obj.id, {"users": 0, "vehicles": 0})
@@ -250,7 +276,7 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
             ends_at=data.get("ends_at"),
         )
         licensing.save_subscription(sub, actor=request.user, reason=data["reason"], request=request)
-        account_services.create_invitation(
+        _, raw = account_services.create_invitation(
             tenant_id=tenant.id,
             email=data["owner_email"],
             roles=["OWNER"],
@@ -261,6 +287,7 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
         obj.pk = tenant.pk
         obj._state.adding = False
         messages.success(request, f"Empresa creada y enviada la invitación al Dueño ({data['owner_email']}).")
+        show_dev_link(request, raw)
 
 
 # ------------------------------------------------------- Suscripciones y licencias
@@ -495,19 +522,38 @@ class ModuleAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
 
 
 class OwnerInvitationForm(forms.ModelForm):
+    role = forms.ChoiceField(
+        label="Rol en la empresa",
+        choices=[(Role.OWNER, "Dueño"), (Role.ADMIN, "Administrador")],
+        initial=Role.ADMIN,
+        help_text="Dueño: control total de su empresa. Administrador: gestiona la operación y los usuarios.",
+    )
+
     class Meta:
         model = Invitation
-        fields = ["tenant", "email"]
+        fields = ["tenant", "email", "role"]
         help_texts = {
-            "tenant": "Empresa a la que pertenecerá el Dueño.",
+            "tenant": "Empresa que administrará esta persona.",
             "email": "No puede ser el correo de una cuenta interna. El enlace expira en 72 horas.",
         }
+
+    def clean(self):
+        data = super().clean()
+        email, tenant = (data.get("email") or "").strip().lower(), data.get("tenant")
+        if email and User.objects.filter(email=email, is_staff=True).exists():
+            self.add_error("email", "Ese correo pertenece a una cuenta interna de NautilusTech.")
+        elif email and tenant:
+            with context.system_context(tenant_id=tenant.pk):
+                if Membership.all_objects.filter(tenant=tenant, user__email=email).exists():
+                    self.add_error("email", "Esa persona ya pertenece a la empresa.")
+        self.instance.roles = [data.get("role") or Role.OWNER]
+        return data
 
 
 @admin.register(Invitation, site=site)
 class OwnerInvitationAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
     form = OwnerInvitationForm
-    list_display = ("email", "tenant", "status", "expires_at", "invited_by")
+    list_display = ("email", "tenant", "role_label", "status", "expires_at", "invited_by")
     search_fields = ("email",)
 
     def get_queryset(self, request):
@@ -520,12 +566,16 @@ class OwnerInvitationAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
     def status(self, obj):
         return obj.status_label
 
+    @admin.display(description="Rol")
+    def role_label(self, obj):
+        return ", ".join(Role(r).label for r in obj.roles)
+
     def save_model(self, request, obj, form, change):
         try:
-            inv, _ = account_services.create_invitation(
+            inv, raw = account_services.create_invitation(
                 tenant_id=obj.tenant_id,
                 email=obj.email,
-                roles=["OWNER"],
+                roles=[form.cleaned_data["role"]],
                 invited_by=request.user,
                 kind=InvitationKind.INITIAL_OWNER,
                 request=request,
@@ -535,6 +585,16 @@ class OwnerInvitationAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
             raise
         obj.pk = inv.pk
         obj._state.adding = False
+        show_dev_link(request, raw)
+
+
+def show_dev_link(request, raw: str) -> None:
+    """Solo en desarrollo, donde no hay servidor de correo: muestra el enlace de activación una vez."""
+    if settings.DEBUG:
+        url = account_services.invitation_url(raw, request)
+        messages.info(
+            request, format_html('Desarrollo (sin correo): <a href="{}">enlace de activación</a>. Ábrelo en una ventana de incógnito.', url)
+        )
 
 
 # ------------------------------------------------------- Personal NautilusTech

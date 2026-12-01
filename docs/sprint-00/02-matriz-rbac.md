@@ -27,7 +27,7 @@ Roles: **SA** Superadministrador NautilusTech · **SP** Soporte plataforma. Ning
 | Ver estado de pago de una empresa (al día, pendiente, vencida) | ✅ | ✅ | ❌ |
 | Ver montos: periodos, pagos, MRR, ARR, ingresos y costos estimados | ✅ | ❌ | ❌ |
 | Ver consumo externo (IA, mapas) por empresa | ✅ | ✅ | ❌ |
-| Invitar al Dueño inicial / reenviar invitación | ✅ | ❌ | ❌ |
+| Asociar Dueños y Administradores de una empresa (invitación) y ver quiénes son | ✅ | ❌ | ❌ |
 | Gestionar cuentas de personal NautilusTech | ✅ | ❌ | ❌ |
 | Ver historial de cambios de suscripción y auditoría de plataforma | ✅ | ✅ | ❌ |
 | Ver datos operativos de una empresa (servicios, gastos, archivos, GPS) | 🟡¹ | 🟡¹ | — |

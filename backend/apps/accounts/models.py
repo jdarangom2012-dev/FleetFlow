@@ -137,7 +137,7 @@ def hash_token(raw: str) -> str:
 
 
 class InvitationKind(models.TextChoices):
-    INITIAL_OWNER = "OWNER_INICIAL", "Dueño inicial (NautilusTech)"
+    INITIAL_OWNER = "OWNER_INICIAL", "Enviada por NautilusTech"
     USER = "USUARIO", "Usuario de la empresa"
 
 

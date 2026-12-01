@@ -42,7 +42,10 @@ def create_invitation(
     if User.objects.filter(email=email, is_staff=True).exists():
         raise InvitationError("Ese correo pertenece a una cuenta interna de NautilusTech.")
     if kind == InvitationKind.INITIAL_OWNER:
-        roles = [Role.OWNER]
+        # Desde la consola solo se asocian quienes administran la empresa; el resto lo invita la empresa.
+        roles = list(roles) or [Role.OWNER]
+        if set(roles) - {Role.OWNER, Role.ADMIN}:
+            raise InvitationError("NautilusTech solo asocia Dueños y Administradores.")
     invalid = set(roles) - set(Role.values)
     if not roles or invalid:
         raise InvitationError("Roles no válidos.")

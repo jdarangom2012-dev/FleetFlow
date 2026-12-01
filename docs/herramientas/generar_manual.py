@@ -531,13 +531,15 @@ S9 = [
     ("app-grabando.png", "App: grabando", [("Terminar", "Se detiene sola a los 60 segundos o al salir de la app.")]),
     ("app-cola.png", "App: grabación en cola", [("Se enviará cuando haya señal", "Se guarda en el teléfono.")]),
     ("app-no-se-entendio.png", "App: no se entendió", [("Registrar a mano", "No consume cuota.")]),
+    ("consola-empresa-administradores.png", "Consola: administradores de una empresa", [("Asociar administrador", "Solo el superadministrador. Muestra cuentas y roles, nunca datos operativos.")]),
+    ("consola-asociar-administrador.png", "Consola: asociar un Dueño o un Administrador", [("Rol en la empresa", "Dueño: control total de su empresa. Administrador: operación y usuarios."), ("Enlace", "De un solo uso; vence en 72 horas. En desarrollo se muestra en pantalla porque no hay correo.")]),
 ]
 parts.append('</main>')
 parts.append('<h2 id="ia">13. Gasto por voz y lectura de facturas (Sprint 09)</h2><p>Capturas reales con datos ficticios. Plan Inteligente AI. La IA propone y el conductor confirma; si un dato es dudoso, queda vacío.</p><main>')
 for f, cap, helps in S9:
     if not os.path.exists(os.path.join(os.path.dirname(OUT) or ".", "sprint-09", "evidencias", f)):
         raise SystemExit("Falta la captura " + f)
-    parts.append(f'<section class="wide"><h3>{esc(cap)}</h3><img src="sprint-09/evidencias/{f}" alt="{esc(cap)}" loading="lazy" style="max-width:390px;border-radius:12px;border:1px solid var(--bd)"><dl class="jz-help">')
+    parts.append(f'<section class="wide"><h3>{esc(cap)}</h3><img src="sprint-09/evidencias/{f}" alt="{esc(cap)}" loading="lazy" style="{"max-width:390px" if f.startswith("app-") else "width:100%"};border-radius:12px;border:1px solid var(--bd)"><dl class="jz-help">')
     for t, d in helps:
         parts.append(f'<dt>{esc(t)} {help_btn(t, d)}</dt><dd>{esc(d)}</dd>')
     parts.append('</dl></section>')
