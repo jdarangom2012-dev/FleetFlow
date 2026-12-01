@@ -25,6 +25,9 @@ def panel_login_required(view):
             return HttpResponseForbidden("Las cuentas de NautilusTech usan la consola de plataforma, no el panel de empresas.")
         if TOTPDevice.objects.filter(user=user, confirmed=True).exists() and not request.session.get(SESSION_MFA_OK):
             return redirect("panel:mfa-verify")
+        if user.must_change_password and request.resolver_match.url_name not in ("password-change", "logout"):
+            messages.warning(request, "Tu contraseña es temporal. Crea la tuya para continuar.")
+            return redirect("panel:password-change")
         return view(request, *args, **kwargs)
 
     return wrapper

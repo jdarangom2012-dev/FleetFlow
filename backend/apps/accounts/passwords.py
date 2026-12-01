@@ -1,6 +1,7 @@
 """Cambio y recuperación de contraseña de cuentas de empresa.
 
-Nadie ve ni escribe la contraseña de otra persona: NautilusTech solo envía un enlace de un solo uso, válido una hora.
+El superadministrador puede asignar una contraseña temporal, que la persona debe cambiar al entrar, o enviar un enlace
+de un solo uso válido una hora. Nadie ve la contraseña definitiva.
 La verificación en dos pasos se conserva: el enlace no la evita. Las cuentas internas no usan este flujo.
 """
 
@@ -8,6 +9,7 @@ from __future__ import annotations
 
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import transaction
 from django.urls import reverse
@@ -62,13 +64,36 @@ def send_link(user: User, *, request, actor=None, tenant_id=None) -> str:
 
 
 @transaction.atomic
-def change(user: User, new_password: str, *, request=None) -> None:
+def assign_temporary(user: User, password: str, *, actor, tenant_id, request=None) -> None:
+    """Contraseña temporal puesta por el superadministrador: la persona debe cambiarla al entrar."""
+    if user.is_staff:
+        raise ValidationError("Las cuentas internas no usan este flujo.")
+    user.must_change_password = False
+    change(user, password, request=request, actor=actor)
+    user.must_change_password = True
+    user.save(update_fields=["must_change_password"])
+    audit.record(
+        category=Category.PERMISSION,
+        action="Contraseña temporal asignada",
+        request=request,
+        actor=actor,
+        tenant_id=tenant_id,
+        scope=Scope.PLATFORM,
+        obj=user,
+    )
+
+
+@transaction.atomic
+def change(user: User, new_password: str, *, request=None, actor=None) -> None:
     """Guarda la nueva y cierra las demás sesiones: web (por el hash de sesión) y celulares (tokens)."""
     from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
     validate_password(new_password, user=user)
+    if user.must_change_password and user.check_password(new_password):
+        raise ValidationError("Elige una contraseña distinta de la temporal.")
     user.set_password(new_password)
-    user.save(update_fields=["password"])
+    user.must_change_password = False
+    user.save(update_fields=["password", "must_change_password"])
     for tok in OutstandingToken.objects.filter(user=user, blacklistedtoken__isnull=True):
         BlacklistedToken.objects.get_or_create(token=tok)
-    audit.record(category=Category.AUTH, action="Contraseña cambiada", request=request, actor=user, scope=Scope.PLATFORM, obj=user)
+    audit.record(category=Category.AUTH, action="Contraseña cambiada", request=request, actor=actor or user, scope=Scope.PLATFORM, obj=user)

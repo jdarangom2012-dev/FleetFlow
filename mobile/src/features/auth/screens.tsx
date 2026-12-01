@@ -20,7 +20,7 @@ export function LoginScreen({ onSubmit, error, busy }: { onSubmit: (email: strin
           Error: {error}
         </Text>
       ) : null}
-      <Field label="Correo" help="Correo con el que tu empresa te invitó." value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" testID="login-email" />
+      <Field label="Usuario o correo" help="Tu usuario, o el correo con el que tu empresa te invitó." value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} autoComplete="username" testID="login-email" />
       <Field label="Contraseña" help="Si la olvidaste, recupérala desde el panel web o pide ayuda al administrador." value={password} onChangeText={setPassword} secureTextEntry={!show} autoComplete="password" testID="login-password" />
       <Pressable accessibilityRole="button" onPress={() => setShow((v) => !v)} style={{ minHeight: 44, justifyContent: "center" }}>
         <Text style={{ color: c.primary, fontWeight: "600" }}>{show ? "Ocultar contraseña" : "Mostrar contraseña"}</Text>

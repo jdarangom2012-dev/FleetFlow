@@ -15,6 +15,7 @@ from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from apps.accounts import passwords
 from apps.accounts import services as account_services
+from apps.accounts.backends import canonical
 from apps.accounts.models import Invitation, Membership, MembershipRole, MembershipStatus, SupportAccessGrant, User
 from apps.accounts.permissions import assignable_roles, can
 from apps.audit import services as audit
@@ -35,7 +36,7 @@ def _safe_next(request, default="panel:dashboard"):
 def login_view(request):
     form = forms.LoginForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        email = form.cleaned_data["email"].lower()
+        email = canonical(form.cleaned_data["email"])
         ip = ratelimit.client_ip(request)
         if ratelimit.is_locked("panel", email, ip):
             form.add_error(None, "Demasiados intentos. Espera 15 minutos e inténtalo de nuevo.")
@@ -43,7 +44,7 @@ def login_view(request):
             user = authenticate(request, username=email, password=form.cleaned_data["password"])
             if user is None or user.is_staff or not user.is_active:
                 ratelimit.register_failure("panel", email, ip)
-                form.add_error(None, "Correo o contraseña no válidos.")
+                form.add_error(None, "Usuario, correo o contraseña no válidos.")
             else:
                 ratelimit.reset("panel", email, ip)
                 login(request, user)

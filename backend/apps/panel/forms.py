@@ -7,10 +7,11 @@ INPUT = "ff-input"
 
 
 class LoginForm(forms.Form):
-    email = forms.EmailField(
-        label="Correo",
-        help_text="Correo con el que te invitaron.",
-        widget=forms.EmailInput(attrs={"autocomplete": "username", "class": INPUT, "autofocus": True}),
+    email = forms.CharField(
+        label="Usuario o correo",
+        max_length=254,
+        help_text="Tu usuario, o el correo con el que te invitaron.",
+        widget=forms.TextInput(attrs={"autocomplete": "username", "autocapitalize": "none", "class": INPUT, "autofocus": True}),
     )
     password = forms.CharField(
         label="Contraseña",

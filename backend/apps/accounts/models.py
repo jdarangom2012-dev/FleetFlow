@@ -6,6 +6,7 @@ from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models.functions import Lower
 from django.utils import timezone
@@ -58,7 +59,19 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
     email = models.EmailField("correo", max_length=254, unique=True)
+    username = models.CharField(
+        "usuario",
+        max_length=30,
+        unique=True,
+        null=True,
+        blank=True,
+        validators=[RegexValidator(r"^[a-z0-9][a-z0-9._-]{2,29}$", "De 3 a 30: letras minúsculas, números, punto, guion o guion bajo.")],
+        help_text="Opcional. Sirve para ingresar en lugar del correo.",
+    )
     full_name = models.CharField("nombre completo", max_length=150, blank=True)
+    must_change_password = models.BooleanField(
+        "debe cambiar la contraseña", default=False, help_text="Contraseña temporal asignada por NautilusTech."
+    )
     is_active = models.BooleanField("activo", default=True)
     is_staff = models.BooleanField(
         "personal NautilusTech",
@@ -87,6 +100,7 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def clean(self):
         self.email = (self.email or "").strip().lower()
+        self.username = (self.username or "").strip().lower() or None
 
 
 class StaffUser(User):

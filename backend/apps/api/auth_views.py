@@ -13,6 +13,7 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts import services as account_services
+from apps.accounts.backends import canonical
 from apps.accounts.models import MFA_REQUIRED_ROLES, MembershipRole, User
 from apps.audit import services as audit
 from apps.audit.models import Category, Scope
@@ -38,7 +39,7 @@ class LoginThrottle(AnonRateThrottle):
 
 
 class LoginSerializer(serializers.Serializer):
-    email = serializers.EmailField()
+    email = serializers.CharField(max_length=254, help_text="Usuario o correo.")
     password = serializers.CharField(trim_whitespace=False, write_only=True)
     device_id = serializers.UUIDField(required=False)
 
@@ -57,7 +58,7 @@ def _tokens(user):
     return {"access": str(refresh.access_token), "refresh": str(refresh), "token_type": "Bearer", "expires_in": 900}
 
 
-INVALID_TITLE = "Correo, contraseña o código no válidos."
+INVALID_TITLE = "Usuario, correo, contraseña o código no válidos."
 
 
 def _invalid(request):
@@ -81,7 +82,7 @@ class LoginView(PublicAuthView):
     def post(self, request):
         ser = LoginSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        email = ser.validated_data["email"].lower()
+        email = canonical(ser.validated_data["email"])
         ip = ratelimit.client_ip(request)
         if ratelimit.is_locked("api", email, ip):
             raise BusinessError(status_code=429, code="too_many_attempts", title="Demasiados intentos. Espera 15 minutos.")
@@ -90,6 +91,10 @@ class LoginView(PublicAuthView):
             ratelimit.register_failure("api", email, ip)
             return _invalid(request)
         ratelimit.reset("api", email, ip)
+        if user.must_change_password:
+            raise BusinessError(
+                status_code=403, code="password_change_required", title="Tu contraseña es temporal. Cámbiala primero en el panel web."
+            )
         has_device = TOTPDevice.objects.filter(user=user, confirmed=True).exists()
         if has_device:
             token = signing.dumps({"uid": str(user.pk)}, salt=MFA_SALT)

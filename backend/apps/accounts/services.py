@@ -36,7 +36,7 @@ def invitation_url(raw_token: str, request=None) -> str:
 
 @transaction.atomic
 def create_invitation(
-    *, tenant_id, email: str, roles: list[str], invited_by, kind=InvitationKind.USER, request=None
+    *, tenant_id, email: str, roles: list[str], invited_by, kind=InvitationKind.USER, request=None, notify: bool = True
 ) -> tuple[Invitation, str]:
     email = email.strip().lower()
     if User.objects.filter(email=email, is_staff=True).exists():
@@ -71,6 +71,8 @@ def create_invitation(
             obj=inv,
             changes={"correo": email, "roles": inv.roles},
         )
+    if not notify:  # la cuenta se crea de inmediato con contraseña temporal: no hay enlace que enviar
+        return inv, raw
     link = invitation_url(raw, request)
     send_mail(
         subject="Invitación a FleetFlow AI",

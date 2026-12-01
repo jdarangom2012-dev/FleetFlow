@@ -4,7 +4,8 @@
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
-from django.core.exceptions import PermissionDenied
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
@@ -155,6 +156,49 @@ class TenantCreateForm(forms.ModelForm):
         return data
 
 
+class AssignPasswordForm(forms.Form):
+    username = forms.CharField(label="Usuario", max_length=30, required=False, help_text="Para ingresar sin el correo. Ejemplo: juan.perez")
+    password = forms.CharField(
+        label="Contraseña temporal",
+        required=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "class": "form-control"}),
+        help_text="Mínimo 12 caracteres. Vacía: no cambia.",
+    )
+    password2 = forms.CharField(
+        label="Repite la contraseña",
+        required=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "class": "form-control"}),
+        help_text="Debe coincidir.",
+    )
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+        self.fields["username"].initial = user.username
+        self.fields["username"].widget.attrs["class"] = "form-control"
+
+    def clean(self):
+        data = super().clean()
+        data["username"] = (data.get("username") or "").strip().lower()
+        candidate = User(pk=self.user.pk, email=self.user.email, username=data["username"] or None, full_name=self.user.full_name)
+        candidate._state.adding = False
+        try:
+            candidate.clean_fields(exclude=["password", "email", "full_name"])
+            candidate.validate_unique(exclude=["email"])
+        except ValidationError as exc:
+            self.add_error("username", exc.message_dict.get("username", exc.messages))
+        password = data.get("password")
+        if password or data.get("password2"):
+            if password != data.get("password2"):
+                self.add_error("password2", "Las contraseñas no coinciden.")
+            else:
+                try:
+                    validate_password(password, user=self.user)
+                except ValidationError as exc:
+                    self.add_error("password", exc)
+        return data
+
+
 @admin.register(Tenant, site=site)
 class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
     list_display = ("name", "nit", "plan_label", "status_label", "licenses_label", "users_label", "valid_to")
@@ -225,7 +269,7 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
         ]
 
     def password_view(self, request, tenant_id, user_id):
-        """Envía un enlace de un solo uso. Nadie de NautilusTech ve ni escribe la contraseña."""
+        """Asigna usuario y contraseña temporal, o envía un enlace de un solo uso."""
         if not request.user.is_superuser:
             raise PermissionDenied
         tenant = get_object_or_404(Tenant, pk=tenant_id)
@@ -238,13 +282,41 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
         if membership is None or membership.user.is_staff:
             raise Http404
         back = reverse("admin:tenancy_tenant_change", args=[tenant.pk])
-        if request.method == "POST":
+        form = AssignPasswordForm(request.POST if request.POST.get("action") == "assign" else None, user=membership.user)
+        if request.method == "POST" and request.POST.get("action") == "assign":
+            if form.is_valid():
+                with transaction.atomic():
+                    user = membership.user
+                    user.username = form.cleaned_data["username"] or None
+                    user.save(update_fields=["username"])
+                    if form.cleaned_data["password"]:
+                        passwords.assign_temporary(
+                            user, form.cleaned_data["password"], actor=request.user, tenant_id=tenant.pk, request=request
+                        )
+                    audit.record(
+                        category=Category.PERMISSION,
+                        action="Acceso de administrador editado",
+                        request=request,
+                        tenant_id=tenant.pk,
+                        obj=user,
+                        changes={"usuario": user.username, "contraseña_temporal": bool(form.cleaned_data["password"])},
+                    )
+                messages.success(request, f"Acceso de {user.email} guardado.")
+                return redirect(back)
+        elif request.method == "POST":
             url = passwords.send_link(membership.user, request=request, actor=request.user, tenant_id=tenant.pk)
             messages.success(request, f"Enlace enviado a {membership.user.email}. Vence en una hora.")
             if settings.DEBUG:
                 messages.info(request, format_html('Desarrollo (sin correo): <a href="{}">enlace para cambiar la contraseña</a>.', url))
             return redirect(back)
-        ctx = {**site.each_context(request), "title": "Cambiar contraseña", "tenant": tenant, "target": membership.user, "back": back}
+        ctx = {
+            **site.each_context(request),
+            "title": "Cambiar contraseña",
+            "tenant": tenant,
+            "target": membership.user,
+            "back": back,
+            "form": form,
+        }
         return TemplateResponse(request, "platform_admin/password_link.html", ctx)
 
     @admin.display(description="Administradores de la empresa")
@@ -261,7 +333,7 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
             data = [
                 (
                     r.membership.user.full_name,
-                    r.membership.user.email,
+                    f"{r.membership.user.username} ({r.membership.user.email})" if r.membership.user.username else r.membership.user.email,
                     Role(r.role).label,
                     r.membership.get_status_display(),
                     reverse("admin:tenancy_tenant_password", args=[obj.pk, r.membership.user_id]),
@@ -269,7 +341,7 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
                 for r in rows
             ]
         items = (
-            format_html_join("", '<li>{} · {} · <strong>{}</strong> · {} · <a href="{}">Cambiar contraseña</a></li>', data)
+            format_html_join("", '<li>{} · {} · <strong>{}</strong> · {} · <a href="{}">Usuario y contraseña</a></li>', data)
             if data
             else format_html("<li>{}</li>", "Ninguno todavía")
         )
@@ -567,10 +639,20 @@ class OwnerInvitationForm(forms.ModelForm):
         initial=Role.ADMIN,
         help_text="Dueño: control total de su empresa. Administrador: gestiona la operación y los usuarios.",
     )
+    full_name = forms.CharField(label="Nombre completo", max_length=150, required=False, help_text="Necesario si asignas contraseña.")
+    username = forms.CharField(
+        label="Usuario", max_length=30, required=False, help_text="Opcional, para ingresar sin el correo. Ejemplo: juan.perez"
+    )
+    temp_password = forms.CharField(
+        label="Contraseña temporal",
+        required=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        help_text="Opcional. Mínimo 12 caracteres. La persona debe cambiarla al entrar. Vacía: se envía un enlace de activación.",
+    )
 
     class Meta:
         model = Invitation
-        fields = ["tenant", "email", "role"]
+        fields = ["tenant", "email", "role", "full_name", "username", "temp_password"]
         help_texts = {
             "tenant": "Empresa que administrará esta persona.",
             "email": "No puede ser el correo de una cuenta interna. El enlace expira en 72 horas.",
@@ -585,8 +667,34 @@ class OwnerInvitationForm(forms.ModelForm):
             with context.system_context(tenant_id=tenant.pk):
                 if Membership.all_objects.filter(tenant=tenant, user__email=email).exists():
                     self.add_error("email", "Esa persona ya pertenece a la empresa.")
+        self._clean_account(data, email)
         self.instance.roles = [data.get("role") or Role.OWNER]
         return data
+
+    def _clean_account(self, data, email):
+        username, password = (data.get("username") or "").strip().lower(), data.get("temp_password")
+        data["username"] = username
+        if not (username or password):
+            return
+        if not password:
+            self.add_error("temp_password", "Para asignar un usuario, asigna también una contraseña temporal.")
+            return
+        if email and User.objects.filter(email=email).exists():
+            # Puede trabajar en otra empresa: no se le cambia la contraseña desde aquí.
+            self.add_error("email", "Ese correo ya tiene cuenta. Deja vacíos usuario y contraseña: se le enviará la invitación.")
+            return
+        if not (data.get("full_name") or "").strip():
+            self.add_error("full_name", "Escribe el nombre de la persona.")
+        candidate = User(email=email, username=username or None, full_name=data.get("full_name") or "")
+        try:
+            candidate.clean_fields(exclude=["password", "email", "full_name"])
+            candidate.validate_unique(exclude=["email", "id"])
+        except ValidationError as exc:
+            self.add_error("username", exc.message_dict.get("username", exc.messages))
+        try:
+            validate_password(password, user=candidate)
+        except ValidationError as exc:
+            self.add_error("temp_password", exc)
 
 
 @admin.register(Invitation, site=site)
@@ -618,13 +726,27 @@ class OwnerInvitationAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
                 invited_by=request.user,
                 kind=InvitationKind.INITIAL_OWNER,
                 request=request,
+                notify=not form.cleaned_data.get("temp_password"),
             )
         except account_services.InvitationError as exc:
             messages.error(request, str(exc))
             raise
         obj.pk = inv.pk
         obj._state.adding = False
-        show_dev_link(request, raw)
+        password = form.cleaned_data.get("temp_password")
+        if not password:
+            show_dev_link(request, raw)
+            return
+        user = account_services.accept_invitation(
+            raw_token=raw, password=password, full_name=form.cleaned_data["full_name"], request=request
+        )
+        user.username = form.cleaned_data["username"] or None
+        user.save(update_fields=["username"])
+        passwords.assign_temporary(user, password, actor=request.user, tenant_id=inv.tenant_id, request=request)
+        messages.success(
+            request,
+            f"{user.full_name} ya puede ingresar en /app/ con {user.username or user.email} y su contraseña temporal.",
+        )
 
 
 def show_dev_link(request, raw: str) -> None:

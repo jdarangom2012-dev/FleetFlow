@@ -5,6 +5,7 @@ from django.contrib.admin.forms import AdminAuthenticationForm
 from django_otp.admin import OTPAdminSite
 from django_otp.forms import OTPAuthenticationFormMixin
 
+from apps.accounts.backends import canonical
 from apps.core import ratelimit
 
 
@@ -20,20 +21,20 @@ class PlatformLoginForm(AdminAuthenticationForm, OTPAuthenticationFormMixin):
 
     error_messages = {
         **AdminAuthenticationForm.error_messages,
-        "invalid_login": "Correo, contraseña o código no válidos.",
-        "inactive": "Correo, contraseña o código no válidos.",
+        "invalid_login": "Usuario, correo, contraseña o código no válidos.",
+        "inactive": "Usuario, correo, contraseña o código no válidos.",
         "locked": "Demasiados intentos. Espera 15 minutos e inténtalo de nuevo.",
     }
     otp_error_messages = {
         **OTPAuthenticationFormMixin.otp_error_messages,
         "token_required": "Escribe el código de 6 dígitos de tu app autenticadora.",
-        "invalid_token": "Correo, contraseña o código no válidos.",
+        "invalid_token": "Usuario, correo, contraseña o código no válidos.",
         "n_failed_attempts": "Demasiados intentos con código incorrecto. Espera e inténtalo de nuevo.",
         "verification_not_allowed": "Correo, contraseña o código no válidos.",
     }
 
     def clean(self):
-        email = (self.data.get("username") or "").strip().lower()
+        email = canonical(self.data.get("username") or "")
         ip = ratelimit.client_ip(self.request) if self.request else ""
         if ratelimit.is_locked("platform", email, ip):
             raise forms.ValidationError(self.error_messages["locked"], code="locked")

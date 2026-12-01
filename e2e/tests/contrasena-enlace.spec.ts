@@ -13,7 +13,7 @@ test("la consola envía el enlace y la página rechaza una contraseña débil", 
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   await page.goto("/nt-admin/tenancy/tenant/");
   await page.getByRole("link", { name: "Transportes Ejemplo S.A.S." }).first().click();
-  await page.getByRole("listitem").filter({ hasText: "dueno@transportes-ejemplo.test" }).getByRole("link", { name: "Cambiar contraseña" }).click();
+  await page.getByRole("listitem").filter({ hasText: "dueno@transportes-ejemplo.test" }).getByRole("link", { name: "Usuario y contraseña" }).click();
   await page.screenshot({ path: `${OUT}/consola-cambiar-contrasena.png`, fullPage: true });
   await page.getByRole("button", { name: "Enviar enlace" }).click();
   const link = page.getByRole("link", { name: "enlace para cambiar la contraseña" });
