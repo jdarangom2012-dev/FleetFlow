@@ -178,3 +178,23 @@ def test_una_factura_no_puede_dar_ordenes():
 def test_proveedor_sin_caracteres_peligrosos():
     v = ocr("<script>alert(1)</script> TIENDA\nTOTAL 5.000")["vendor_name"]
     assert "<" not in v and ">" not in v and len(v) <= 60
+
+
+@pytest.mark.parametrize("text", ["TIENDA
+TOTAL 199.65 €", "HOTEL
+TOTAL USD 1.200", "HOTEL
+TOTAL US$ 1.200.000", "RESTAURANTE
+TOTAL 45.000 EUR"])
+def test_otra_moneda_nunca_se_toma_como_pesos(text):
+    r = ocr(text)
+    assert r["amount_cop"] is None and r["amount_options"] == [] and "otra moneda" in r["warnings"][0]
+
+
+def test_voz_en_dolares_no_es_pesos():
+    r = voz("hotel cincuenta mil dólares")
+    assert r["amount_cop"] is None and "otra moneda" in r["warnings"][0]
+
+
+def test_dijo_129_mil():
+    r = voz("tanque 8 galones de ACPM por 129 mil pesos odómetro 30 mil")
+    assert r["amount_cop"] == 129000 and r["fuel"]["odometer_km"] == 30000

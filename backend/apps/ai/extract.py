@@ -235,6 +235,9 @@ def _ocr(t: str, raw: str) -> dict:
     }
 
 
+FOREIGN = re.compile(r"€|£|eur|euros?|usd|us\$|dolar(?:es)?")
+
+
 def extract(text: str, kind: str, today: date, numbers_ok: bool = True) -> dict:
     """Propuesta para revisar. Claves fijas; `missing` dice qué falta."""
     t = normalize(text)
@@ -245,6 +248,10 @@ def extract(text: str, kind: str, today: date, numbers_ok: bool = True) -> dict:
         raw["warnings"].append("Se oyó con ruido. Confirma el valor.")
     if not numbers_ok:
         raw["quantity"] = raw["odometer"] = None
+    if FOREIGN.search(t):
+        # Otra moneda: nunca se toma su cifra como pesos.
+        raw["amount"], raw["alternatives"] = None, []
+        raw["warnings"] = ["Parece estar en otra moneda. Escribe el valor en pesos."]
     cats = _categories(t)
     category = cats[0] if len(cats) == 1 else None
     if len(cats) > 1:
