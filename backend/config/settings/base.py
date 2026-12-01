@@ -109,6 +109,9 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+# Verificación en dos pasos de las empresas: opcional por decisión de Juan (2026-11-30). True la exige a los roles
+# de MFA_REQUIRED_ROLES. Para el personal de NautilusTech es obligatoria siempre.
+COMPANY_MFA_REQUIRED = env.bool("COMPANY_MFA_REQUIRED", default=False)
 AUTHENTICATION_BACKENDS = ["apps.accounts.backends.UsernameOrEmailBackend"]
 DEMO_PASSWORD = env("FF_DEMO_PASSWORD", default="")  # solo datos_demo en desarrollo
 LOGIN_URL = "panel:login"

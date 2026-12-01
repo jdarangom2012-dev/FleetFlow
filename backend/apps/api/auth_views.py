@@ -14,7 +14,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts import services as account_services
 from apps.accounts.backends import canonical
-from apps.accounts.models import MFA_REQUIRED_ROLES, MembershipRole, User
+from apps.accounts.models import MembershipRole, User, mfa_required_for
 from apps.audit import services as audit
 from apps.audit.models import Category, Scope
 from apps.core import context, ratelimit
@@ -70,7 +70,7 @@ def _needs_mfa(user) -> bool:
         roles = set(
             MembershipRole.all_objects.filter(membership__user_id=user.pk, membership__status="ACTIVA").values_list("role", flat=True)
         )
-    return bool(roles & MFA_REQUIRED_ROLES)
+    return mfa_required_for(roles)
 
 
 class LoginView(PublicAuthView):

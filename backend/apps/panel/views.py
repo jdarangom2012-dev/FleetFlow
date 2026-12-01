@@ -4,6 +4,7 @@ from io import BytesIO
 
 import qrcode
 import qrcode.image.svg
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.core.exceptions import ValidationError
@@ -322,14 +323,38 @@ def devices(request):
     )
 
 
+def _mfa_disable(request):
+    """Ya está activa: permite quitarla con la contraseña y un código, salvo que la empresa deba usarla."""
+    form = forms.DisableMfaForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        ip, key = ratelimit.client_ip(request), str(request.user.pk)
+        if settings.COMPANY_MFA_REQUIRED:
+            form.add_error(None, "La verificación en dos pasos es obligatoria.")
+        elif ratelimit.is_locked("panel-mfa", key, ip):
+            form.add_error(None, "Demasiados intentos. Espera 15 minutos.")
+        elif not request.user.check_password(form.cleaned_data["current"]) or not any(
+            d.verify_token(form.cleaned_data["code"]) for d in TOTPDevice.objects.filter(user=request.user, confirmed=True)
+        ):
+            ratelimit.register_failure("panel-mfa", key, ip)
+            form.add_error(None, "Contraseña o código no válidos.")
+        else:
+            passwords.remove_mfa(request.user, actor=request.user, request=request)
+            messages.success(request, "Verificación en dos pasos desactivada. Tu cuenta queda protegida solo por la contraseña.")
+            return redirect("panel:dashboard")
+    return render(
+        request,
+        "panel/password_form.html",
+        {"form": form, "title": "Verificación en dos pasos", "email": request.user.email, "button": "Desactivar", "note": "Está activa."},
+    )
+
+
 @panel_login_required
 def mfa_setup(request):
+    if TOTPDevice.objects.filter(user=request.user, confirmed=True).exists():
+        return _mfa_disable(request)
     device = TOTPDevice.objects.filter(user=request.user, confirmed=False).first() or TOTPDevice.objects.create(
         user=request.user, name="Autenticador", confirmed=False
     )
-    if TOTPDevice.objects.filter(user=request.user, confirmed=True).exists():
-        messages.info(request, "La verificación en dos pasos ya está activa.")
-        return redirect("panel:dashboard")
     form = forms.OtpForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         if device.verify_token(form.cleaned_data["code"]):
@@ -437,7 +462,7 @@ def password_change(request):
     return render(
         request,
         "panel/password_form.html",
-        {"form": form, "title": "Mi contraseña", "email": request.user.email, "button": "Cambiar contraseña"},
+        {"form": form, "title": "Mi contraseña", "email": request.user.email, "button": "Cambiar contraseña", "mfa_link": True},
     )
 
 

@@ -303,6 +303,14 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
                     )
                 messages.success(request, f"Acceso de {user.email} guardado.")
                 return redirect(back)
+        elif request.method == "POST" and request.POST.get("action") == "mfa_off":
+            reason = request.POST.get("reason", "").strip()[:300]
+            if not reason:
+                messages.error(request, "Escribe el motivo.")
+                return redirect(request.path)
+            passwords.remove_mfa(membership.user, actor=request.user, request=request, tenant_id=tenant.pk, reason=reason)
+            messages.success(request, f"{membership.user.email} ya no usa verificación en dos pasos.")
+            return redirect(back)
         elif request.method == "POST":
             url = passwords.send_link(membership.user, request=request, actor=request.user, tenant_id=tenant.pk)
             messages.success(request, f"Enlace enviado a {membership.user.email}. Vence en una hora.")
@@ -316,6 +324,7 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
             "target": membership.user,
             "back": back,
             "form": form,
+            "has_mfa": TOTPDevice.objects.filter(user=membership.user, confirmed=True).exists(),
         }
         return TemplateResponse(request, "platform_admin/password_link.html", ctx)
 

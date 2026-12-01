@@ -93,6 +93,21 @@ class ChangePasswordForm(NewPasswordForm):
     field_order = ["current", "password", "password2"]
 
 
+class DisableMfaForm(forms.Form):
+    current = forms.CharField(
+        label="Contraseña actual",
+        help_text="Para confirmar que eres tú.",
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password", "class": INPUT}),
+    )
+    code = forms.RegexField(
+        regex=r"^\d{6}$",
+        label="Código de verificación",
+        help_text="Código de 6 dígitos de tu app autenticadora.",
+        error_messages={"invalid": "Escribe los 6 dígitos."},
+        widget=forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "one-time-code", "class": INPUT, "maxlength": 6}),
+    )
+
+
 class InviteForm(forms.Form):
     email = forms.EmailField(
         label="Correo",

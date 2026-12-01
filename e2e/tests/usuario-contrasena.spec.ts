@@ -37,6 +37,6 @@ test("asignar usuario y contraseña, entrar con el usuario y cambiarla", async (
   await p.fill("#id_password", `Propia-${n}-Larga!`);
   await p.fill("#id_password2", `Propia-${n}-Larga!`);
   await p.getByRole("button", { name: "Cambiar contraseña" }).click();
-  await expect(p.getByText("Tu rol requiere verificación en dos pasos")).toBeVisible(); // sigue la protección del rol
+  await expect(p.getByRole("heading", { name: "Dashboard" })).toBeVisible(); // la verificación en dos pasos es opcional
   await ctx.close();
 });

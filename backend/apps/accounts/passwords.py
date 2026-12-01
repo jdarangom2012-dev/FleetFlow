@@ -84,6 +84,26 @@ def assign_temporary(user: User, password: str, *, actor, tenant_id, request=Non
 
 
 @transaction.atomic
+def remove_mfa(user: User, *, actor, request=None, tenant_id=None, reason: str = "") -> None:
+    """Quita la verificación en dos pasos de una cuenta de empresa. Nunca del personal de NautilusTech."""
+    from django_otp.plugins.otp_totp.models import TOTPDevice
+
+    if user.is_staff:
+        raise ValidationError("El personal de NautilusTech siempre usa verificación en dos pasos.")
+    TOTPDevice.objects.filter(user=user).delete()
+    audit.record(
+        category=Category.PERMISSION,
+        action="Verificación en dos pasos desactivada",
+        request=request,
+        actor=actor,
+        tenant_id=tenant_id,
+        scope=Scope.PLATFORM,
+        obj=user,
+        reason=reason,
+    )
+
+
+@transaction.atomic
 def change(user: User, new_password: str, *, request=None, actor=None) -> None:
     """Guarda la nueva y cierra las demás sesiones: web (por el hash de sesión) y celulares (tokens)."""
     from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken

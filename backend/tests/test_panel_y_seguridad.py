@@ -40,7 +40,8 @@ def test_staff_no_usa_el_panel():
     assert r.status_code == 200 and "no válidos" in r.content.decode()
 
 
-def test_dueno_sin_mfa_es_llevado_a_configurarla(tenant_a):
+def test_dueno_sin_mfa_es_llevado_a_configurarla(tenant_a, settings):
+    settings.COMPANY_MFA_REQUIRED = True  # con la exigencia activa
     owner = make_member(tenant_a, roles=("OWNER",))
     c = Client()
     login(c, owner)

@@ -27,6 +27,11 @@ class Role(models.TextChoices):
 MFA_REQUIRED_ROLES = {Role.OWNER, Role.ADMIN, Role.FINANCE}
 
 
+def mfa_required_for(roles) -> bool:
+    """Las empresas la exigen solo si COMPANY_MFA_REQUIRED está activo. Quien la activó la usa siempre."""
+    return settings.COMPANY_MFA_REQUIRED and bool(set(roles) & MFA_REQUIRED_ROLES)
+
+
 class UserManager(BaseUserManager):
     use_in_migrations = True
 

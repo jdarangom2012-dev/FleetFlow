@@ -57,7 +57,8 @@ def test_bloqueo_tras_intentos_fallidos(api, tenant_a):
     cache.clear()
 
 
-def test_dueno_sin_mfa_debe_configurarla(api, tenant_a):
+def test_dueno_sin_mfa_debe_configurarla(api, tenant_a, settings):
+    settings.COMPANY_MFA_REQUIRED = True
     owner = make_member(tenant_a, roles=("OWNER",))
     r = api.post("/api/v1/auth/login", {"email": owner.email, "password": PASSWORD}, format="json")
     assert r.status_code == 403 and r.data["code"] == "mfa_setup_required"
@@ -103,7 +104,8 @@ def test_logout_revoca_refresh(tenant_a):
 # -------------------------------------------------------------- Invitaciones
 
 
-def test_flujo_de_invitacion_un_solo_uso(tenant_a):
+def test_flujo_de_invitacion_un_solo_uso(tenant_a, settings):
+    settings.COMPANY_MFA_REQUIRED = True
     owner = make_member(tenant_a, roles=("OWNER",))
     client = api_as(owner, tenant_a)
     r = client.post("/api/v1/invitations", {"email": "Nueva.Persona@Empresa-Ficticia.test", "roles": ["DRIVER", "FINANCE"]}, format="json")

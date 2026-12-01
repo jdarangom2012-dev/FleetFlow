@@ -5,7 +5,7 @@ from django.http import HttpResponseForbidden
 from django.shortcuts import redirect
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
-from apps.accounts.models import MFA_REQUIRED_ROLES
+from apps.accounts.models import mfa_required_for
 from apps.accounts.permissions import can, roles_in
 from apps.core import context
 from apps.licensing import services as licensing
@@ -53,7 +53,7 @@ def tenant_required(action: str | None = None, module: str | None = None, write:
                 messages.error(request, "Ya no tienes acceso a esa empresa.")
                 return redirect("panel:select-tenant")
             context.set_context(tenant_id=tenant_id, user_id=request.user.pk, scope="tenant")
-            if roles & MFA_REQUIRED_ROLES and not TOTPDevice.objects.filter(user=request.user, confirmed=True).exists():
+            if mfa_required_for(roles) and not TOTPDevice.objects.filter(user=request.user, confirmed=True).exists():
                 if request.resolver_match.url_name not in ("mfa-setup", "logout"):
                     messages.warning(request, "Tu rol requiere verificación en dos pasos. Configúrala para continuar.")
                     return redirect("panel:mfa-setup")
