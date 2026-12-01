@@ -159,3 +159,6 @@ El conductor no ve el mapa en este sprint. El personal de NautilusTech no tiene 
 | Reportar incidentes | ✅ | ✅ | ✅ | ❌ | ✅ | ❌ |
 | Gestionar y cerrar incidentes | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Ver todos los incidentes | ✅ | ✅ | ✅ | ❌ | Los suyos | ✅ |
+
+## 8. Voz y lectura de facturas (Sprint 09, implementado; Inteligente AI)
+Solo el Conductor, para sus propios gastos. El área financiera ve el origen del gasto, no el audio ni el texto. La lectura de facturas para Finanzas (🟡) queda pendiente.

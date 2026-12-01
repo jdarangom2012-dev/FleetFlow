@@ -24,6 +24,7 @@ Formato: fecha, decisión, alternativas consideradas, consecuencias, responsable
 | 2026-11-29 | Arranque del Sprint 06; costos fijos y soporte según la recomendación de `sprint-06/02-escenario-arranque.md` | Supuesto anterior de 45 millones | Precios provisionales hasta tener cifras reales | Juan |
 | Sprint 07 aprobado; MapLibre primero y Google Maps cuando Juan autorice su facturación | Juan, 2026-11-29: "Si claro lo que recomiendes" | ADR-026 |
 | Sprint 08 aprobado. Documento vencido avisa sin bloquear; costo de orden fuera del margen (reversibles) | Juan, 2026-11-29: "apruebo el Sprint 08" | ADR-027 |
+| Sprint 09 aprobado. Motores propios y gratuitos de voz y lectura; descargas autorizadas | Juan, 2026-11-30: "apruebo el Sprint 09", "autorizo las descargas" | ADR-028 |
 
 ## Pendientes
 

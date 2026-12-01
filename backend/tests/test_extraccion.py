@@ -42,6 +42,12 @@ def test_numeros_hablados(text, value):
     assert [n[0] for n in spoken_numbers(normalize(text))] == [Decimal(value)]
 
 
+@pytest.mark.parametrize("text", ["ochenta ciento cuarenta mil mil", "dos tres mil", "mil mil"])
+def test_cifras_mal_oidas_no_se_suman(text):
+    valores = [n[0] for n in spoken_numbers(normalize(text))]
+    assert Decimal(221000) not in valores and Decimal(5000) not in valores and Decimal(2000) not in valores
+
+
 @pytest.mark.parametrize(
     ("text", "amount", "category"),
     [

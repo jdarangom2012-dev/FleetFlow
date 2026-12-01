@@ -51,6 +51,16 @@ Versiones alineadas con `bundledNativeModules.json` de Expo 58.1.0. Se instalan 
 | @googlemaps/js-api-loader | 2.1.x (`@types/google.maps` 3.67) |
 | @playwright/test | 1.65.x (pruebas E2E del panel y de la consola) |
 
+## IA (Sprint 09)
+
+| Componente | Versión |
+|---|---|
+| faster-whisper / av / ctranslate2 | 1.2.1 / 16.1.0 / la de `ai.txt` |
+| rapidocr / onnxruntime | 3.10.0 / 1.32.0 |
+| Modelo de voz | Systran/faster-whisper-small, revisión 536b0662 (MIT) |
+| Modelo de lectura | monkt/paddleocr-onnx, revisión 7b02d0a3, detección v3 y latino v5 (Apache 2.0) |
+| expo-audio | ~58.0.12 |
+
 ## Infraestructura
 
 | Componente | Versión |

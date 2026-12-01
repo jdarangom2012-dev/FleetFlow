@@ -39,7 +39,7 @@
         {
           "cameraPermission": "FleetFlow usa la cámara para fotografiar facturas y comprobantes de gastos.",
           "photosPermission": "FleetFlow usa tus fotos para adjuntar comprobantes de gastos.",
-          "microphonePermission": false
+          "microphonePermission": "FleetFlow usa el micrófono solo mientras grabas un gasto por voz."
         }
       ],
       [
@@ -49,6 +49,15 @@
           "isAndroidForegroundServiceEnabled": true,
           "isAndroidBackgroundLocationEnabled": false,
           "isIosBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "FleetFlow usa el micrófono solo mientras grabas un gasto por voz.",
+          "recordAudioAndroid": true,
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
         }
       ]
     ],

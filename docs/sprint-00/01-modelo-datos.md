@@ -168,7 +168,7 @@ Estados de suscripción y transiciones:
 | Entidad | Campos clave |
 |---|---|
 | (billing) | Ver `BillingPeriod`, `Payment`, `UsageQuota` y `UsageRecord` en *licensing*. `BillingEvent` (webhooks de pasarela) queda para cuando se autorice una pasarela colombiana |
-| AIJob | kind (STT/OCR/EXTRACT), input_attachment_id, provider, status, output_json, confidence, cost_usd, expires_at |
+| AIJob (Sprint 09) | created_by, kind (VOZ/OCR), status, captured_at, archivo con SHA-256, provider, seconds, text, result, error_code, attempts, expense_id? único. Tabla móvil `ai_drafts` |
 | AuditEvent | tenant_id?, actor_id, actor_type (STAFF/USUARIO/SISTEMA/DISPOSITIVO), category (LICENSE/SUBSCRIPTION/PERMISSION/ADMIN_ACCESS/SUPPORT_ACCESS/DATA), action, object_type, object_id, changes_redacted (antes/después), reason?, request_id, ip_hash, at |
 | Notification | recipient_id, kind, payload, read_at |
 

@@ -23,6 +23,7 @@ class UnreadableFile(Exception):
 class Transcript:
     text: str
     seconds: float
+    numbers_ok: bool = True  # False: las cifras se oyeron con poca seguridad; se ofrecen, no se proponen
 
 
 class SpeechToText(Protocol):

@@ -15,7 +15,9 @@ import { captureReceipt } from "./features/expenses/receipts";
 import { receiptsNeedingAttention } from "./features/expenses/repository";
 import { ExpenseForm, ExpensesScreen } from "./features/expenses/screens";
 import { getDraft, removeDraft } from "./features/ai/drafts";
+import { deleteDraftFile } from "./features/ai/files";
 import { ScanScreen } from "./features/ai/screens";
+import { VoiceTab } from "./features/ai/VoiceTab";
 import { alertDays, docState, emergencyContact, listDocuments } from "./features/documents/repository";
 import { DocumentsScreen, EmergencyCard } from "./features/documents/screens";
 import { HomeScreen, MoreScreen } from "./features/home/screens";
@@ -269,6 +271,7 @@ export function AppRoot() {
               setDraftId(null);
               setTab("new-expense");
             }}
+            onVoice={() => setTab("voice")}
             onScan={() => setTab("scan")}
             onReview={(d) => {
               setDraftId(d.id);
@@ -276,8 +279,20 @@ export function AppRoot() {
             }}
             onDiscard={(d) => {
               removeDraft(db, d.id);
+              deleteDraftFile(d);
               setTick((t) => t + 1);
               if (d.status !== "pending") http.discardDraft(d.id).catch(() => undefined); // si falla, vence solo a los 30 días
+            }}
+          />
+        )}
+        {tab === "voice" && (
+          <VoiceTab
+            db={db}
+            newId={newId}
+            onCancel={() => setTab("expenses")}
+            onSaved={() => {
+              setTab("expenses");
+              for (const ms of [0, 5000, 15000, 30000]) setTimeout(() => engine.sync(), ms);
             }}
           />
         )}
@@ -297,6 +312,7 @@ export function AppRoot() {
           <ExpenseForm
             db={db}
             draft={draftId ? getDraft(db, draftId) : undefined}
+            onDraftUsed={deleteDraftFile}
             newId={newId}
             capture={captureReceipt}
             onCancel={() => setTab("expenses")}

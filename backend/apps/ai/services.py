@@ -134,6 +134,7 @@ def process(job_id) -> AIJob | None:
         return AIJob.objects.filter(pk=job_id).first()
     job = AIJob.objects.get(pk=job_id)
     job.attempts += 1
+    numbers_ok = True
     try:
         licensing.assert_operative(job.tenant_id)
         licensing.assert_module(job.tenant_id, MODULE[job.kind])
@@ -144,7 +145,7 @@ def process(job_id) -> AIJob | None:
         if job.kind == JobKind.VOICE:
             engine = providers.speech()
             out = engine.transcribe(data)
-            job.text, job.seconds = out.text, math.ceil(out.seconds)
+            job.text, job.seconds, numbers_ok = out.text, math.ceil(out.seconds), out.numbers_ok
             units = max(1, math.ceil(out.seconds / 60))
         else:
             engine = providers.ocr()
@@ -169,7 +170,7 @@ def process(job_id) -> AIJob | None:
     if not job.text.strip():
         return _finish(job, JobStatus.FAILED, error="nothing_found")
     job.text = job.text[:5000]
-    job.result = extract(job.text, job.kind, today(job.tenant_id))
+    job.result = extract(job.text, job.kind, today(job.tenant_id), numbers_ok)
     try:
         with transaction.atomic():
             billing.consume_quota(job.tenant_id, METRIC[job.kind], units, f"ai-{job.pk}", provider=job.provider)

@@ -266,3 +266,15 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
   - **Fotos**: cola aparte en el teléfono, se suben cuando la novedad ya llegó. Máximo cinco, solo imagen, idempotentes por SHA-256. Misma verificación que los comprobantes (`apps/core/files.py`).
   - **Documentos en el teléfono**: los del conductor como entidad propia; los del vehículo dentro del servicio asignado. Al actualizar la app se descarga todo de nuevo, sin tocar pendientes.
 - **Consecuencias**: no hay aviso si nadie abre el panel o la app; push y correo quedan para después.
+
+## ADR-028 Voz y lectura de facturas con motores propios (Sprint 09)
+- **Fecha**: 2026-11-30 · **Estado**: Aceptado. Concreta ADR-009. Juan autorizó las descargas; no se contrató ningún servicio.
+- **Decisiones**:
+  - **Motores propios y gratuitos**: faster-whisper `small` (MIT) y RapidOCR con PP-OCRv5 latino (Apache 2.0), en CPU. La voz y las facturas no salen del servidor. Los de pago caben detrás del mismo adaptador, sin activar.
+  - **Extracción por reglas es-CO, sin modelo de lenguaje**: explicable, sin costo y sin riesgo de que una factura dé instrucciones.
+  - **Lo dudoso queda vacío**: varios valores, cifras incompletas o voz con ruido se ofrecen como opciones y la persona elige.
+  - **Nada se contabiliza sin confirmar**: el trabajo produce una propuesta. El gasto nace al confirmar, PENDIENTE, con su origen. Si el trabajo ya no existe, el gasto entra como manual: no se pierde.
+  - **Cuota sobre lo medido por el servidor**, solo con resultado útil. Agotarla pausa la IA y no el registro manual. Suspendida, espera.
+  - **Privacidad**: consentimiento previo, acceso solo del autor, sin texto en auditoría ni registros. Audio, foto y texto se borran a los `audio_retention_days` (7) de confirmar o descartar, y a los 30 días sin confirmar.
+  - **Modelos fijados por revisión y SHA-256**, fuera de Git; nunca se descargan al procesar. Dependencias aparte, con hashes, en `requirements/ai.txt` (`av` menor que 17 por compatibilidad).
+- **Consecuencias**: el costo es CPU (más de un segundo por segundo de audio en el equipo de prueba). Las cuotas se dimensionan con mediciones del servidor real.

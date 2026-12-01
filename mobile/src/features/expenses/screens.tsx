@@ -124,12 +124,14 @@ export function ExpenseForm({
   onCancel,
   capture,
   draft,
+  onDraftUsed,
 }: {
   db: SqlDb;
   newId: () => string;
   onSaved: () => void;
   onCancel: () => void;
   draft?: Draft;
+  onDraftUsed?: (d: Draft, confirmed: boolean) => void;
   capture: (source: "camera" | "library", id: string) => Promise<{ localUri: string; sha256: string; mime: string } | null>;
 }) {
   const { c } = useTheme();
@@ -187,7 +189,10 @@ export function ExpenseForm({
         { newId },
       );
       if (receipt) addReceipt(db, { expenseId: exp.id, ...receipt }, { newId });
-      if (draft) removeDraft(db, draft.id);
+      if (draft) {
+        removeDraft(db, draft.id);
+        onDraftUsed?.(draft, true);
+      }
       onSaved();
     } catch (e) {
       if (e instanceof ExpenseValidationError) setErrors(e.fields);

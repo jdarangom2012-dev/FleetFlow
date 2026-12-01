@@ -116,6 +116,14 @@ def test_voz_de_punta_a_punta_propone_sin_crear_gasto(w):
         assert not Expense.objects.exists()  # nada se contabiliza sin confirmar
 
 
+def test_voz_con_ruido_no_propone_el_valor(w):
+    Fake.next = providers.Transcript("Pagué dieciocho mil pesos de peaje", 5, numbers_ok=False)
+    jid = w.send().json()["id"]
+    with context.system_context(tenant_id=w.t.id):
+        r = services.process(jid).result
+    assert r["amount_cop"] is None and r["amount_options"] == [18000] and "ruido" in r["warnings"][0]
+
+
 def test_factura_de_punta_a_punta(w):
     Fake.next = "PEAJE FICTICIO\nTOTAL $ 18.000"
     jid = w.send("OCR").json()["id"]

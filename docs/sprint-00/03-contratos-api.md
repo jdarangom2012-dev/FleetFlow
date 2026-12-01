@@ -215,3 +215,14 @@ Cambios frente a la propuesta: no hay CRUD público de geocercas ni `GET /geofen
 | `entitlements` | `doc_alert_days` y `emergency: {name, phone}` |
 
 Cambios frente a la propuesta: no hay CRUD público de documentos, planes ni órdenes.
+
+## 12. Voz y lectura de facturas (Sprint 09)
+| Endpoint | Contrato |
+|---|---|
+| `POST /ai/jobs` | Conductor; módulo VOICE u OCR. Multipart `{job_id, kind: VOZ\|OCR, sha256, captured_at, consent, file}`. Idempotente por `job_id`. 202. Audio hasta 5 MB y 90 s; foto JPEG o PNG |
+| `GET /ai/jobs/{id}` · `POST /ai/jobs/{id}/discard` | Solo el autor (404 para los demás). Estados PENDIENTE, PROCESANDO, LISTO, FALLIDO, SIN_CUOTA, CONFIRMADO, DESCARTADO |
+| `result` | `{amount_cop?, amount_options, category?, category_options, vendor_name, date?, fuel?, missing, warnings}` |
+| Errores | `consent_required`, `unsupported_file`, `checksum_mismatch`, `file_too_large`, `too_many_jobs`, `module_not_in_plan` |
+| Sync `expense` | `ai_job_id` opcional al crear; respuesta con `source` (MANUAL, VOZ, OCR) |
+
+Sustituye a `POST /ai/extract`.

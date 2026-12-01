@@ -84,7 +84,7 @@ def spoken_numbers(text: str) -> list[tuple[Decimal, int, int, bool]]:
     out, i = [], 0
     while i < len(toks):
         total, cur, seen, scaled, start, j, last_end = Decimal(0), Decimal(0), False, False, toks[i][1], i, toks[i][2]
-        prev_digit = False
+        prev_digit, lowest = False, None
         while j < len(toks):
             w = toks[j][0]
             if j > i and "\n" in text[last_end : toks[j][1]]:
@@ -100,12 +100,17 @@ def spoken_numbers(text: str) -> list[tuple[Decimal, int, int, bool]]:
             elif w in UNITS:
                 if prev_digit and not scaled:
                     break
+                if lowest is not None and (UNITS[w] >= lowest or lowest < 10):
+                    break  # «ochenta ciento», «dos tres»: no forman un número
                 cur += UNITS[w]
+                lowest = UNITS[w] if UNITS[w] >= 100 else 10 if UNITS[w] >= 20 and UNITS[w] % 10 == 0 else 1
                 seen = True
-            elif w in THOUSAND and (seen or w == "mil"):
+            elif w in THOUSAND and (seen or w == "mil") and not (scaled and cur == 0):
+                lowest = None
                 total += (cur or 1) * 1000
                 cur, scaled, seen, prev_digit = Decimal(0), True, True, False
-            elif w in MILLION and seen:
+            elif w in MILLION and seen and cur:
+                lowest = None
                 total += cur * 1_000_000
                 cur, scaled, prev_digit = Decimal(0), True, False
             elif w == "y" and seen and j + 1 < len(toks) and toks[j + 1][0] in UNITS:
@@ -230,10 +235,16 @@ def _ocr(t: str, raw: str) -> dict:
     }
 
 
-def extract(text: str, kind: str, today: date) -> dict:
+def extract(text: str, kind: str, today: date, numbers_ok: bool = True) -> dict:
     """Propuesta para revisar. Claves fijas; `missing` dice qué falta."""
     t = normalize(text)
     raw = _voice(t) if kind == "VOZ" else _ocr(t, (text or "")[:MAX_TEXT])
+    if not numbers_ok and raw["amount"] is not None:
+        # Se oyó con ruido: se muestra como opción y la persona decide.
+        raw["alternatives"], raw["amount"] = [raw["amount"]], None
+        raw["warnings"].append("Se oyó con ruido. Confirma el valor.")
+    if not numbers_ok:
+        raw["quantity"] = raw["odometer"] = None
     cats = _categories(t)
     category = cats[0] if len(cats) == 1 else None
     if len(cats) > 1:

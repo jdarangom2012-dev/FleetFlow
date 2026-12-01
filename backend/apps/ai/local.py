@@ -11,9 +11,13 @@ from pathlib import Path
 
 from django.conf import settings
 
+from .extract import UNITS, normalize
 from .providers import ProviderUnavailable, Transcript, UnreadableFile
 
 MAX_SECONDS = 90
+NUMBER_WORDS = {w for w, n in UNITS.items() if n >= 2}  # «un», «mil» y «pesos» se oyen bajo aunque estén bien
+MIN_NUMBER_PROB = 0.6
+MIN_LOGPROB = -0.6
 MAX_PIXELS = 25_000_000
 _lock = threading.Lock()
 _cache: dict[str, object] = {}
@@ -38,6 +42,7 @@ class LocalSpeech:
 
     def transcribe(self, data: bytes) -> Transcript:
         try:
+            import av
             from faster_whisper import WhisperModel
             from faster_whisper.audio import decode_audio
         except ImportError as exc:
@@ -46,7 +51,7 @@ class LocalSpeech:
         model = _once("stt", lambda: WhisperModel(str(path), device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True))
         try:
             audio = decode_audio(io.BytesIO(data), sampling_rate=16000)
-        except Exception as exc:
+        except (av.FFmpegError, EOFError, IndexError) as exc:  # solo archivo dañado; un error de programa debe verse
             raise UnreadableFile("audio") from exc
         seconds = len(audio) / 16000
         if seconds < 0.5 or seconds > MAX_SECONDS:
@@ -57,9 +62,14 @@ class LocalSpeech:
             beam_size=5,
             vad_filter=True,
             condition_on_previous_text=False,
-            initial_prompt="Gasto de transporte en Colombia, en pesos: ACPM, gasolina, galones, peaje, parqueadero, odómetro.",
+            word_timestamps=True,
+            hotwords="peaje almuerzo desayuno parqueadero lavada hotel hospedaje ACPM gasolina galones odómetro pesos mil",
         )
-        return Transcript(text=" ".join(s.text.strip() for s in segments), seconds=seconds)
+        segs = list(segments)
+        words = [w for seg in segs for w in (seg.words or [])]
+        sure = [w.probability for w in words if any(c.isdigit() for c in w.word) or normalize(w.word).strip(" .,$") in NUMBER_WORDS]
+        numbers_ok = min(sure, default=1.0) >= MIN_NUMBER_PROB and all(seg.avg_logprob > MIN_LOGPROB for seg in segs)
+        return Transcript(text=" ".join(seg.text.strip() for seg in segs), seconds=seconds, numbers_ok=numbers_ok)
 
 
 class LocalOCR:

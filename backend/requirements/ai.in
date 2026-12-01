@@ -1,0 +1,6 @@
+# Motores propios de voz y lectura (ADR-028). Solo en el proceso que ejecuta la IA.
+-c base.txt
+faster-whisper==1.2.1
+rapidocr==3.10.0
+onnxruntime==1.32.0
+av<17  # faster-whisper 1.2.1 usa un argumento que av quitó después
