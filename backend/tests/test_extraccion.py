@@ -180,11 +180,9 @@ def test_proveedor_sin_caracteres_peligrosos():
     assert "<" not in v and ">" not in v and len(v) <= 60
 
 
-@pytest.mark.parametrize("text", ["TIENDA
-TOTAL 199.65 €", "HOTEL
-TOTAL USD 1.200", "HOTEL
-TOTAL US$ 1.200.000", "RESTAURANTE
-TOTAL 45.000 EUR"])
+@pytest.mark.parametrize(
+    "text", ["TIENDA\nTOTAL 199.65 €", "HOTEL\nTOTAL USD 1.200", "HOTEL\nTOTAL US$ 1.200.000", "RESTAURANTE\nTOTAL 45.000 EUR"]
+)
 def test_otra_moneda_nunca_se_toma_como_pesos(text):
     r = ocr(text)
     assert r["amount_cop"] is None and r["amount_options"] == [] and "otra moneda" in r["warnings"][0]

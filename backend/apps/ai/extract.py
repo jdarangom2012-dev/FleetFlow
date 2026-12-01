@@ -235,7 +235,7 @@ def _ocr(t: str, raw: str) -> dict:
     }
 
 
-FOREIGN = re.compile(r"€|£|eur|euros?|usd|us\$|dolar(?:es)?")
+FOREIGN = re.compile(r"€|£|\beur\b|\beuros?\b|\busd\b|us\$|\bdolar(?:es)?\b")
 
 
 def extract(text: str, kind: str, today: date, numbers_ok: bool = True) -> dict:
