@@ -65,7 +65,8 @@ test("al actualizar la app se vuelve a descargar todo, sin tocar los pendientes"
   createIncident(db, { type: "VIA", severity: "BAJA", description: "Derrumbe" }, ids);
   setState(db, "cursor", "99");
   db.exec("DROP TABLE documents; DROP TABLE incident_photos; ALTER TABLE incidents DROP COLUMN service_id");
-  db.run("UPDATE schema_version SET version = ?", [MIGRATIONS.length - 1]);
+  db.exec("DROP TABLE ai_drafts");
+  db.run("UPDATE schema_version SET version = ?", [MIGRATIONS.findIndex((m) => m.includes("CREATE TABLE documents"))]);
   migrate(db);
   expect(getState(db, "cursor")).toBeUndefined();
   expect(db.get<{ n: number }>("SELECT COUNT(*) AS n FROM outbox")!.n).toBe(1);

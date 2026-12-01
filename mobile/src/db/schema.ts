@@ -121,6 +121,21 @@ export const MIGRATIONS: string[] = [
    );
    ALTER TABLE incidents ADD COLUMN service_id TEXT;
    DELETE FROM sync_state WHERE key = 'cursor';`,
+  // Sprint 09: borradores de gasto por voz o factura
+  `CREATE TABLE ai_drafts (
+     id TEXT PRIMARY KEY,
+     kind TEXT NOT NULL,               -- VOZ | OCR
+     local_uri TEXT NOT NULL,
+     sha256 TEXT NOT NULL,
+     mime TEXT NOT NULL,
+     captured_at TEXT NOT NULL,
+     status TEXT NOT NULL,             -- pending | sent | ready | failed | quota
+     text TEXT NOT NULL,
+     result TEXT,
+     error TEXT,
+     attempts INTEGER NOT NULL DEFAULT 0,
+     next_attempt_at TEXT
+   );`,
 ];
 
 export function migrate(db: SqlDb): void {

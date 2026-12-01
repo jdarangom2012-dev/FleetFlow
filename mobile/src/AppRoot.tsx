@@ -14,6 +14,8 @@ import { LoginScreen, MfaScreen, TenantSelect } from "./features/auth/screens";
 import { captureReceipt } from "./features/expenses/receipts";
 import { receiptsNeedingAttention } from "./features/expenses/repository";
 import { ExpenseForm, ExpensesScreen } from "./features/expenses/screens";
+import { getDraft, removeDraft } from "./features/ai/drafts";
+import { ScanScreen } from "./features/ai/screens";
 import { alertDays, docState, emergencyContact, listDocuments } from "./features/documents/repository";
 import { DocumentsScreen, EmergencyCard } from "./features/documents/screens";
 import { HomeScreen, MoreScreen } from "./features/home/screens";
@@ -35,7 +37,7 @@ import { useTheme } from "./ui/theme";
 type Tenant = { tenant_id: string; name: string; roles: string[]; entitlements: Entitlements | null };
 type Stage = "boot" | "login" | "mfa" | "tenant" | "main";
 
-type Tab = "home" | "services" | "service" | "inspection" | "expenses" | "new-expense" | "incidents" | "sync" | "more" | "new-incident" | "documents";
+type Tab = "home" | "services" | "service" | "inspection" | "expenses" | "new-expense" | "incidents" | "sync" | "more" | "new-incident" | "documents" | "scan" | "voice";
 
 export function AppRoot() {
   const theme = useTheme();
@@ -52,6 +54,7 @@ export function AppRoot() {
   const [tab, setTab] = useState<Tab>("home");
   const [tick, setTick] = useState(0);
   const [serviceId, setServiceId] = useState<string | null>(null);
+  const [draftId, setDraftId] = useState<string | null>(null);
   const [tracking, setTracking] = useState<TrackingState>("off");
   const online = useRef(true);
 
@@ -258,10 +261,42 @@ export function AppRoot() {
             }}
           />
         )}
-        {tab === "expenses" && <ExpensesScreen db={db} entitlements={engine.entitlements()} onNew={() => setTab("new-expense")} />}
+        {tab === "expenses" && (
+          <ExpensesScreen
+            db={db}
+            entitlements={engine.entitlements()}
+            onNew={() => {
+              setDraftId(null);
+              setTab("new-expense");
+            }}
+            onScan={() => setTab("scan")}
+            onReview={(d) => {
+              setDraftId(d.id);
+              setTab("new-expense");
+            }}
+            onDiscard={(d) => {
+              removeDraft(db, d.id);
+              setTick((t) => t + 1);
+              if (d.status !== "pending") http.discardDraft(d.id).catch(() => undefined); // si falla, vence solo a los 30 días
+            }}
+          />
+        )}
+        {tab === "scan" && (
+          <ScanScreen
+            db={db}
+            newId={newId}
+            capture={captureReceipt}
+            onCancel={() => setTab("expenses")}
+            onSaved={() => {
+              setTab("expenses");
+              for (const ms of [0, 5000, 15000, 30000]) setTimeout(() => engine.sync(), ms); // la propuesta tarda unos segundos
+            }}
+          />
+        )}
         {tab === "new-expense" && (
           <ExpenseForm
             db={db}
+            draft={draftId ? getDraft(db, draftId) : undefined}
             newId={newId}
             capture={captureReceipt}
             onCancel={() => setTab("expenses")}

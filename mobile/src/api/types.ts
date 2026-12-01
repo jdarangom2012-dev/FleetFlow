@@ -107,7 +107,41 @@ export interface PhotoUpload {
   mime: string;
 }
 
+/** Propuesta de gasto. Lo que falta o es ambiguo llega vacío: la persona decide. */
+export interface AiResult {
+  amount_cop: number | null;
+  amount_options: number[];
+  category: string | null;
+  category_options: string[];
+  vendor_name: string;
+  date: string | null;
+  fuel: { fuel_type: string | null; quantity: string | null; unit: "GAL" | "L" | null; odometer_km: number | null } | null;
+  missing: string[];
+  warnings: string[];
+}
+
+export interface AiJob {
+  id: string;
+  kind: string;
+  status: string;
+  text: string;
+  result: AiResult | null;
+  error_code: string;
+}
+
+export interface DraftUpload {
+  id: string;
+  kind: string;
+  local_uri: string;
+  sha256: string;
+  mime: string;
+  captured_at: string;
+}
+
 export interface SyncApi {
+  /** Voz o factura: envía el archivo y consulta la propuesta. Opcionales. */
+  sendDraft?(d: DraftUpload): Promise<AiJob>;
+  getDraft?(id: string): Promise<AiJob>;
   /** Sube una foto de novedad (multipart). Opcional. */
   uploadPhoto?(p: PhotoUpload): Promise<void>;
   /** Envía posiciones de los propios viajes (hasta 500). Opcional. */

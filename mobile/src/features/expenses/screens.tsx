@@ -6,6 +6,8 @@ import type { SqlDb } from "../../db/types";
 import { Button, Card, Choice, Field, HelpButton, Screen } from "../../ui/components";
 import { useTheme } from "../../ui/theme";
 import { hasModule } from "../entitlements";
+import { listDrafts, removeDraft, type Draft } from "../ai/drafts";
+import { DraftCard } from "../ai/screens";
 import { listServices } from "../services/repository";
 import {
   addReceipt,
@@ -28,7 +30,23 @@ const STATUS: Record<string, { label: string; tone: "success" | "error" | "info"
   ANULADO: { label: "⊘ Anulado", tone: "text-muted" },
 };
 
-export function ExpensesScreen({ db, entitlements, onNew }: { db: SqlDb; entitlements: Entitlements | null; onNew: () => void }) {
+export function ExpensesScreen({
+  db,
+  entitlements,
+  onNew,
+  onVoice,
+  onScan,
+  onReview,
+  onDiscard,
+}: {
+  db: SqlDb;
+  entitlements: Entitlements | null;
+  onNew: () => void;
+  onVoice?: () => void;
+  onScan?: () => void;
+  onReview?: (d: Draft) => void;
+  onDiscard?: (d: Draft) => void;
+}) {
   const { c } = useTheme();
   const items = listExpenses(db);
   const b = estimatedBalance(db);
@@ -51,6 +69,21 @@ export function ExpensesScreen({ db, entitlements, onNew }: { db: SqlDb; entitle
       </Card>
       ) : null}
       <Button label="+ Registrar gasto" onPress={onNew} testID="expense-new" />
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {onVoice && hasModule(entitlements, "VOICE", new Date()) ? (
+          <View style={{ flex: 1 }}>
+            <Button label="🎤 Gasto por voz" kind="secondary" onPress={onVoice} testID="expense-voice" />
+          </View>
+        ) : null}
+        {onScan && hasModule(entitlements, "OCR", new Date()) ? (
+          <View style={{ flex: 1 }}>
+            <Button label="📄 Leer factura" kind="secondary" onPress={onScan} testID="expense-scan" />
+          </View>
+        ) : null}
+      </View>
+      {listDrafts(db).map((d) => (
+        <DraftCard key={d.id} d={d} onReview={() => onReview?.(d)} onDiscard={() => onDiscard?.(d)} />
+      ))}
       <FlatList
         data={items}
         keyExtractor={(e) => e.id}
@@ -90,25 +123,32 @@ export function ExpenseForm({
   onSaved,
   onCancel,
   capture,
+  draft,
 }: {
   db: SqlDb;
   newId: () => string;
   onSaved: () => void;
   onCancel: () => void;
+  draft?: Draft;
   capture: (source: "camera" | "library", id: string) => Promise<{ localUri: string; sha256: string; mime: string } | null>;
 }) {
   const { c } = useTheme();
   const vehicles = [...new Map(listServices(db).filter((s) => s.data.vehicle).map((s) => [s.data.vehicle!.id, s.data.vehicle!])).values()];
   const [vehicleId, setVehicleId] = useState<string | null>(vehicles[0]?.id ?? null);
-  const [category, setCategory] = useState<string | null>(null);
-  const [amount, setAmount] = useState("");
-  const [vendor, setVendor] = useState("");
-  const [fuelType, setFuelType] = useState<string | null>(null);
-  const [quantity, setQuantity] = useState("");
-  const [unit, setUnit] = useState<"GAL" | "L">("GAL");
-  const [odometer, setOdometer] = useState("");
+  const p = draft?.result ?? null; // propuesta: se muestra para revisar, nunca se guarda sola
+  const miles = (v: number) => formatCop(v).replace("$", "").trim();
+  const [category, setCategory] = useState<string | null>(p?.category ?? null);
+  const [amount, setAmount] = useState(p?.amount_cop ? miles(p.amount_cop) : "");
+  const [vendor, setVendor] = useState(p?.vendor_name ?? "");
+  const [fuelType, setFuelType] = useState<string | null>(p?.fuel?.fuel_type ?? null);
+  const [quantity, setQuantity] = useState(p?.fuel?.quantity?.replace(".", ",") ?? "");
+  const [unit, setUnit] = useState<"GAL" | "L">(p?.fuel?.unit ?? "GAL");
+  const [odometer, setOdometer] = useState(p?.fuel?.odometer_km ? String(p.fuel.odometer_km) : "");
+  const [when, setWhen] = useState<"capture" | "invoice">("capture");
   const [fullTank, setFullTank] = useState(false);
-  const [receipt, setReceipt] = useState<{ localUri: string; sha256: string; mime: string } | null>(null);
+  const [receipt, setReceipt] = useState<{ localUri: string; sha256: string; mime: string } | null>(
+    draft?.kind === "OCR" ? { localUri: draft.local_uri, sha256: draft.sha256, mime: draft.mime } : null,
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const isFuel = category === "COMBUSTIBLE";
@@ -140,11 +180,14 @@ export function ExpenseForm({
           category: category ?? "",
           amountText: amount,
           vendorName: vendor,
+          aiJobId: draft?.status === "ready" ? draft.id : null,
+          occurredAt: when === "invoice" && p?.date ? `${p.date}T17:00:00.000Z` : draft?.captured_at,
           fuel: isFuel ? { fuelType: fuelType ?? "", quantityText: quantity, unit, odometerText: odometer, fullTank } : null,
         },
         { newId },
       );
       if (receipt) addReceipt(db, { expenseId: exp.id, ...receipt }, { newId });
+      if (draft) removeDraft(db, draft.id);
       onSaved();
     } catch (e) {
       if (e instanceof ExpenseValidationError) setErrors(e.fields);
@@ -156,6 +199,26 @@ export function ExpenseForm({
     <Screen title="Registrar gasto">
       <ScrollView keyboardShouldPersistTaps="handled">
         <Text style={{ color: c["text-muted"], marginBottom: 8 }}>Regístralo con el vehículo detenido. Se guarda en el teléfono aunque no tengas señal.</Text>
+        {draft ? (
+          <Card>
+            <Text style={{ color: c.warning, fontWeight: "700" }}>⚠ Revisa antes de guardar</Text>
+            {draft.kind === "VOZ" && draft.text ? <Text style={{ color: c.text, marginTop: 4 }}>Escuché: «{draft.text}»</Text> : null}
+            {p?.warnings.map((w) => <Text key={w} style={{ color: c.text, marginTop: 4 }}>• {w}</Text>)}
+            {p?.missing.length ? <Text style={{ color: c["text-muted"], marginTop: 4 }}>Completa lo que quedó vacío.</Text> : null}
+          </Card>
+        ) : null}
+        {p?.amount_options.length ? <Choice label="¿Cuál es el valor?" options={p.amount_options.map((v) => ({ value: miles(v), label: formatCop(v) }))} value={amount || null} onChange={setAmount} /> : null}
+        {p?.date ? (
+          <Choice
+            label="Fecha del gasto"
+            options={[
+              { value: "capture" as const, label: "Cuando tomé la foto" },
+              { value: "invoice" as const, label: `${p.date.split("-").reverse().join("/")} (factura)` },
+            ]}
+            value={when}
+            onChange={setWhen}
+          />
+        ) : null}
         {vehicles.length > 1 ? <Choice label="Vehículo" options={vehicles.map((v) => ({ value: v.id, label: v.plate }))} value={vehicleId} onChange={setVehicleId} /> : <Text style={{ color: c.text, marginBottom: 8 }}>Vehículo: {vehicles[0].plate}</Text>}
         <Choice label="Categoría" help="En qué se gastó el dinero." options={CATEGORIES.map((x) => ({ value: x.code, label: x.label }))} value={category} onChange={setCategory} error={errors.category} />
         <Field label="Valor pagado (COP)" help="Dinero pagado, en pesos sin decimales. Ejemplo: 120.000" value={amount} onChangeText={(t) => setAmount(t.replace(/[^\d.]/g, ""))} keyboardType="number-pad" error={errors.amount} testID="expense-amount" />

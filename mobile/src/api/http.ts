@@ -2,7 +2,7 @@
  * Cliente HTTP de la API v1. Inyecta el token y la empresa activa (X-Tenant-ID),
  * refresca el token UNA vez ante un 401 (con una sola renovación en curso) y normaliza errores.
  */
-import { ApiError, type GpsPoint, type GpsResult, type PhotoUpload, type BootstrapResponse, type PullResponse, type PushEvent, type PushResult, type ReceiptUpload, type SyncApi } from "./types";
+import { ApiError, type AiJob, type DraftUpload, type GpsPoint, type GpsResult, type PhotoUpload, type BootstrapResponse, type PullResponse, type PushEvent, type PushResult, type ReceiptUpload, type SyncApi } from "./types";
 
 export interface TokenStore {
   getAccess(): Promise<string | null>;
@@ -123,6 +123,26 @@ export class HttpClient implements SyncApi {
     form.append("sha256", p.sha256);
     form.append("file", this.uploadable(p.local_uri, p.mime === "image/png" ? "foto.png" : "foto.jpg", p.mime));
     await this.request("POST", "/incidents/photos", form);
+  }
+
+  sendDraft(d: DraftUpload): Promise<AiJob> {
+    const form = new FormData();
+    form.append("job_id", d.id);
+    form.append("kind", d.kind);
+    form.append("sha256", d.sha256);
+    form.append("captured_at", d.captured_at);
+    form.append("consent", "true"); // addDraft exige el consentimiento guardado
+    const name = d.mime === "image/png" ? "factura.png" : d.kind === "OCR" ? "factura.jpg" : "voz.m4a";
+    form.append("file", this.uploadable(d.local_uri, name, d.mime));
+    return this.request<AiJob>("POST", "/ai/jobs", form);
+  }
+
+  getDraft(id: string): Promise<AiJob> {
+    return this.request<AiJob>("GET", `/ai/jobs/${id}`);
+  }
+
+  discardDraft(id: string): Promise<AiJob> {
+    return this.request<AiJob>("POST", `/ai/jobs/${id}/discard`);
   }
 
   uploadGps(deviceId: string, points: GpsPoint[]): Promise<GpsResult> {

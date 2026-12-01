@@ -14,6 +14,7 @@ import { getState, setState } from "../db/schema";
 import type { SqlDb } from "../db/types";
 import { removeDocument, upsertDocumentFromServer } from "../features/documents/repository";
 import { deleteFromServer, markConflict, pendingPhotos, photosToUpload, upsertFromServer } from "../features/incidents/repository";
+import { pendingDrafts, syncDrafts } from "../features/ai/drafts";
 import { uploadGps } from "../features/tracking/queue";
 import { markExpenseConflict, pendingReceipts, receiptsToUpload, upsertAdvanceFromServer, upsertExpenseFromServer } from "../features/expenses/repository";
 import { markServiceConflict, removeService, upsertInspectionFromServer, upsertServiceFromServer } from "../features/services/repository";
@@ -117,7 +118,7 @@ export class SyncEngine {
     const c = countByStatus(this.deps.db);
     return {
       phase,
-      pending: pendingCount(this.deps.db) + pendingReceipts(this.deps.db) + pendingPhotos(this.deps.db),
+      pending: pendingCount(this.deps.db) + pendingReceipts(this.deps.db) + pendingPhotos(this.deps.db) + pendingDrafts(this.deps.db),
       sentInRun: 0,
       totalInRun: 0,
       held: c.held,
@@ -146,6 +147,7 @@ export class SyncEngine {
       await this.uploadReceipts(force);
       // El GPS nunca frena la sincronización: si falla, sus posiciones esperan al próximo intento.
       await uploadGps(db, this.deps.api, this.deps.deviceId, this.clock).catch((e) => console.warn("GPS no enviado", e instanceof Error ? e.message : String(e)));
+      await syncDrafts(db, this.deps.api, this.clock, this.random, force).catch((e) => console.warn("Borrador no enviado", e instanceof Error ? e.message : String(e)));
       await this.refreshHeld();
       await this.pullAll();
       setState(db, "last_sync_at", this.clock.now().toISOString());

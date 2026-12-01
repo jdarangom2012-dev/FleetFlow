@@ -65,6 +65,8 @@ export interface ExpenseInput {
   amountText: string; // lo que escribe la persona: "120.000" o "120000"
   vendorName?: string;
   notes?: string;
+  aiJobId?: string | null;
+  occurredAt?: string;
   fuel?: { fuelType: string; quantityText: string; unit: "GAL" | "L"; odometerText: string; fullTank: boolean } | null;
 }
 
@@ -111,7 +113,7 @@ export function createExpense(db: SqlDb, input: ExpenseInput, ids: { newId(): st
     vehicle_id: input.vehicleId,
     category: input.category,
     amount_cop: amount,
-    occurred_at: now,
+    occurred_at: input.occurredAt ?? now,
     vendor_name: (input.vendorName ?? "").trim(),
     notes: (input.notes ?? "").trim(),
     status: "PENDIENTE",
@@ -122,17 +124,18 @@ export function createExpense(db: SqlDb, input: ExpenseInput, ids: { newId(): st
     service_id: input.serviceId ?? null,
     category: data.category,
     amount_cop: amount,
-    occurred_at: now,
+    occurred_at: data.occurred_at,
     vendor_name: data.vendor_name,
     notes: data.notes,
   };
   if (fuel) payload.fuel = fuel;
+  if (input.aiJobId) payload.ai_job_id = input.aiJobId;
   db.transaction(() => {
     db.run("INSERT INTO expenses (id, data, status, amount_cop, occurred_at, local_state, server_version) VALUES (?, ?, 'PENDIENTE', ?, ?, 'pending', NULL)", [
       id,
       JSON.stringify(data),
       amount,
-      now,
+      data.occurred_at,
     ]);
     enqueue(db, { eventId: ids.newId(), entity: "expense", entityId: id, operation: "create", baseVersion: null, payload, occurredAt: now }, clock);
   });
