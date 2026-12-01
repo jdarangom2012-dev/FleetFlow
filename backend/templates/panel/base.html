@@ -58,7 +58,7 @@
           </select>
           <noscript><button class="ff-btn-secondary">Aplicar</button></noscript>
         </form>
-        <span class="hidden text-sm text-muted sm:inline">{{ request.user.email }}</span>
+        <a class="hidden text-sm text-muted underline sm:inline" href="{% url 'panel:password-change' %}" title="Cambiar mi contraseña">{{ request.user.email }}</a>
         <a href="{% url 'panel:select-tenant' %}" class="ff-btn-secondary !min-h-9 text-sm">Cambiar empresa</a>
         <a href="{% url 'panel:logout' %}" class="ff-btn-secondary !min-h-9 text-sm">Salir</a>
       </div>

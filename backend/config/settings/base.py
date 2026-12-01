@@ -156,6 +156,7 @@ else:
     }
 
 # Sesiones y cookies
+PASSWORD_RESET_TIMEOUT = 60 * 60  # enlace de contraseña: una hora
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"

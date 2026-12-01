@@ -46,5 +46,8 @@ urlpatterns = [
     path("reportes/<slug:code>/", report_views.report, name="report"),
     path("seguridad/mfa/", views.mfa_setup, name="mfa-setup"),
     path("invitacion/<str:token>/", views.accept_invitation, name="accept-invitation"),
+    path("contrasena/", views.password_change, name="password-change"),
+    path("contrasena/olvidada/", views.password_forgot, name="password-forgot"),
+    path("contrasena/<str:uid>/<str:token>/", views.password_reset, name="password-reset"),
     path("tema/", views.set_theme, name="theme"),
 ]

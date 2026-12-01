@@ -56,6 +56,42 @@ class AcceptInvitationForm(forms.Form):
         return data
 
 
+class ForgotPasswordForm(forms.Form):
+    email = forms.EmailField(
+        label="Correo",
+        help_text="Si la cuenta existe, recibirá un enlace válido por una hora.",
+        widget=forms.EmailInput(attrs={"autocomplete": "username", "class": INPUT, "autofocus": True}),
+    )
+
+
+class NewPasswordForm(forms.Form):
+    password = forms.CharField(
+        label="Contraseña nueva",
+        help_text="Mínimo 12 caracteres; evita datos personales y contraseñas comunes.",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "class": INPUT}),
+    )
+    password2 = forms.CharField(
+        label="Repite la contraseña nueva",
+        help_text="Debe coincidir con la anterior.",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "class": INPUT}),
+    )
+
+    def clean(self):
+        data = super().clean()
+        if data.get("password") and data.get("password") != data.get("password2"):
+            self.add_error("password2", "Las contraseñas no coinciden.")
+        return data
+
+
+class ChangePasswordForm(NewPasswordForm):
+    current = forms.CharField(
+        label="Contraseña actual",
+        help_text="Para confirmar que eres tú.",
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password", "class": INPUT}),
+    )
+    field_order = ["current", "password", "password2"]
+
+
 class InviteForm(forms.Form):
     email = forms.EmailField(
         label="Correo",

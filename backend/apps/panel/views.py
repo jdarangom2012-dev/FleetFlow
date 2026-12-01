@@ -5,7 +5,7 @@ from io import BytesIO
 import qrcode
 import qrcode.image.svg
 from django.contrib import messages
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -13,6 +13,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from django_otp import login as otp_login
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
+from apps.accounts import passwords
 from apps.accounts import services as account_services
 from apps.accounts.models import Invitation, Membership, MembershipRole, MembershipStatus, SupportAccessGrant, User
 from apps.accounts.permissions import assignable_roles, can
@@ -374,6 +375,69 @@ def accept_invitation(request, token):
     with context.system_context(tenant_id=inv.tenant_id):
         tenant_name = inv.tenant.name
     return render(request, "panel/accept_invitation.html", {"form": form, "inv": inv, "tenant_name": tenant_name, "existing": existing})
+
+
+@require_http_methods(["GET", "POST"])
+def password_forgot(request):
+    """Responde siempre igual: no revela si el correo existe."""
+    form = forms.ForgotPasswordForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        email, ip = form.cleaned_data["email"].strip().lower(), ratelimit.client_ip(request)
+        if not (ratelimit.is_locked("forgot", email, ip) or ratelimit.is_locked("forgot-ip", "", ip)):
+            ratelimit.register_failure("forgot", email, ip)
+            ratelimit.register_failure("forgot-ip", "", ip)
+            user = User.objects.filter(email=email, is_active=True, is_staff=False).first()
+            if user is not None:
+                passwords.send_link(user, request=request)
+        messages.success(request, "Si la cuenta existe, enviamos un enlace al correo. Vence en una hora.")
+        return redirect("panel:login")
+    return render(request, "panel/password_form.html", {"form": form, "title": "Olvidé mi contraseña", "button": "Enviar enlace"})
+
+
+@require_http_methods(["GET", "POST"])
+def password_reset(request, uid, token):
+    user = passwords.find_user(uid, token)
+    if user is None:
+        return render(request, "panel/invitation_invalid.html", status=410)
+    form = forms.NewPasswordForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            passwords.change(user, form.cleaned_data["password"], request=request)
+            messages.success(request, "Contraseña cambiada. Inicia sesión con la nueva.")
+            return redirect("panel:login")
+        except ValidationError as exc:
+            form.add_error("password", exc)
+    resp = render(
+        request, "panel/password_form.html", {"form": form, "title": "Crea tu contraseña", "email": user.email, "button": "Guardar"}
+    )
+    resp["Referrer-Policy"] = "same-origin"  # el enlace no sale del sitio; «no-referrer» rompería la verificación CSRF en HTTPS
+    return resp
+
+
+@panel_login_required
+def password_change(request):
+    form = forms.ChangePasswordForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        ip = ratelimit.client_ip(request)
+        if ratelimit.is_locked("password", request.user.email, ip):
+            form.add_error(None, "Demasiados intentos. Espera 15 minutos e inténtalo de nuevo.")
+        elif not request.user.check_password(form.cleaned_data["current"]):
+            ratelimit.register_failure("password", request.user.email, ip)
+            form.add_error("current", "La contraseña actual no es correcta.")
+        else:
+            try:
+                passwords.change(request.user, form.cleaned_data["password"], request=request)
+                update_session_auth_hash(request, request.user)  # conserva esta sesión y cierra las demás
+                ratelimit.reset("password", request.user.email, ip)
+                messages.success(request, "Contraseña cambiada. Se cerraron tus otras sesiones y las del celular.")
+                return redirect("panel:dashboard")
+            except ValidationError as exc:
+                form.add_error("password", exc)
+    return render(
+        request,
+        "panel/password_form.html",
+        {"form": form, "title": "Mi contraseña", "email": request.user.email, "button": "Cambiar contraseña"},
+    )
 
 
 def set_theme(request):

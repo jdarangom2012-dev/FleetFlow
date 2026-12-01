@@ -11,6 +11,7 @@
   {% include "panel/partials/field.html" with field=form.password %}
   <button type="submit" class="ff-btn-primary w-full">Ingresar</button>
 </form>
+<p class="mt-4 text-sm"><a class="text-primary underline" href="{% url 'panel:password-forgot' %}">Olvidé mi contraseña</a></p>
 <div class="mt-5 border-t border-divider pt-4 text-sm text-muted">
   <p><strong class="text-text">¿No tienes cuenta?</strong> Pide una invitación a tu empresa. FleetFlow no permite crear cuentas ni empresas por cuenta propia.</p>
 </div>

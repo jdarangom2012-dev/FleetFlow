@@ -4,14 +4,17 @@
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
 from django.db import connection, transaction
-from django.shortcuts import redirect
+from django.http import Http404
+from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
+from apps.accounts import passwords
 from apps.accounts import services as account_services
 from apps.accounts.models import Invitation, InvitationKind, Membership, MembershipRole, Role, StaffUser, SupportAccessGrant, User
 from apps.audit import services as audit
@@ -215,6 +218,35 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
         sub = self._sub(obj)
         return sub.ends_at if sub and sub.ends_at else "Sin fecha de fin"
 
+    def get_urls(self):
+        return [
+            path("<uuid:tenant_id>/contrasena/<uuid:user_id>/", site.admin_view(self.password_view), name="tenancy_tenant_password"),
+            *super().get_urls(),
+        ]
+
+    def password_view(self, request, tenant_id, user_id):
+        """Envía un enlace de un solo uso. Nadie de NautilusTech ve ni escribe la contraseña."""
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        tenant = get_object_or_404(Tenant, pk=tenant_id)
+        with context.system_context(tenant_id=tenant.pk):
+            membership = (
+                Membership.all_objects.filter(tenant=tenant, user_id=user_id, roles__role__in=[Role.OWNER, Role.ADMIN])
+                .select_related("user")
+                .first()
+            )
+        if membership is None or membership.user.is_staff:
+            raise Http404
+        back = reverse("admin:tenancy_tenant_change", args=[tenant.pk])
+        if request.method == "POST":
+            url = passwords.send_link(membership.user, request=request, actor=request.user, tenant_id=tenant.pk)
+            messages.success(request, f"Enlace enviado a {membership.user.email}. Vence en una hora.")
+            if settings.DEBUG:
+                messages.info(request, format_html('Desarrollo (sin correo): <a href="{}">enlace para cambiar la contraseña</a>.', url))
+            return redirect(back)
+        ctx = {**site.each_context(request), "title": "Cambiar contraseña", "tenant": tenant, "target": membership.user, "back": back}
+        return TemplateResponse(request, "platform_admin/password_link.html", ctx)
+
     @admin.display(description="Administradores de la empresa")
     def admins_summary(self, obj):
         """Solo cuentas y roles; ningún dato operativo. El personal de soporte no los ve."""
@@ -227,10 +259,17 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
                 .order_by("role", "membership__user__email")
             )
             data = [
-                (r.membership.user.full_name, r.membership.user.email, Role(r.role).label, r.membership.get_status_display()) for r in rows
+                (
+                    r.membership.user.full_name,
+                    r.membership.user.email,
+                    Role(r.role).label,
+                    r.membership.get_status_display(),
+                    reverse("admin:tenancy_tenant_password", args=[obj.pk, r.membership.user_id]),
+                )
+                for r in rows
             ]
         items = (
-            format_html_join("", "<li>{} · {} · <strong>{}</strong> · {}</li>", data)
+            format_html_join("", '<li>{} · {} · <strong>{}</strong> · {} · <a href="{}">Cambiar contraseña</a></li>', data)
             if data
             else format_html("<li>{}</li>", "Ninguno todavía")
         )
