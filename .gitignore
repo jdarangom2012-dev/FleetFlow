@@ -38,3 +38,7 @@ mobile/dist-apk/
 
 # Modelos de IA locales
 backend/.models/
+
+# Producción: certificados y copias de seguridad nunca van a Git
+deploy/certs/
+deploy/backups/

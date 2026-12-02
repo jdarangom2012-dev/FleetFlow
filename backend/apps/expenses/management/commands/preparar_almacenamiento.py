@@ -1,6 +1,7 @@
 """Crea el bucket privado de comprobantes en el almacenamiento S3 compatible (desarrollo: SeaweedFS).
 
-Idempotente. En producción el bucket lo crea la infraestructura; este comando solo se usa en dev/pruebas.
+Idempotente. En producción el bucket lo crea la infraestructura, salvo el almacenamiento propio del piloto
+(SeaweedFS en el mismo servidor, ADR-029), que se prepara con --autoalojado.
 """
 
 from django.conf import settings
@@ -10,8 +11,11 @@ from django.core.management.base import BaseCommand, CommandError
 class Command(BaseCommand):
     help = "Crea el bucket S3 de comprobantes si no existe (solo desarrollo)."
 
+    def add_arguments(self, parser):
+        parser.add_argument("--autoalojado", action="store_true", help="Producción con SeaweedFS propio (piloto).")
+
     def handle(self, *args, **opts):
-        if getattr(settings, "FF_ENVIRONMENT", "") == "production":
+        if getattr(settings, "FF_ENVIRONMENT", "") == "production" and not opts["autoalojado"]:
             raise CommandError("En producción el bucket lo gestiona la infraestructura.")
         cfg = settings.STORAGES["default"]
         if not cfg["BACKEND"].endswith("S3Storage"):

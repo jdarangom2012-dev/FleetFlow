@@ -1,0 +1,11 @@
+#!/bin/sh
+# Producción: rol de la aplicación SIN superusuario, SIN BYPASSRLS y SIN crear bases (aislamiento, ADR-004).
+set -e
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" <<SQL
+CREATE ROLE ${APP_DB_USER} LOGIN PASSWORD '${APP_DB_PASSWORD}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+\c template1
+CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+\c postgres
+CREATE DATABASE ${APP_DB_NAME} OWNER ${APP_DB_USER} TEMPLATE template1;
+SQL

@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.auth import logout
 
 from . import context
+from .logging import reset_request_id, set_request_id
 
 CSP = "; ".join(
     [
@@ -30,7 +31,11 @@ class RequestIdMiddleware:
     def __call__(self, request):
         incoming = request.headers.get("X-Request-ID", "")
         request.request_id = incoming if 8 <= len(incoming) <= 64 and incoming.isalnum() else uuid.uuid4().hex
-        response = self.get_response(request)
+        token = set_request_id(request.request_id)
+        try:
+            response = self.get_response(request)
+        finally:
+            reset_request_id(token)
         response["X-Request-ID"] = request.request_id
         return response
 

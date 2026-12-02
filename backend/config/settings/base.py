@@ -239,7 +239,11 @@ CELERY_BEAT_SCHEDULE = {
     "ai-purge": {"task": "ai.purge", "schedule": crontab(hour=3, minute=30)},
     "tracking-daily": {"task": "tracking.daily", "schedule": crontab(hour=3, minute=0)},
     "billing-daily": {"task": "billing.run_daily", "schedule": crontab(hour=2, minute=15)},  # 2:15 a. m. en Colombia
+    "core-check-backups": {"task": "core.check_backups", "schedule": crontab(hour=7, minute=0)},
 }
+# Carpeta de copias de seguridad que la tarea diaria revisa (solo lectura). Vacía = no se revisa (desarrollo).
+BACKUP_STATUS_DIR = env("BACKUP_STATUS_DIR", default="")
+BACKUP_MAX_AGE_HOURS = 26
 
 LOGGING = {
     "version": 1,

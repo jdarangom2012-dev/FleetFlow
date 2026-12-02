@@ -27,6 +27,7 @@ Formato: fecha, decisión, alternativas consideradas, consecuencias, responsable
 | Sprint 09 aprobado. Motores propios y gratuitos de voz y lectura; descargas autorizadas | Juan, 2026-11-30: "apruebo el Sprint 09", "autorizo las descargas" | ADR-028 |
 | El superadministrador asocia Dueños y Administradores de cada empresa desde la consola | Juan, 2026-11-30: "eso lo debe hacer el super user" | Implementado. El Dueño ya no nombra administradores ("El superusuario crea las empresas y el administrador de la empresa") |
 | Verificación en dos pasos opcional para empresas; obligatoria para NautilusTech. Riesgo aceptado: sin ella, la cuenta queda protegida solo por la contraseña | Juan, 2026-11-30: "2" | `COMPANY_MFA_REQUIRED` (apagado). Se puede volver a exigir sin programar |
+| Sprint de piloto aprobado: producción en un servidor con Docker Compose, sin contratar nada | Juan, 2026-12-01: "apruebo el sprint de piloto" | ADR-029 |
 
 ## Pendientes
 

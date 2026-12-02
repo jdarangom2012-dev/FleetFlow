@@ -278,3 +278,16 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
   - **Privacidad**: consentimiento previo, acceso solo del autor, sin texto en auditoría ni registros. Audio, foto y texto se borran a los `audio_retention_days` (7) de confirmar o descartar, y a los 30 días sin confirmar.
   - **Modelos fijados por revisión y SHA-256**, fuera de Git; nunca se descargan al procesar. Dependencias aparte, con hashes, en `requirements/ai.txt` (`av` menor que 17 por compatibilidad).
 - **Consecuencias**: el costo es CPU (más de un segundo por segundo de audio en el equipo de prueba). Las cuotas se dimensionan con mediciones del servidor real.
+
+## ADR-029 Producción del piloto en un solo servidor con Docker Compose (Sprint piloto)
+- **Fecha**: 2026-12-01 · **Estado**: Aceptado para el piloto. Concreta ADR-023 en lo que toca a infraestructura. No se contrató nada.
+- **Decisiones**:
+  - **Un servidor Linux** con Docker Compose (`deploy/compose.prod.yml`): Nginx (único puerto publicado, 80 y 443), aplicación con Daphne (HTTP y WebSocket), Celery worker y beat, PostgreSQL + PostGIS, Redis con AOF, SeaweedFS para archivos privados y un contenedor de copias. Misma imagen para aplicación y tareas, usuario sin privilegios, sistema de archivos de solo lectura.
+  - **Daphne** como servidor de aplicación: ya es dependencia; no se agregan paquetes. Nginx entrega los estáticos.
+  - **La configuración de producción se niega a arrancar** sin clave secreta fuerte, sin dominios reales, con `ADMIN_URL` por defecto o sin almacenamiento S3. `DEBUG`, la contraseña de demostración y la ejecución inmediata de tareas quedan apagadas aunque el entorno diga otra cosa. Cookies `__Host-`, HSTS de un año sin precarga (`security.W021` silenciado a propósito; la precarga se decide después del piloto).
+  - **IP real del cliente**: Nginx reemplaza `X-Forwarded-For` (no lo agrega) y Daphne lo usa, para que los límites de intentos no se puedan burlar.
+  - **Registros JSON con identificador de solicitud** y **alertas por correo propias**: sin encabezados, cookies, parámetros ni cuerpo; el mismo error avisa una vez cada 10 minutos. Sin servicios de pago.
+  - **Copias diarias** con `pg_dump` y conteos de filas tomados en la misma instantánea, archivos privados, huellas SHA-256 y retención de 14 días. `restore.sh verificar` restaura en una base temporal y compara. Una tarea diaria avisa si la última copia tiene más de 26 horas. La copia fuera del servidor queda en la cotización.
+  - **App Android**: `FF_PRODUCCION=1` exige HTTPS público, prohíbe tráfico sin cifrar y exige la llave propia por variables de entorno. La llave vive fuera del repositorio.
+  - **Motores de IA fuera de la imagen del piloto** (`WITH_AI=1` los incluye).
+- **Consecuencias**: un solo servidor es un punto único de falla, aceptable para un piloto sin cobro con copias diarias. Antes de clientes pagos: copia fuera del servidor, servidor de teselas y revisar el tamaño de la máquina con la prueba de carga.

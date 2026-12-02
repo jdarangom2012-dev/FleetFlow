@@ -1,0 +1,23 @@
+# Solo el backend entra a la imagen; nunca secretos, datos locales ni modelos.
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.jks
+**/*.keystore
+.git
+_respaldo
+mobile
+e2e
+docs
+propuestas-diseno
+backend/.venv
+backend/.demo
+backend/.models
+backend/.django_tailwind_cli
+backend/media
+backend/staticfiles
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+backend/tests

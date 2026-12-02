@@ -1,0 +1,6 @@
+Duración 61 s | 50 conductores | 30 personas | 1322 solicitudes | 21.6 por segundo
+ruta                              n   p50 ms   p95 ms   p99 ms   máx ms  códigos
+GET dashboard                   149      699     2383     3068     3432  200: 149
+GET tracking/latest             447      507     2228     4094     5659  200: 447
+POST tracking/batch             726      797     3434     5315     6905  200: 726
+Errores: 0 (0.00%); media general 1001 ms
