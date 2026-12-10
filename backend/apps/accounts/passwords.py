@@ -41,6 +41,8 @@ def find_user(uid: str, token: str) -> User | None:
 
 def send_link(user: User, *, request, actor=None, tenant_id=None) -> str:
     """Envía el enlace por correo. Devuelve la dirección solo para mostrarla en desarrollo."""
+    if not user.email:
+        raise ValidationError("La cuenta no tiene correo.")
     url = reset_url(user, request)
     send_mail(
         subject="Cambia tu contraseña de FleetFlow AI",
@@ -64,12 +66,15 @@ def send_link(user: User, *, request, actor=None, tenant_id=None) -> str:
 
 
 @transaction.atomic
-def assign_temporary(user: User, password: str, *, actor, tenant_id, request=None) -> None:
-    """Contraseña temporal puesta por el superadministrador: la persona debe cambiarla al entrar."""
+def assign_temporary(user: User, password: str, *, actor, tenant_id, request=None, scope=Scope.PLATFORM, generated=False) -> None:
+    """Contraseña temporal puesta por el superadministrador o por la empresa: la persona debe cambiarla al entrar.
+
+    `generated`: la generó el sistema (corta, tipo «Ruta4827»): no pasa por las reglas de contraseñas propias.
+    """
     if user.is_staff:
         raise ValidationError("Las cuentas internas no usan este flujo.")
     user.must_change_password = False
-    change(user, password, request=request, actor=actor)
+    change(user, password, request=request, actor=actor, validate=not generated)
     user.must_change_password = True
     user.save(update_fields=["must_change_password"])
     audit.record(
@@ -78,7 +83,7 @@ def assign_temporary(user: User, password: str, *, actor, tenant_id, request=Non
         request=request,
         actor=actor,
         tenant_id=tenant_id,
-        scope=Scope.PLATFORM,
+        scope=scope,
         obj=user,
     )
 
@@ -104,11 +109,12 @@ def remove_mfa(user: User, *, actor, request=None, tenant_id=None, reason: str =
 
 
 @transaction.atomic
-def change(user: User, new_password: str, *, request=None, actor=None) -> None:
+def change(user: User, new_password: str, *, request=None, actor=None, validate: bool = True) -> None:
     """Guarda la nueva y cierra las demás sesiones: web (por el hash de sesión) y celulares (tokens)."""
     from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
-    validate_password(new_password, user=user)
+    if validate:
+        validate_password(new_password, user=user)
     if user.must_change_password and user.check_password(new_password):
         raise ValidationError("Elige una contraseña distinta de la temporal.")
     user.set_password(new_password)

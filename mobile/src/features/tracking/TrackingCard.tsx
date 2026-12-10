@@ -8,7 +8,7 @@ export type TrackingState = "off" | "needs_consent" | "on" | "denied" | "blocked
 const MSG: Record<Exclude<TrackingState, "off">, { title: string; text: string; button?: string }> = {
   needs_consent: {
     title: "📍 Ubicación durante el servicio",
-    text: "Tu empresa verá dónde está el vehículo solo mientras el servicio está en curso. Al finalizar se apaga. Verás una notificación mientras esté activa.",
+    text: "Tu empresa verá dónde está el vehículo solo mientras el servicio está en curso, también con la pantalla apagada o la app en segundo plano. Al finalizar se apaga sola. Verás una notificación mientras esté activa.",
     button: "Aceptar y activar",
   },
   on: { title: "● Ubicación activa", text: "Se guarda aunque no tengas señal o apagues la pantalla. Se apaga sola al finalizar el servicio." },

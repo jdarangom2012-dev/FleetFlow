@@ -8,13 +8,14 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 from django_otp import login as otp_login
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
-from apps.accounts import passwords
+from apps.accounts import members, passwords
 from apps.accounts import services as account_services
 from apps.accounts.backends import canonical
 from apps.accounts.models import Invitation, InvitationKind, Membership, MembershipRole, MembershipStatus, SupportAccessGrant, User
@@ -160,42 +161,147 @@ def subscription(request):
     )
 
 
+def _driver_choices():
+    from apps.fleet.models import Driver
+
+    return [(str(d.pk), d.full_name) for d in Driver.objects.filter(user__isnull=True, deleted_at__isnull=True).order_by("full_name")]
+
+
+def _access_message(request, user, password: str) -> dict:
+    """Datos de acceso que se muestran UNA sola vez, con el mensaje listo para WhatsApp."""
+    from urllib.parse import quote
+
+    from apps.fleet.models import Driver
+    from apps.tenancy.models import Tenant
+
+    tenant_name = Tenant.objects.get(pk=request.tenant_id).name
+    roles = set(MembershipRole.objects.filter(membership__user=user).values_list("role", flat=True))
+    first = (user.full_name or "").split(" ")[0]
+    lines = [f"Hola {first}, ya tienes acceso a FleetFlow AI de {tenant_name.rstrip('.')}.", ""]
+    if "DRIVER" in roles:
+        app = settings.APP_DOWNLOAD_URL or "te la enviamos en un mensaje aparte"
+        lines += [f"1. Instala la app FleetFlow: {app}", "2. Ábrela e ingresa con:"]
+    else:
+        lines += [f"Ingresa desde el navegador: {request.build_absolute_uri('/app/')}", "Con estos datos:"]
+    lines += [f"Usuario: {user.login_name}", f"Contraseña temporal: {password}", ""]
+    lines += ["Al entrar te pedirá crear tu propia contraseña. No compartas estos datos con nadie."]
+    text = "\n".join(lines)
+    phone = Driver.objects.filter(user=user, deleted_at__isnull=True).values_list("phone", flat=True).first() or ""
+    phone = phone or request.POST.get("phone", "")
+    number = members.whatsapp_number(phone)
+    return {
+        "name": user.full_name,
+        "login": user.login_name,
+        "password": password,
+        "text": text,
+        "whatsapp_url": f"https://wa.me/{number}?text={quote(text)}",
+        "has_number": bool(number),
+    }
+
+
+def _create_form(request, data, allowed):
+    return forms.CreateMemberForm(
+        data, auto_id="crear_%s", allowed_roles=allowed & members.COMPANY_CREATABLE_ROLES, driver_choices=_driver_choices()
+    )
+
+
+def _users_page(request, *, form=None, invite_form=None, created=None, show_invite=False):
+    allowed = assignable_roles(request.roles)
+    members_qs = Membership.objects.select_related("user").prefetch_related("roles").order_by("user__full_name", "user__username")
+    rows = []
+    for m in members_qs:
+        rows.append({"m": m, "can_reset": m.user_id != request.user.pk and members.can_reset(m)})
+    ctx = {
+        "form": form or _create_form(request, None, allowed),
+        "invite_form": invite_form or forms.InviteForm(allowed_roles=allowed),
+        "rows": rows,
+        "invitations": Invitation.objects.filter(used_at__isnull=True).order_by("-created_at")[:50],
+        "created": created,
+        "show_invite": show_invite,
+        "can_manage": can(request.roles, "users.invite") and request.subscription_operative,
+    }
+    template = "panel/partials/users_body.html" if request.htmx else "panel/users.html"
+    resp = render(request, template, ctx)
+    if created:
+        resp["Cache-Control"] = "no-store"  # la contraseña temporal no se guarda en el navegador ni en proxies
+    return resp
+
+
+def _write_blocked(request) -> bool:
+    if not request.subscription_operative:
+        messages.error(request, "La suscripción está suspendida: no se pueden agregar personas.")
+        return True
+    if not can(request.roles, "users.invite"):
+        messages.error(request, "Tu rol no permite agregar personas.")
+        return True
+    return False
+
+
 @tenant_required(action="users.view")
 def users(request):
     allowed = assignable_roles(request.roles)
-    form = forms.InviteForm(request.POST or None, allowed_roles=allowed)
-    if request.method == "POST":
-        if not request.subscription_operative:
-            messages.error(request, "La suscripción está suspendida: no se pueden invitar personas.")
-        elif not can(request.roles, "users.invite"):
-            messages.error(request, "Tu rol no permite invitar.")
-        elif form.is_valid():
+    if request.method != "POST":
+        return _users_page(request)
+    if request.POST.get("action") == "invite" or ("full_name" not in request.POST and "email" in request.POST):
+        invite_form = forms.InviteForm(request.POST, allowed_roles=allowed)
+        if not _write_blocked(request) and invite_form.is_valid():
             try:
                 account_services.create_invitation(
                     tenant_id=request.tenant_id,
-                    email=form.cleaned_data["email"],
-                    roles=form.cleaned_data["roles"],
+                    email=invite_form.cleaned_data["email"],
+                    roles=invite_form.cleaned_data["roles"],
                     invited_by=request.user,
                     request=request,
                 )
-                messages.success(request, f"Invitación enviada a {form.cleaned_data['email']}.")
-                if request.htmx:
-                    form = forms.InviteForm(allowed_roles=allowed)
-                else:
+                messages.success(request, f"Invitación enviada a {invite_form.cleaned_data['email']}.")
+                if not request.htmx:
                     return redirect("panel:users")
+                return _users_page(request)
             except account_services.InvitationError as exc:
-                form.add_error("email", str(exc))
-    members = Membership.objects.select_related("user").prefetch_related("roles").order_by("user__email")
-    invitations = Invitation.objects.filter(used_at__isnull=True).order_by("-created_at")[:50]
-    ctx = {
-        "form": form,
-        "members": members,
-        "invitations": invitations,
-        "role_labels": dict(MembershipRole._meta.get_field("role").choices),
-    }
-    if request.htmx:
-        return render(request, "panel/partials/users_body.html", ctx)
-    return render(request, "panel/users.html", ctx)
+                invite_form.add_error("email", str(exc))
+        return _users_page(request, invite_form=invite_form, show_invite=True)
+    form = _create_form(request, request.POST, allowed)
+    if not _write_blocked(request) and form.is_valid():
+        from apps.fleet.models import Driver
+
+        data = form.cleaned_data
+        driver = Driver.objects.filter(pk=data["driver"]).first() if data.get("driver") else None
+        try:
+            with transaction.atomic():
+                user, password = members.create_member(
+                    tenant_id=request.tenant_id,
+                    full_name=data["full_name"],
+                    username=data["username"],
+                    email=data["email"],
+                    phone=data["phone"].strip(),
+                    document_last4=data.get("document_last4") or "",
+                    roles=data["roles"],
+                    driver=driver,
+                    actor=request.user,
+                    request=request,
+                )
+        except members.MemberError as exc:
+            form.add_error(None, str(exc))
+        else:
+            messages.success(request, f"{user.full_name} ya tiene cuenta. Envíale sus datos de acceso.")
+            return _users_page(request, created=_access_message(request, user, password))
+    return _users_page(request, form=form)
+
+
+@require_POST
+@tenant_required(action="users.invite", write=True)
+def reset_member_password(request, pk):
+    membership = Membership.objects.select_related("user").filter(pk=pk).first()
+    if membership is None:
+        messages.error(request, "Esa persona no pertenece a la empresa.")
+        return _users_page(request)
+    try:
+        password = members.reset_password(membership=membership, actor=request.user, request=request)
+    except members.MemberError as exc:
+        messages.error(request, str(exc))
+        return _users_page(request)
+    messages.success(request, f"Nueva contraseña temporal para {membership.user.full_name or membership.user.login_name}.")
+    return _users_page(request, created=_access_message(request, membership.user, password))
 
 
 @require_POST
@@ -344,7 +450,7 @@ def _mfa_disable(request):
     return render(
         request,
         "panel/password_form.html",
-        {"form": form, "title": "Verificación en dos pasos", "email": request.user.email, "button": "Desactivar", "note": "Está activa."},
+        {"form": form, "title": "Verificación en dos pasos", "email": request.user.login_name, "button": "Desactivar", "note": "Está activa."},
     )
 
 
@@ -434,7 +540,7 @@ def password_reset(request, uid, token):
         except ValidationError as exc:
             form.add_error("password", exc)
     resp = render(
-        request, "panel/password_form.html", {"form": form, "title": "Crea tu contraseña", "email": user.email, "button": "Guardar"}
+        request, "panel/password_form.html", {"form": form, "title": "Crea tu contraseña", "email": user.login_name, "button": "Guardar"}
     )
     resp["Referrer-Policy"] = "same-origin"  # el enlace no sale del sitio; «no-referrer» rompería la verificación CSRF en HTTPS
     return resp
@@ -445,16 +551,16 @@ def password_change(request):
     form = forms.ChangePasswordForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         ip = ratelimit.client_ip(request)
-        if ratelimit.is_locked("password", request.user.email, ip):
+        if ratelimit.is_locked("password", request.user.login_name, ip):
             form.add_error(None, "Demasiados intentos. Espera 15 minutos e inténtalo de nuevo.")
         elif not request.user.check_password(form.cleaned_data["current"]):
-            ratelimit.register_failure("password", request.user.email, ip)
+            ratelimit.register_failure("password", request.user.login_name, ip)
             form.add_error("current", "La contraseña actual no es correcta.")
         else:
             try:
                 passwords.change(request.user, form.cleaned_data["password"], request=request)
                 update_session_auth_hash(request, request.user)  # conserva esta sesión y cierra las demás
-                ratelimit.reset("password", request.user.email, ip)
+                ratelimit.reset("password", request.user.login_name, ip)
                 messages.success(request, "Contraseña cambiada. Se cerraron tus otras sesiones y las del celular.")
                 return redirect("panel:dashboard")
             except ValidationError as exc:
@@ -462,7 +568,7 @@ def password_change(request):
     return render(
         request,
         "panel/password_form.html",
-        {"form": form, "title": "Mi contraseña", "email": request.user.email, "button": "Cambiar contraseña", "mfa_link": True},
+        {"form": form, "title": "Mi contraseña", "email": request.user.login_name, "button": "Cambiar contraseña", "mfa_link": True},
     )
 
 

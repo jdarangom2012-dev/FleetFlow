@@ -37,6 +37,15 @@
       sb.classList.toggle("fixed", open); sb.classList.toggle("inset-y-0", open); sb.classList.toggle("z-40", open); sb.classList.toggle("flex", open);
       toggle.setAttribute("aria-expanded", String(open));
     }
+    var copyBtn = e.target.closest("[data-ff-copy]");
+    if (copyBtn) {
+      var src = document.getElementById(copyBtn.getAttribute("data-ff-copy"));
+      var label = copyBtn.textContent;
+      var done = function () { copyBtn.textContent = "¡Copiado!"; setTimeout(function () { copyBtn.textContent = label; }, 2000); };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(src.value || src.textContent).then(done);
+      } else { src.select(); document.execCommand("copy"); done(); }
+    }
     var confirmBtn = e.target.closest("[data-ff-confirm]");
     if (confirmBtn && !window.confirm(confirmBtn.getAttribute("data-ff-confirm"))) { e.preventDefault(); }
   });

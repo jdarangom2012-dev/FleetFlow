@@ -51,6 +51,38 @@ export const INSPECTION_ITEMS = [
 type Row = { id: string; data: string; status: ServiceStatus; local_state: LocalService["local_state"] };
 const toLocal = (r: Row): LocalService => ({ id: r.id, data: JSON.parse(r.data), status: r.status, local_state: r.local_state });
 
+/** Día (AAAA-MM-DD) en hora de Colombia, sin depender de la zona del teléfono. */
+export function bogotaDay(d: Date | string): string {
+  return new Date(d).toLocaleDateString("en-CA", { timeZone: "America/Bogota", year: "numeric", month: "2-digit", day: "2-digit" });
+}
+
+export interface ServiceSection {
+  key: "hoy" | "proximos" | "pendientes" | "terminados";
+  title: string;
+  data: LocalService[];
+}
+
+/**
+ * Agenda del conductor: Hoy, Próximos (servicios agendados a días futuros), pendientes de días anteriores
+ * y terminados. Solo se devuelven las secciones con servicios.
+ */
+export function groupServices(items: LocalService[], now: Date = new Date()): ServiceSection[] {
+  const today = bogotaDay(now);
+  const done = (s: LocalService) => s.status === "FINALIZADO" || s.status === "CANCELADO";
+  const sections: ServiceSection[] = [
+    { key: "hoy", title: "Hoy", data: items.filter((s) => !done(s) && bogotaDay(s.data.scheduled_start) === today) },
+    { key: "proximos", title: "Próximos", data: items.filter((s) => !done(s) && bogotaDay(s.data.scheduled_start) > today) },
+    { key: "pendientes", title: "Pendientes de días anteriores", data: items.filter((s) => !done(s) && bogotaDay(s.data.scheduled_start) < today) },
+    { key: "terminados", title: "Terminados", data: items.filter(done) },
+  ];
+  return sections.filter((s) => s.data.length > 0);
+}
+
+/** Un servicio agendado para otro día no se inicia antes de tiempo (se ve, pero no se puede salir). */
+export function isForLaterDay(s: LocalService, now: Date = new Date()): boolean {
+  return bogotaDay(s.data.scheduled_start) > bogotaDay(now);
+}
+
 export function listServices(db: SqlDb): LocalService[] {
   // Primero lo que falta por hacer, en orden; después lo terminado, lo más reciente arriba.
   const rows = db.all<Row>("SELECT * FROM services WHERE removed = 0 ORDER BY scheduled_start").map(toLocal);

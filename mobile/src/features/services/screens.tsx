@@ -1,12 +1,15 @@
 import { useState, type ReactNode } from "react";
-import { FlatList, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, SectionList, Text, View } from "react-native";
 
 import type { SqlDb } from "../../db/types";
 import { Button, Card, Field, HelpButton, Screen } from "../../ui/components";
 import { useTheme } from "../../ui/theme";
-import { advance, getService, INSPECTION_ITEMS, latestInspection, listServices, nextStep, recordInspection, STATUS_LABEL, StepError, type LocalService } from "./repository";
+import { advance, getService, groupServices, INSPECTION_ITEMS, isForLaterDay, latestInspection, listServices, nextStep, recordInspection, STATUS_LABEL, StepError, type LocalService } from "./repository";
 
 const fmt = (iso: string) => new Date(iso).toLocaleString("es-CO", { timeZone: "America/Bogota", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+/** «lun., 15/12, 07:30»: con el día de la semana para los servicios agendados a futuro. */
+const fmtDay = (iso: string) => new Date(iso).toLocaleString("es-CO", { timeZone: "America/Bogota", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+const fmtLong = (iso: string) => new Date(iso).toLocaleString("es-CO", { timeZone: "America/Bogota", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false });
 
 const STEP_LABEL: Record<string, string> = { EN_CAMINO: "Iniciar servicio", RECOGIDO: "Registrar recogida", FINALIZADO: "Finalizar servicio" };
 const STEP_HELP: Record<string, string> = {
@@ -15,39 +18,48 @@ const STEP_HELP: Record<string, string> = {
   FINALIZADO: "Registra la llegada con el odómetro final. Debe ser mayor o igual al de salida.",
 };
 
-export function ServicesList({ db, onOpen }: { db: SqlDb; onOpen: (id: string) => void }) {
+export function ServicesList({ db, onOpen, now }: { db: SqlDb; onOpen: (id: string) => void; now?: Date }) {
   const { c } = useTheme();
-  const items = listServices(db);
+  const sections = groupServices(listServices(db), now);
   return (
     <Screen title="Mis servicios">
-      <FlatList
-        data={items}
+      <SectionList
+        sections={sections}
         keyExtractor={(s) => s.id}
-        ListEmptyComponent={<Text style={{ color: c["text-muted"] }}>No tienes servicios asignados. Cuando el despachador te asigne uno, aparecerá aquí (también sin señal, si ya se descargó).</Text>}
-        renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Servicio ${item.data.customer} ${fmt(item.data.scheduled_start)}`} onPress={() => onOpen(item.id)}>
-            <Card>
-              <Text style={{ color: c.text, fontWeight: "700", fontSize: 16 }}>
-                {fmt(item.data.scheduled_start)} · {item.data.customer}
-              </Text>
-              <Text style={{ color: c["text-muted"], marginTop: 2 }}>
-                {item.data.stops[0]?.address} → {item.data.stops[item.data.stops.length - 1]?.address}
-              </Text>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 6 }}>
-                <Text style={{ color: c.text }}>{item.data.vehicle?.plate ?? ""} · {item.data.passengers_count} pasajeros</Text>
-                <Text style={{ color: item.local_state === "conflict" ? c.error : item.local_state === "pending" ? c.info : c.primary, fontWeight: "700" }}>
-                  {item.local_state === "conflict" ? "⚠ Revisión" : item.local_state === "pending" ? `● ${STATUS_LABEL[item.status]} (pendiente)` : STATUS_LABEL[item.status]}
-                </Text>
-              </View>
-            </Card>
-          </Pressable>
+        stickySectionHeadersEnabled={false}
+        ListEmptyComponent={<Text style={{ color: c["text-muted"] }}>No tienes servicios asignados. Cuando el administrador te asigne uno, aparecerá aquí, también los agendados para otros días (y sin señal, si ya se descargó).</Text>}
+        renderSectionHeader={({ section }) => (
+          <Text accessibilityRole="header" style={{ color: c.text, fontWeight: "700", fontSize: 15, marginTop: 12, marginBottom: 4 }}>
+            {section.title} ({section.data.length})
+          </Text>
         )}
+        renderItem={({ item, section }) => {
+          const when = section.key === "hoy" ? fmt(item.data.scheduled_start) : fmtDay(item.data.scheduled_start);
+          return (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Servicio ${item.data.customer} ${when}`} onPress={() => onOpen(item.id)}>
+              <Card>
+                <Text style={{ color: c.text, fontWeight: "700", fontSize: 16 }}>
+                  {when} · {item.data.customer}
+                </Text>
+                <Text style={{ color: c["text-muted"], marginTop: 2 }}>
+                  {item.data.stops[0]?.address} → {item.data.stops[item.data.stops.length - 1]?.address}
+                </Text>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 6 }}>
+                  <Text style={{ color: c.text }}>{item.data.vehicle?.plate ?? ""} · {item.data.passengers_count} pasajeros</Text>
+                  <Text style={{ color: item.local_state === "conflict" ? c.error : item.local_state === "pending" ? c.info : c.primary, fontWeight: "700" }}>
+                    {item.local_state === "conflict" ? "⚠ Revisión" : item.local_state === "pending" ? `● ${STATUS_LABEL[item.status]} (pendiente)` : STATUS_LABEL[item.status]}
+                  </Text>
+                </View>
+              </Card>
+            </Pressable>
+          );
+        }}
       />
     </Screen>
   );
 }
 
-export function ServiceDetail({ db, id, newId, tracking, onBack, onInspect, onChanged }: { db: SqlDb; id: string; newId: () => string; tracking?: ReactNode; onBack: () => void; onInspect: () => void; onChanged: () => void }) {
+export function ServiceDetail({ db, id, newId, tracking, onBack, onInspect, onChanged, now }: { db: SqlDb; id: string; newId: () => string; tracking?: ReactNode; onBack: () => void; onInspect: () => void; onChanged: () => void; now?: Date }) {
   const { c } = useTheme();
   const [odometer, setOdometer] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +71,7 @@ export function ServiceDetail({ db, id, newId, tracking, onBack, onInspect, onCh
   const needsInspection = step === "EN_CAMINO" && !insp;
   const order = ["ASIGNADO", "EN_CAMINO", "RECOGIDO", "FINALIZADO"];
   const reached = order.indexOf(s.status);
+  const notYet = step === "EN_CAMINO" && isForLaterDay(s, now);
 
   const go = () => {
     setError(null);
@@ -103,7 +116,12 @@ export function ServiceDetail({ db, id, newId, tracking, onBack, onInspect, onCh
         </Card>
         {s.status === "EN_CAMINO" || s.status === "RECOGIDO" ? tracking : null}
         {error ? <Text accessibilityRole="alert" style={{ color: c.error, fontWeight: "600", marginBottom: 8 }}>Error: {error}</Text> : null}
-        {step && s.local_state !== "conflict" ? (
+        {notYet && s.local_state !== "conflict" ? (
+          <Card>
+            <Text testID="scheduled-later" style={{ color: c.info, fontWeight: "700" }}>📅 Agendado para el {fmtLong(s.data.scheduled_start)}</Text>
+            <Text style={{ color: c.text, marginTop: 4 }}>Ese día podrás hacer la inspección e iniciar el servicio. Si tienes correo registrado, te llegará un recordatorio 24 horas y 3 horas antes.</Text>
+          </Card>
+        ) : step && s.local_state !== "conflict" ? (
           needsInspection ? (
             <View style={{ flexDirection: "row", alignItems: "center" }}>
               <View style={{ flex: 1 }}>

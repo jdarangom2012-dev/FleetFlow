@@ -43,3 +43,4 @@ yarn-error.*
 # Proyectos nativos generados por prebuild (CNG)
 /android
 /ios
+/dist-aab

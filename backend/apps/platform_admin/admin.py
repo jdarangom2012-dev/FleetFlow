@@ -311,7 +311,7 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
                         obj=user,
                         changes={"usuario": user.username, "contraseña_temporal": bool(form.cleaned_data["password"])},
                     )
-                messages.success(request, f"Acceso de {user.email} guardado.")
+                messages.success(request, f"Acceso de {user} guardado.")
                 return redirect(back)
         elif request.method == "POST" and request.POST.get("action") == "status":
             reason = request.POST.get("reason", "").strip()[:300]
@@ -333,7 +333,7 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
                     reason=reason,
                 )
             messages.success(
-                request, f"{membership.user.email}: acceso {'reactivado' if m.status == MembershipStatus.ACTIVE else 'suspendido'}."
+                request, f"{membership.user}: acceso {'reactivado' if m.status == MembershipStatus.ACTIVE else 'suspendido'}."
             )
             return redirect(back)
         elif request.method == "POST" and request.POST.get("action") == "mfa_off":
@@ -342,8 +342,11 @@ class TenantAdmin(PlatformPermissionsMixin, admin.ModelAdmin):
                 messages.error(request, "Escribe el motivo.")
                 return redirect(request.path)
             passwords.remove_mfa(membership.user, actor=request.user, request=request, tenant_id=tenant.pk, reason=reason)
-            messages.success(request, f"{membership.user.email} ya no usa verificación en dos pasos.")
+            messages.success(request, f"{membership.user} ya no usa verificación en dos pasos.")
             return redirect(back)
+        elif request.method == "POST" and not membership.user.email:
+            messages.error(request, "Esta cuenta no tiene correo. Asígnale una contraseña temporal.")
+            return redirect(request.path)
         elif request.method == "POST":
             url = passwords.send_link(membership.user, request=request, actor=request.user, tenant_id=tenant.pk)
             messages.success(request, f"Enlace enviado a {membership.user.email}. Vence en una hora.")

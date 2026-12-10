@@ -25,7 +25,7 @@ class MeView(UserAPIView):
     @extend_schema(summary="Usuario autenticado")
     def get(self, request):
         u = request.user
-        return Response({"id": str(u.pk), "email": u.email, "full_name": u.full_name})
+        return Response({"id": str(u.pk), "email": u.email, "username": u.username, "full_name": u.full_name})
 
 
 class MyTenantsView(UserAPIView):
@@ -196,13 +196,14 @@ class SubscriptionChangeRequestView(TenantAPIView):
 
 
 class MembershipSerializer(serializers.ModelSerializer):
-    email = serializers.EmailField(source="user.email", read_only=True)
+    email = serializers.EmailField(source="user.email", read_only=True, allow_null=True)
+    username = serializers.CharField(source="user.username", read_only=True, allow_null=True)
     full_name = serializers.CharField(source="user.full_name", read_only=True)
     roles = serializers.SerializerMethodField()
 
     class Meta:
         model = Membership
-        fields = ["id", "email", "full_name", "status", "roles", "version"]
+        fields = ["id", "email", "username", "full_name", "status", "roles", "version"]
 
     def get_roles(self, obj):
         return sorted(r.role for r in obj.roles.all())

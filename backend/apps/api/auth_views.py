@@ -22,6 +22,8 @@ from apps.core.errors import BusinessError, problem_response
 
 MFA_SALT = "fleetflow.api.mfa"
 MFA_MAX_AGE = 300
+TEMP_SALT = "fleetflow.api.temp-password"
+TEMP_MAX_AGE = 900
 
 
 class PublicAuthView(APIView):
@@ -92,21 +94,70 @@ class LoginView(PublicAuthView):
             return _invalid(request)
         ratelimit.reset("api", email, ip)
         if user.must_change_password:
-            raise BusinessError(
-                status_code=403, code="password_change_required", title="Tu contraseña es temporal. Cámbiala primero en el panel web."
+            # La app pide la contraseña nueva ahí mismo (conductores sin correo, 2026-12-04); el panel web sigue sirviendo.
+            return problem_response(
+                request,
+                403,
+                "password_change_required",
+                # Las versiones anteriores de la app solo muestran este texto: debe decir dónde cambiarla.
+                f"Tu contraseña es temporal. Créala en el navegador del celular: {request.build_absolute_uri('/app/')} "
+                "y vuelve a ingresar aquí con la nueva.",
+                change_token=signing.dumps({"uid": str(user.pk), "ph": _password_fingerprint(user)}, salt=TEMP_SALT),
             )
-        has_device = TOTPDevice.objects.filter(user=user, confirmed=True).exists()
-        if has_device:
-            token = signing.dumps({"uid": str(user.pk)}, salt=MFA_SALT)
-            return Response({"mfa_required": True, "mfa_token": token})
-        if _needs_mfa(user):
-            raise BusinessError(
-                status_code=403,
-                code="mfa_setup_required",
-                title="Tu rol requiere verificación en dos pasos. Configúrala primero en el panel web.",
-            )
-        audit.record(category=Category.AUTH, action="Inicio de sesión (app)", request=request, actor=user, scope=Scope.TENANT)
-        return Response(_tokens(user))
+        return _finish_login(request, user)
+
+
+def _password_fingerprint(user) -> str:
+    """Liga el permiso de cambio a la contraseña temporal vigente: si cambia, el permiso deja de servir."""
+    import hashlib
+
+    return hashlib.sha256(user.password.encode()).hexdigest()[:16]
+
+
+def _finish_login(request, user):
+    has_device = TOTPDevice.objects.filter(user=user, confirmed=True).exists()
+    if has_device:
+        token = signing.dumps({"uid": str(user.pk)}, salt=MFA_SALT)
+        return Response({"mfa_required": True, "mfa_token": token})
+    if _needs_mfa(user):
+        # Sin lanzar excepción: si viene de cambiar la contraseña temporal, el cambio no debe revertirse.
+        return problem_response(
+            request, 403, "mfa_setup_required", "Tu rol requiere verificación en dos pasos. Configúrala primero en el panel web."
+        )
+    audit.record(category=Category.AUTH, action="Inicio de sesión (app)", request=request, actor=user, scope=Scope.TENANT)
+    return Response(_tokens(user))
+
+
+class TemporaryPasswordSerializer(serializers.Serializer):
+    change_token = serializers.CharField()
+    new_password = serializers.CharField(trim_whitespace=False, write_only=True)
+
+
+class TemporaryPasswordView(PublicAuthView):
+    """Primer ingreso con contraseña temporal: la persona crea la suya desde la app y queda dentro."""
+
+    throttle_classes = [LoginThrottle]
+
+    @extend_schema(request=TemporaryPasswordSerializer, summary="Cambiar la contraseña temporal en el primer ingreso")
+    def post(self, request):
+        from django.core.exceptions import ValidationError
+
+        from apps.accounts import passwords
+
+        ser = TemporaryPasswordSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        try:
+            data = signing.loads(ser.validated_data["change_token"], salt=TEMP_SALT, max_age=TEMP_MAX_AGE)
+        except signing.BadSignature:
+            return problem_response(request, 401, "change_token_invalid", "El permiso venció. Ingresa de nuevo con la contraseña temporal.")
+        user = User.objects.filter(pk=data.get("uid"), is_active=True, is_staff=False).first()
+        if user is None or not user.must_change_password or data.get("ph") != _password_fingerprint(user):
+            return problem_response(request, 401, "change_token_invalid", "El permiso venció. Ingresa de nuevo con la contraseña temporal.")
+        try:
+            passwords.change(user, ser.validated_data["new_password"], request=request)
+        except ValidationError as exc:
+            return problem_response(request, 400, "password_rejected", " ".join(exc.messages))
+        return _finish_login(request, user)
 
 
 class MfaVerifyView(PublicAuthView):

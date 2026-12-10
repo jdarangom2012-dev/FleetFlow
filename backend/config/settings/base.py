@@ -113,6 +113,8 @@ AUTH_PASSWORD_VALIDATORS = [
 # de MFA_REQUIRED_ROLES. Para el personal de NautilusTech es obligatoria siempre.
 COMPANY_MFA_REQUIRED = env.bool("COMPANY_MFA_REQUIRED", default=False)
 AUTHENTICATION_BACKENDS = ["apps.accounts.backends.UsernameOrEmailBackend"]
+# Enlace privado para descargar la app (APK del piloto o tienda). Va en el mensaje de WhatsApp con los datos de acceso.
+APP_DOWNLOAD_URL = env("FF_APP_DOWNLOAD_URL", default="")
 DEMO_PASSWORD = env("FF_DEMO_PASSWORD", default="")  # solo datos_demo en desarrollo
 LOGIN_URL = "panel:login"
 
@@ -239,6 +241,7 @@ CELERY_BEAT_SCHEDULE = {
     "ai-purge": {"task": "ai.purge", "schedule": crontab(hour=3, minute=30)},
     "tracking-daily": {"task": "tracking.daily", "schedule": crontab(hour=3, minute=0)},
     "billing-daily": {"task": "billing.run_daily", "schedule": crontab(hour=2, minute=15)},  # 2:15 a. m. en Colombia
+    "dispatch-reminders": {"task": "dispatch.send_reminders", "schedule": 300.0},  # correo 24 h y 3 h antes
     "core-check-backups": {"task": "core.check_backups", "schedule": crontab(hour=7, minute=0)},
 }
 # Carpeta de copias de seguridad que la tarea diaria revisa (solo lectura). Vacía = no se revisa (desarrollo).

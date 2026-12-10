@@ -17,7 +17,7 @@ ADB = r"D:\Android\Sdk\platform-tools\adb.exe"
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs" / "sprint-02" / "evidencias"
 CREDS = ROOT / "backend" / ".demo" / "credenciales.txt"
-PKG = "com.nautilustech.fleetflow"
+PKG = "nautilustech.fleetflow"
 
 
 def adb(*args, check=True):

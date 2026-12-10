@@ -16,8 +16,10 @@
     </ol>
     <dl class="grid grid-cols-2 gap-2 text-sm">
       <div><dt class="text-muted">Pasajeros</dt><dd class="font-semibold">{{ s.passengers_count }}</dd></div>
-      <div><dt class="text-muted">Tarifa</dt><dd class="font-semibold">{{ s.fare_cop|cop }}</dd></div>
-      <div><dt class="text-muted">Fin estimado</dt><dd class="font-semibold">{{ s.scheduled_end|date:"d/m H:i" }}</dd></div>
+      {% if can_billing %}<div><dt class="text-muted">Tarifa</dt><dd class="font-semibold">{{ s.fare_cop|cop }}</dd></div>
+      <div><dt class="text-muted">Facturado</dt><dd class="font-semibold">{% if s.invoiced %}Sí{% if s.invoiced_at %} · {{ s.invoiced_at|date:"d/m/Y" }}{% endif %}{% else %}No{% endif %}</dd></div>{% endif %}
+      <div><dt class="text-muted">Fin estimado</dt><dd class="font-semibold">{{ s.scheduled_end|date:"d/m/Y H:i" }}</dd></div>
+      <div><dt class="text-muted">Recordatorios por correo</dt><dd class="font-semibold">24 h: {% if s.reminder_24h_sent_at %}enviado{% else %}pendiente{% endif %} · 3 h: {% if s.reminder_3h_sent_at %}enviado{% else %}pendiente{% endif %}</dd></div>
       <div><dt class="text-muted">Referencia</dt><dd class="font-semibold">{{ s.reference|default:"—" }}</dd></div>
       {% if trip %}<div><dt class="text-muted">Odómetro</dt><dd class="font-semibold">{{ trip.odometer_start|km }} → {% if trip.odometer_end %}{{ trip.odometer_end|km }}{% else %}en curso{% endif %}</dd></div>{% endif %}
       {% if s.cancel_reason %}<div><dt class="text-muted">Motivo de cancelación</dt><dd class="font-semibold">{{ s.cancel_reason }}</dd></div>{% endif %}
@@ -28,6 +30,15 @@
     </ol>
   </section>
   <div class="space-y-4">
+    {% if can_billing %}
+    <section class="ff-card" aria-labelledby="facturacion">
+      <h2 id="facturacion" class="mb-2 flex items-center gap-2 font-semibold">Facturación <button type="button" class="ff-help" aria-label="Ayuda: Facturación" data-ff-tip="Solo el Administrador y el Dueño ven y cambian la tarifa y si el servicio ya se facturó. El conductor y los demás roles no la ven.">?</button></h2>
+      <form method="post" novalidate>{% csrf_token %}<input type="hidden" name="action" value="billing">
+        {% for field in billing_form %}{% include "panel/partials/field.html" %}{% endfor %}
+        <button class="ff-btn-primary w-full">Guardar facturación</button>
+      </form>
+    </section>
+    {% endif %}
     <section class="ff-card">
       <h2 class="mb-2 flex items-center gap-2 font-semibold">Asignación <button type="button" class="ff-help" aria-label="Ayuda: Asignación" data-ff-tip="Solo conductores y vehículos activos. No se puede asignar a quien ya tiene otro servicio en ese horario. Reasignar avisa al conductor anterior en su app.">?</button></h2>
       {% if assignment %}<p><strong>{{ assignment.driver.full_name }}</strong> · {{ assignment.vehicle.plate }}</p>{% else %}<p class="text-muted">Sin asignar.</p>{% endif %}

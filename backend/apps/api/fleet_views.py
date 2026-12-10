@@ -1,10 +1,12 @@
 """API de flota, servicios e inspecciones (Sprint 03)."""
 
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
+from apps.accounts.permissions import can
 from apps.core.errors import BusinessError
 from apps.dispatch import services as dispatch
 from apps.dispatch.models import Service, ServiceStatus
@@ -157,13 +159,23 @@ class ServiceSerializer(serializers.ModelSerializer):
             "scheduled_end",
             "passengers_count",
             "fare_cop",
+            "invoiced",
             "notes",
             "status",
             "cancel_reason",
             "version",
             "stops",
         ]
-        read_only_fields = ["id", "status", "cancel_reason", "version"]
+        read_only_fields = ["id", "status", "cancel_reason", "version", "invoiced"]
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        if not (request and can(getattr(request, "roles", set()), "services.billing")):
+            # Tarifa y facturado: solo Dueño y Administrador (Juan, 10-dic-2026).
+            data.pop("fare_cop", None)
+            data.pop("invoiced", None)
+        return data
 
     def validate(self, data):
         if data["scheduled_end"] <= data["scheduled_start"]:
@@ -172,10 +184,18 @@ class ServiceSerializer(serializers.ModelSerializer):
 
 
 class ServiceListView(TenantAPIView):
-    action_perms = {"GET": "services.view", "POST": "services.manage"}
+    action_perms = {"GET": "services.view", "POST": "services.schedule"}
 
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("from", OpenApiTypes.DATE, description="Desde esta fecha (hora de Colombia), incluida."),
+            OpenApiParameter("to", OpenApiTypes.DATE, description="Hasta esta fecha (hora de Colombia), incluida."),
+        ]
+    )
     def get(self, request):
-        return Response(ServiceSerializer(Service.objects.select_related("customer").order_by("scheduled_start")[:500], many=True).data)
+        qs = Service.objects.select_related("customer").order_by("scheduled_start")
+        qs = dispatch.filter_by_dates(qs, request.query_params.get("from"), request.query_params.get("to"))
+        return Response(ServiceSerializer(qs[:500], many=True, context={"request": request}).data)
 
     @extend_schema(request=ServiceSerializer, responses=ServiceSerializer)
     def post(self, request):
@@ -184,7 +204,7 @@ class ServiceListView(TenantAPIView):
         data = dict(ser.validated_data)
         stops = data.pop("stops")
         s = dispatch.create_service(tenant_id=request.tenant_id, actor=request.user, stops=stops, request=request, **data)
-        return Response(ServiceSerializer(s).data, status=status.HTTP_201_CREATED)
+        return Response(ServiceSerializer(s, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
 
 class AssignSerializer(serializers.Serializer):
@@ -208,7 +228,25 @@ class ServiceAssignView(TenantAPIView):
             request=request,
         )
         service.refresh_from_db()
-        return Response(ServiceSerializer(service).data)
+        return Response(ServiceSerializer(service, context={"request": request}).data)
+
+
+class BillingSerializer(serializers.Serializer):
+    fare_cop = serializers.IntegerField(min_value=0, max_value=999_999_999)
+    invoiced = serializers.BooleanField()
+
+
+class ServiceBillingView(TenantAPIView):
+    action_perms = {"PATCH": "services.billing"}
+
+    @extend_schema(request=BillingSerializer, responses=ServiceSerializer, summary="Tarifa y facturado sí/no (solo Dueño y Administrador)")
+    def patch(self, request, pk):
+        ser = BillingSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        service = dispatch.set_billing(
+            _get(Service, pk), actor=request.user, actor_roles=request.roles, request=request, **ser.validated_data
+        )
+        return Response(ServiceSerializer(service, context={"request": request}).data)
 
 
 class TransitionSerializer(serializers.Serializer):
@@ -243,7 +281,7 @@ class ServiceTransitionView(TenantAPIView):
             source="api",
             request=request,
         )
-        return Response(ServiceSerializer(service).data)
+        return Response(ServiceSerializer(service, context={"request": request}).data)
 
 
 class ResolveSerializer(serializers.Serializer):

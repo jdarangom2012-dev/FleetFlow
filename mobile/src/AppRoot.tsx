@@ -10,7 +10,7 @@ import { ApiError, type Entitlements } from "./api/types";
 import type { StoredUser } from "./auth/session";
 import { openEncryptedDb } from "./db/expoDb";
 import type { SqlDb } from "./db/types";
-import { LoginScreen, MfaScreen, TenantSelect } from "./features/auth/screens";
+import { LoginScreen, MfaScreen, NewPasswordScreen, TenantSelect } from "./features/auth/screens";
 import { captureReceipt } from "./features/expenses/receipts";
 import { receiptsNeedingAttention } from "./features/expenses/repository";
 import { ExpenseForm, ExpensesScreen } from "./features/expenses/screens";
@@ -37,7 +37,7 @@ import { screenKey } from "./ui/screenKey";
 import { useTheme } from "./ui/theme";
 
 type Tenant = { tenant_id: string; name: string; roles: string[]; entitlements: Entitlements | null };
-type Stage = "boot" | "login" | "mfa" | "tenant" | "main";
+type Stage = "boot" | "login" | "new-password" | "mfa" | "tenant" | "main";
 
 type Tab = "home" | "services" | "service" | "inspection" | "expenses" | "new-expense" | "incidents" | "sync" | "more" | "new-incident" | "documents" | "scan" | "voice";
 
@@ -47,6 +47,7 @@ export function AppRoot() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [changeToken, setChangeToken] = useState<string | null>(null);
   const [user, setUser] = useState<StoredUser | null>(null);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [tenantName, setTenantName] = useState("");
@@ -177,7 +178,34 @@ export function AppRoot() {
         setStage("mfa");
       } else await afterTokens(r as { access: string; refresh: string });
     } catch (e) {
+      if (e instanceof ApiError && e.code === "password_change_required" && typeof e.body.change_token === "string") {
+        setChangeToken(e.body.change_token);
+        setStage("new-password");
+        return;
+      }
       setError(e instanceof ApiError ? (e.status === 0 ? "Sin conexión. El primer ingreso necesita internet." : e.message) : "No se pudo ingresar.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Primer ingreso: cambia la contraseña temporal por la propia y sigue al inicio (o a la verificación en dos pasos). */
+  const setOwnPassword = async (password: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await http.request<{ access?: string; refresh?: string; mfa_required?: boolean; mfa_token?: string }>("POST", "/auth/password/temporary", { change_token: changeToken, new_password: password }, { auth: false });
+      setChangeToken(null);
+      if (r.mfa_required && r.mfa_token) {
+        setMfaToken(r.mfa_token);
+        setStage("mfa");
+      } else await afterTokens(r as { access: string; refresh: string });
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "change_token_invalid") {
+        setChangeToken(null);
+        setStage("login");
+      }
+      setError(e instanceof ApiError ? (e.status === 0 ? "Sin conexión. Inténtalo cuando tengas internet." : e.message) : "No se pudo guardar.");
     } finally {
       setBusy(false);
     }
@@ -208,6 +236,19 @@ export function AppRoot() {
   const { c } = theme;
   if (stage === "boot") return <View style={{ flex: 1, backgroundColor: c.bg }} />;
   if (stage === "login") return <LoginScreen onSubmit={login} error={error} busy={busy} />;
+  if (stage === "new-password")
+    return (
+      <NewPasswordScreen
+        onSubmit={setOwnPassword}
+        onCancel={() => {
+          setChangeToken(null);
+          setError(null);
+          setStage("login");
+        }}
+        error={error}
+        busy={busy}
+      />
+    );
   if (stage === "mfa") return <MfaScreen onSubmit={verifyMfa} error={error} />;
   if (stage === "tenant") return <TenantSelect tenants={tenants} onSelect={(id) => enterTenant(user!, id, tenants.find((t) => t.tenant_id === id)?.name ?? "")} />;
   if (!db || !engine || !status) return <View style={{ flex: 1, backgroundColor: c.bg }} />;

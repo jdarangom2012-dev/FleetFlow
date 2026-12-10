@@ -1,38 +1,60 @@
 {% extends "panel/base.html" %}
+{% load ff %}
 {% block title %}Servicios{% endblock %}
 {% block content %}
 <h1 class="mb-1 text-2xl font-semibold">Servicios</h1>
-<p class="mb-4 text-muted">Programa servicios y asígnales conductor y vehículo. El sistema impide asignar el mismo conductor o vehículo en horarios cruzados.</p>
+<p class="mb-4 text-muted">Agenda servicios para hoy o cualquier fecha futura y asígnales conductor y vehículo. El conductor y quien agendó reciben un recordatorio por correo 24 horas y 3 horas antes. El sistema impide asignar el mismo conductor o vehículo en horarios cruzados.</p>
 <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
   <section class="ff-card lg:col-span-2" aria-labelledby="lista">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h2 id="lista" class="font-semibold">Agenda</h2>
-      <form method="get" class="flex items-center gap-2"><label for="f-estado" class="text-sm text-muted">Estado</label>
-        <select id="f-estado" name="estado" class="ff-input !min-h-9 !w-auto !py-1" onchange="this.form.submit()">
-          <option value="">Todos</option>{% for val, label in statuses %}<option value="{{ val }}" {% if status == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select><noscript><button class="ff-btn-secondary">Filtrar</button></noscript></form>
+      <h2 id="lista" class="flex items-center gap-2 font-semibold">Agenda <button type="button" class="ff-help" aria-label="Ayuda: Agenda" data-ff-tip="Próximos: de hoy en adelante, del más cercano al más lejano. Anteriores: antes de hoy, del más reciente al más antiguo. Puedes agendar para cualquier fecha futura.">?</button></h2>
+      <nav class="flex gap-2" aria-label="Ver agenda">
+        <a href="?ver=proximos" class="{% if view == 'proximos' %}ff-btn-primary{% else %}ff-btn-secondary{% endif %}" {% if view == 'proximos' %}aria-current="page"{% endif %}>Próximos</a>
+        <a href="?ver=anteriores" class="{% if view == 'anteriores' %}ff-btn-primary{% else %}ff-btn-secondary{% endif %}" {% if view == 'anteriores' %}aria-current="page"{% endif %}>Anteriores</a>
+      </nav>
     </div>
+    <form method="get" class="mb-3 flex flex-wrap items-end gap-2" aria-label="Filtrar agenda"><input type="hidden" name="ver" value="{{ view }}">
+      <div><label for="f-desde" class="block text-sm text-muted">Desde</label><input id="f-desde" type="date" name="desde" value="{{ desde }}" class="ff-input !min-h-9 !w-auto !py-1"></div>
+      <div><label for="f-hasta" class="block text-sm text-muted">Hasta</label><input id="f-hasta" type="date" name="hasta" value="{{ hasta }}" class="ff-input !min-h-9 !w-auto !py-1"></div>
+      <div><label for="f-estado" class="block text-sm text-muted">Estado</label>
+        <select id="f-estado" name="estado" class="ff-input !min-h-9 !w-auto !py-1">
+          <option value="">Todos</option>{% for val, label in statuses %}<option value="{{ val }}" {% if status == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></div>
+      {% if can_billing %}<div><label for="f-facturado" class="block text-sm text-muted">Facturado</label>
+        <select id="f-facturado" name="facturado" class="ff-input !min-h-9 !w-auto !py-1">
+          <option value="">Todos</option><option value="si" {% if facturado == 'si' %}selected{% endif %}>Sí</option><option value="no" {% if facturado == 'no' %}selected{% endif %}>No</option>
+        </select></div>{% endif %}
+      <button class="ff-btn-secondary">Filtrar</button>
+    </form>
     {% if services %}
+    {% regroup services by local_day as days %}
+    {% for day in days %}
+    <h3 class="mt-4 border-b border-divider pb-1 font-semibold">{% if day.grouper == today %}Hoy · {% elif day.grouper == tomorrow %}Mañana · {% endif %}{{ day.grouper|date:"l j \d\e F \d\e Y"|capfirst }}</h3>
     <ul class="divide-y divide-divider">
-    {% for s in services %}
+    {% for s in day.list %}
       <li class="flex flex-wrap items-center justify-between gap-2 py-3">
         <div>
-          <a class="font-semibold text-primary underline" href="{% url 'panel:service-detail' s.id %}">{{ s.scheduled_start|date:"d/m H:i" }} · {{ s.customer.name }}</a>
+          <a class="font-semibold text-primary underline" href="{% url 'panel:service-detail' s.id %}">{{ s.scheduled_start|date:"H:i" }} · {{ s.customer.name }}</a>
           <p class="text-sm text-muted">{{ s.reference|default:"Sin referencia" }} · {{ s.passengers_count }} pasajeros
-          {% for a in s.assignments.all %}{% if a.status == "VIGENTE" %} · {{ a.driver.full_name }} · {{ a.vehicle.plate }}{% endif %}{% endfor %}</p>
+          {% for a in s.assignments.all %}{% if a.status == "VIGENTE" %} · {{ a.driver.full_name }} · {{ a.vehicle.plate }}{% endif %}{% endfor %}
+          {% if can_billing %} · {{ s.fare_cop|cop }}{% endif %}</p>
         </div>
-        {% include "panel/partials/service_status.html" with status=s.status label=s.get_status_display %}
+        <div class="flex flex-wrap items-center gap-2">
+          {% if can_billing and s.status != "CANCELADO" %}{% if s.invoiced %}<span class="ff-badge bg-success-tint text-success">✓ Facturado</span>{% else %}<span class="ff-badge bg-surface-2 text-text">Sin facturar</span>{% endif %}{% endif %}
+          {% include "panel/partials/service_status.html" with status=s.status label=s.get_status_display %}
+        </div>
       </li>
     {% endfor %}
     </ul>
-    {% else %}<p class="text-muted">No hay servicios {% if status %}en ese estado{% endif %}.</p>{% endif %}
+    {% endfor %}
+    {% else %}<p class="text-muted">{% if view == 'proximos' %}No hay servicios agendados de hoy en adelante{% else %}No hay servicios anteriores{% endif %}{% if status or desde or hasta or facturado %} con esos filtros{% endif %}.</p>{% endif %}
   </section>
   {% if can_manage %}
   <section class="ff-card" aria-labelledby="nuevo">
-    <h2 id="nuevo" class="mb-3 font-semibold">Nuevo servicio</h2>
+    <h2 id="nuevo" class="mb-3 font-semibold">Agendar servicio</h2>
     {% if no_customers %}<p class="text-muted">Primero registra un <a class="text-primary underline" href="{% url 'panel:customers' %}">cliente</a>.</p>
     {% else %}
-    <form method="post" novalidate>{% csrf_token %}{% for field in form %}{% include "panel/partials/field.html" %}{% endfor %}<button class="ff-btn-primary w-full">Programar servicio</button></form>
+    <form method="post" novalidate>{% csrf_token %}{% for field in form %}{% include "panel/partials/field.html" %}{% endfor %}<button class="ff-btn-primary w-full">Agendar servicio</button></form>
     {% endif %}
   </section>
   {% endif %}

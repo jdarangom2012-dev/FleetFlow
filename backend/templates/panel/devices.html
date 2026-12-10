@@ -15,7 +15,7 @@
     <tbody>
     {% for d in devices %}
       <tr class="border-b border-divider">
-        <td class="py-2 pr-3">{{ d.user.email }}</td>
+        <td class="py-2 pr-3">{{ d.user.login_name }}</td>
         <td class="py-2 pr-3">{{ d.get_platform_display }} · {{ d.model_name|default:"—" }} · v{{ d.app_version|default:"?" }}</td>
         <td class="py-2 pr-3">{{ d.last_sync_at|date:"d/m/Y H:i"|default:"Nunca" }}</td>
         <td class="py-2 pr-3">{{ d.reported_pending }}{% if d.reported_at %} <span class="text-muted">(a las {{ d.reported_at|date:"H:i" }})</span>{% endif %}</td>

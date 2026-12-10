@@ -57,7 +57,8 @@ Leyenda: ✅ permitido · 🟡 permitido con alcance limitado (ver nota) · ❌ 
 | Vehículos: editar datos / inactivar / eliminar (libera licencia) | CORE | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Clientes, Centros de costo, Tarifas: CRUD | CORE | ✅ | ✅ | 🟡 ver | 🟡 ver | ❌ | ✅ ver | 🟡¹ |
 | Conductores: CRUD | CORE | ✅ | ✅ | 🟡 ver | 🟡 ver | 🟡⁴ | ✅ ver | 🟡¹ |
-| Servicios: crear / editar / programar | CORE | ✅ | ✅ | ✅ | ❌ | ❌ | ✅ ver | ❌ |
+| Servicios: crear / agendar (también a fecha futura) | CORE | ✅ | ✅ | ❌ ver⁹ | ❌ | ❌ | ✅ ver | ❌ |
+| Servicios: ver y cambiar tarifa y «facturado sí/no» | CORE | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Servicios: asignar conductor/vehículo | CORE | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Servicios: transiciones de ejecución | CORE | ✅ | ✅ | 🟡⁶ | ❌ | 🟡⁵ | ❌ | ❌ |
 | Servicios: cancelar (con motivo) | CORE | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ |
@@ -104,6 +105,7 @@ Notas:
 5. Solo recursos asignados al conductor (servicio con `Assignment` vigente, vehículo de esa asignación, sus propios gastos).
 6. Solo para corregir en nombre del conductor, con motivo y auditado.
 7. Solo si el usuario también tiene ficha de conductor o registra un gasto administrativo; nunca aprueba lo propio.
+9. **Juan, 2026-12-10**: solo el Administrador (y el Dueño) agenda servicios y ve la tarifa y si están facturados. El Despachador ve la agenda, asigna, reasigna y cancela, sin valores. El conductor nunca recibe la tarifa en la app. Los reportes financieros conservan su propia regla (fila «Dashboard financiero»).
 8. **Segregación de funciones**: con "doble control" activo, quien registró o aprobó todos los gastos de una liquidación no puede cerrarla solo; en empresas de una persona se permite con advertencia auditada.
 
 ᴸ Sujeto a licencia disponible, validado en backend de forma transaccional; sin cupo → `license_limit_reached`. Solo en línea (no por sincronización).

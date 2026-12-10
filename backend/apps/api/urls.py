@@ -9,6 +9,7 @@ urlpatterns = [
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     # Autenticación (no existe /auth/register ni /signup: el alta es solo por invitación)
     path("auth/login", auth_views.LoginView.as_view(), name="login"),
+    path("auth/password/temporary", auth_views.TemporaryPasswordView.as_view(), name="password-temporary"),
     path("auth/mfa/verify", auth_views.MfaVerifyView.as_view(), name="mfa-verify"),
     path("auth/refresh", auth_views.RefreshView.as_view(), name="refresh"),
     path("auth/logout", auth_views.LogoutView.as_view(), name="logout"),
@@ -43,6 +44,7 @@ urlpatterns = [
     path("drivers", fleet_views.DriverListView.as_view(), name="drivers"),
     path("customers", fleet_views.CustomerListView.as_view(), name="customers"),
     path("services", fleet_views.ServiceListView.as_view(), name="services"),
+    path("services/<uuid:pk>/billing", fleet_views.ServiceBillingView.as_view(), name="service-billing"),
     path("services/<uuid:pk>/assign", fleet_views.ServiceAssignView.as_view(), name="service-assign"),
     path("services/<uuid:pk>/transition", fleet_views.ServiceTransitionView.as_view(), name="service-transition"),
     path("inspections/<uuid:pk>/resolve", fleet_views.InspectionResolveView.as_view(), name="inspection-resolve"),

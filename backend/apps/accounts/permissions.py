@@ -45,7 +45,10 @@ MATRIX: dict[str, set[str]] = {
     "customers.manage": {R.OWNER, R.ADMIN},
     # Servicios
     "services.view": {R.OWNER, R.ADMIN, R.DISPATCHER, R.AUDITOR},
-    "services.manage": {R.OWNER, R.ADMIN, R.DISPATCHER},  # crear, programar, asignar, cancelar
+    "services.manage": {R.OWNER, R.ADMIN, R.DISPATCHER},  # asignar, reasignar, cancelar
+    # Juan, 10-dic-2026: solo el Administrador (y el Dueño) agenda servicios y maneja tarifa y facturado.
+    "services.schedule": {R.OWNER, R.ADMIN},  # crear y programar, también a fecha futura
+    "services.billing": {R.OWNER, R.ADMIN},  # ver y cambiar tarifa y «facturado sí/no»
     "trip.correct_odometer": {R.OWNER, R.ADMIN},
     # Inspecciones
     "inspection.record": {R.DRIVER},

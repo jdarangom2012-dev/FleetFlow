@@ -2,7 +2,7 @@ import type { PushEvent, PushResult, SyncApi } from "../../api/types";
 import { openNodeDb } from "../../db/nodeDb";
 import { SyncEngine } from "../../sync/engine";
 import { countByStatus, pendingCount } from "../../sync/outbox";
-import { advance, getService, INSPECTION_ITEMS, listServices, recordInspection, StepError, upsertServiceFromServer } from "./repository";
+import { advance, bogotaDay, getService, groupServices, INSPECTION_ITEMS, isForLaterDay, listServices, recordInspection, StepError, upsertServiceFromServer } from "./repository";
 
 let n = 0;
 const ids = { newId: () => `00000000-0000-4000-9000-${String(++n).padStart(12, "0")}` };
@@ -84,4 +84,34 @@ test("reasignado mientras estaba sin señal: conflicto visible y el servicio sal
   expect(st.review).toBe(1);
   expect(countByStatus(db).conflict).toBe(1);
   expect(listServices(db)).toHaveLength(0); // ya no es suyo
+});
+
+describe("agenda del conductor: servicios agendados a días futuros (10-dic-2026)", () => {
+  // 10 de diciembre, 8:00 p. m. en Colombia (01:00 UTC del 11).
+  const now = new Date("2026-12-11T01:00:00Z");
+
+  test("separa Hoy, Próximos, pendientes de días anteriores y terminados, en hora de Colombia", () => {
+    const db = openNodeDb();
+    upsertServiceFromServer(db, service({ id: "hoy", scheduled_start: "2026-12-11T03:30:00Z" })); // 10-dic 10:30 p. m. Colombia
+    upsertServiceFromServer(db, service({ id: "dia15", scheduled_start: "2026-12-15T12:00:00Z" }));
+    upsertServiceFromServer(db, service({ id: "dia12", scheduled_start: "2026-12-12T12:00:00Z" }));
+    upsertServiceFromServer(db, service({ id: "ayer", scheduled_start: "2026-12-09T12:00:00Z" }));
+    upsertServiceFromServer(db, service({ id: "fin", scheduled_start: "2026-12-08T12:00:00Z", status: "FINALIZADO" }));
+    const sections = groupServices(listServices(db), now);
+    expect(sections.map((s) => [s.key, s.data.map((x) => x.id)])).toEqual([
+      ["hoy", ["hoy"]],
+      ["proximos", ["dia12", "dia15"]],
+      ["pendientes", ["ayer"]],
+      ["terminados", ["fin"]],
+    ]);
+  });
+
+  test("un servicio de otro día no se inicia antes de tiempo; el mismo día sí", () => {
+    const db = openNodeDb();
+    upsertServiceFromServer(db, service({ id: "dia15", scheduled_start: "2026-12-15T12:00:00Z" }));
+    const s = getService(db, "dia15")!;
+    expect(isForLaterDay(s, now)).toBe(true);
+    expect(isForLaterDay(s, new Date("2026-12-15T11:00:00Z"))).toBe(false);
+    expect(bogotaDay("2026-12-11T03:30:00Z")).toBe("2026-12-10");
+  });
 });

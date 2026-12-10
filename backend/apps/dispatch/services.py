@@ -302,3 +302,67 @@ def correct_odometer(trip: Trip, *, odometer_start: int, odometer_end: int | Non
         reason=reason,
     )
     return trip
+
+
+@transaction.atomic
+def set_billing(service: Service, *, fare_cop: int, invoiced: bool, actor, actor_roles: set[str], request=None) -> Service:
+    """Tarifa y «facturado sí/no». Solo Dueño y Administrador (Juan, 10-dic-2026). No viaja al teléfono del conductor."""
+    from apps.accounts.permissions import can
+
+    if not can(actor_roles, "services.billing"):
+        raise BusinessError(status_code=403, code="permission_denied", title="Solo el Administrador o el Dueño manejan la facturación.")
+    if fare_cop is None or fare_cop < 0 or fare_cop > 999_999_999:
+        raise BusinessError(status_code=422, code="invalid_amount", title="La tarifa debe ser un número entero de pesos, cero o mayor.")
+    service = Service.objects.select_for_update().get(pk=service.pk)
+    if service.status == S.CANCELLED and invoiced and not service.invoiced:
+        raise BusinessError(status_code=422, code="cancelled_service", title="Un servicio cancelado no se marca como facturado.")
+    changes = {}
+    if service.fare_cop != fare_cop:
+        changes["tarifa"] = [service.fare_cop, fare_cop]
+        service.fare_cop = fare_cop
+    if service.invoiced != invoiced:
+        changes["facturado"] = ["sí" if service.invoiced else "no", "sí" if invoiced else "no"]
+        service.invoiced = invoiced
+        service.invoiced_at = timezone.now() if invoiced else None
+    if not changes:
+        return service
+    service.save(update_fields=["fare_cop", "invoiced", "invoiced_at", "updated_at", "version"])
+    audit.record(
+        category=Category.DATA,
+        action="Servicio: facturación actualizada",
+        request=request,
+        actor=actor,
+        tenant_id=service.tenant_id,
+        scope=Scope.TENANT,
+        obj=service,
+        changes=changes,
+    )
+    return service
+
+
+def parse_local_date(value):
+    """«AAAA-MM-DD» → fecha; vacío o inválido → None (el filtro se ignora)."""
+    from datetime import date
+
+    try:
+        return date.fromisoformat(value) if value else None
+    except (TypeError, ValueError):
+        return None
+
+
+def local_day_start(d):
+    from datetime import time
+
+    return timezone.make_aware(datetime.combine(d, time.min), timezone.get_default_timezone())
+
+
+def filter_by_dates(qs, date_from, date_to):
+    """Filtra por día de inicio en hora de Colombia (ambas fechas incluidas)."""
+    from datetime import timedelta
+
+    f, t = parse_local_date(date_from), parse_local_date(date_to)
+    if f:
+        qs = qs.filter(scheduled_start__gte=local_day_start(f))
+    if t:
+        qs = qs.filter(scheduled_start__lt=local_day_start(t + timedelta(days=1)))
+    return qs

@@ -1,0 +1,18 @@
+{% extends "panel/base.html" %}
+{% load static %}
+{% block shell %}
+<main id="contenido" class="mx-auto w-full max-w-3xl p-4 md:p-8">
+  <div class="mb-6 flex items-center justify-between gap-4">
+    <img src="{% static 'brand/fleetflow-horizontal-claro.svg' %}" alt="FleetFlow AI" class="h-9 dark:hidden">
+    <img src="{% static 'brand/fleetflow-horizontal-oscuro.svg' %}" alt="FleetFlow AI" class="hidden h-9 dark:block">
+    <nav class="flex gap-4 text-sm" aria-label="Páginas legales">
+      <a class="underline" href="{% url 'legal-privacy' %}">Privacidad</a>
+      <a class="underline" href="{% url 'legal-account-deletion' %}">Eliminar cuenta</a>
+    </nav>
+  </div>
+  <article class="ff-card shadow-sm space-y-4 leading-relaxed [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:mt-6 [&_h2]:text-lg [&_h2]:font-semibold [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_td]:border [&_td]:border-divider [&_td]:p-2 [&_th]:border [&_th]:border-divider [&_th]:p-2 [&_th]:text-left [&_a]:underline">
+    {% block legal %}{% endblock %}
+  </article>
+  <p class="mt-4 text-center text-sm text-muted">FleetFlow AI · NautilusTech · <a class="underline" href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
+</main>
+{% endblock %}

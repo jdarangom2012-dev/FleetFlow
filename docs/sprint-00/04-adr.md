@@ -291,3 +291,24 @@ Formato: contexto, decisión, alternativas, consecuencias, estado, responsable. 
   - **App Android**: `FF_PRODUCCION=1` exige HTTPS público, prohíbe tráfico sin cifrar y exige la llave propia por variables de entorno. La llave vive fuera del repositorio.
   - **Motores de IA fuera de la imagen del piloto** (`WITH_AI=1` los incluye).
 - **Consecuencias**: un solo servidor es un punto único de falla, aceptable para un piloto sin cobro con copias diarias. Antes de clientes pagos: copia fuera del servidor, servidor de teselas y revisar el tamaño de la máquina con la prueba de carga.
+
+## ADR-030 La empresa crea personas sin correo (piloto)
+- **Fecha**: 2026-12-04 · **Estado**: Aceptado. Pedido por Juan: los conductores muchas veces no tienen correo y en el piloto el correo no sale (modo consola).
+- **Decisiones**:
+  - **El correo de la cuenta pasa a ser opcional** (`accounts.User.email` admite nulo, sigue siendo único). La base exige usuario o correo (`accounts_user_email_or_username`) y prohíbe el correo vacío.
+  - **"Crear persona" es la vía principal** en Usuarios del panel; la invitación por correo queda como opción secundaria. La empresa solo crea Despachador, Financiero, Conductor y Auditor: Dueños y Administradores siguen siendo exclusivos de NautilusTech. Usuario y correo son únicos en toda la plataforma. Si es conductor, se crea (o se vincula) su ficha de Conductores.
+  - **Contraseña temporal generada por el sistema, corta y distinta para cada persona** (palabra + 4 números, por ejemplo `Ruta4827`; Juan pidió que fuera fácil de escribir en el celular y descartamos una fija igual para todos). No pasa por las reglas de contraseñas propias; su riesgo (~16 bits) lo acotan el cambio obligatorio al primer ingreso y el bloqueo tras 5 intentos fallidos. Se muestra una sola vez con `Cache-Control: no-store`, con mensaje listo para WhatsApp (`wa.me`, sin API ni costo) y botón de copiar. Obliga a cambiarla al entrar.
+  - **Cambio de la temporal dentro de la app**: el inicio de sesión responde `password_change_required` con un permiso firmado de 15 minutos ligado a la contraseña vigente; `POST /api/v1/auth/password/temporary` guarda la nueva y entrega la sesión (o pide MFA). Ya no hay que pasar por el panel web.
+  - **Nueva contraseña temporal desde el panel**, sin correo, solo para personas que pertenecen únicamente a esa empresa y no son Dueño ni Administrador (así ninguna empresa afecta el acceso a otra). Cierra las sesiones del panel y del celular. Todo queda en la auditoría de la empresa.
+  - `FF_APP_DOWNLOAD_URL`: enlace privado de descarga de la app que se incluye en el mensaje.
+- **Consecuencias**: quien no tiene correo no puede recuperar la contraseña por su cuenta; se la restablece el administrador. Se guarda solo lo mínimo del conductor (últimos 4 dígitos del documento), por eso la unicidad es por usuario, no por documento.
+
+## ADR-031 Agenda de servicios, facturado y recordatorios por correo (piloto)
+- **Fecha**: 2026-12-10 · **Estado**: Aceptado. Pedido por Juan.
+- **Decisiones**:
+  - **Permisos nuevos**: `services.schedule` (crear/agendar) y `services.billing` (tarifa y facturado), ambos solo Dueño y Administrador. `services.manage` queda para asignar, reasignar y cancelar (Dueño, Administrador, Despachador). La API quita `fare_cop` e `invoiced` de la respuesta a los demás roles; el teléfono nunca los recibe.
+  - **Facturado sí/no** en `dispatch.Service` (`invoiced`, `invoiced_at`). Es un registro administrativo, no factura electrónica DIAN. Se cambia con `dispatch.services.set_billing`, que audita tarifa y facturado (antes y después). Un servicio cancelado no se marca como facturado.
+  - **Agenda**: Próximos (desde hoy, ascendente) y Anteriores (antes de hoy, descendente), agrupada por día en hora de Colombia, con filtro de fechas, estado y facturado. En la app: Hoy, Próximos, pendientes de días anteriores y terminados; un servicio de otro día se ve pero no se inicia antes de su fecha.
+  - **Recordatorios 24 h y 3 h** antes del inicio con una tarea de Celery beat cada 5 minutos (`dispatch.send_reminders`). Destinatarios: conductor asignado y quien agendó, si tienen correo y siguen activos. Se marcan al enviarse (`reminder_24h_sent_at`, `reminder_3h_sent_at`) sin tocar `version` para no disparar sincronización. Si se agenda con menos de 3 h, solo sale el de 3 h. El mensaje no incluye la tarifa.
+  - **Canales**: por ahora solo correo (Juan). El envío está detrás de `reminders.CHANNELS` para agregar WhatsApp después; ningún canal de pago se activa sin autorización.
+- **Consecuencias**: el correo solo sale si el servidor tiene `EMAIL_MODE=smtp` con un proveedor configurado; en modo consola el recordatorio queda en el registro. Quien no tiene correo no recibe recordatorio hasta que exista otro canal.

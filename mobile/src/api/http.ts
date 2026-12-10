@@ -60,7 +60,7 @@ export class HttpClient implements SyncApi {
     const data = text ? JSON.parse(text) : {};
     if (!res.ok) {
       const retryAfter = Number(res.headers.get("Retry-After") ?? "") || undefined;
-      throw new ApiError(res.status, data.code ?? "error", data.title ?? "Error", retryAfter);
+      throw new ApiError(res.status, data.code ?? "error", data.title ?? "Error", retryAfter, data);
     }
     return data as T;
   }

@@ -11,12 +11,16 @@ esc = html.escape
 # Cada pantalla: (id, titulo, descripcion, plan_badge|None, items)
 # item: (etiqueta, ayuda, tipo)  tipo: item|btn|warn|ok|field|ro|danger
 MOBILE = [
- ("m-login","Login","Acceso con cuenta existente. No hay registro público: las cuentas se crean por invitación.",None,[
-  ("Correo","Correo con el que fuiste invitado. Ejemplo: conductor@empresa-ejemplo.co","field"),
+ ("m-login","Login","Acceso con cuenta existente. No hay registro público: la empresa crea la cuenta y te envía usuario y contraseña temporal (por ejemplo, por WhatsApp).",None,[
+  ("Usuario o correo","El usuario que te envió tu empresa (ejemplo: carlos.rios) o tu correo si lo tienes.","field"),
   ("Contraseña","Mínimo 12 caracteres. Usa el ojo para mostrarla u ocultarla. Los errores no dicen si el correo existe.","field"),
   ("Ingresar","Valida tus datos en línea. Sin conexión solo entra una sesión ya autenticada en las últimas 72 h (propuesta).","btn"),
   ("Recuperar contraseña","Envía un enlace temporal a tu correo si la cuenta existe.","item"),
-  ("¿No tienes cuenta? Pide invitación","FleetFlow no permite crear cuentas ni empresas por cuenta propia. Tu empresa o NautilusTech te envían una invitación.","item")]),
+  ("¿No tienes cuenta? Pídela a tu empresa","FleetFlow no permite crear cuentas ni empresas por cuenta propia. El administrador de tu empresa la crea.","item")]),
+ ("m-clave","Crea tu contraseña","Aparece la primera vez que entras con la contraseña temporal, o después de que el administrador te dio una nueva.",None,[
+  ("Nueva contraseña","Mínimo 12 caracteres. Puede ser una frase fácil de recordar, por ejemplo: mi-bus-azul-de-buga.","field"),
+  ("Repítela","Debe ser igual a la anterior.","field"),
+  ("Guardar y entrar","Guarda tu contraseña; la temporal deja de servir y entras a la app sin pasar por el panel web.","btn")]),
  ("m-empresa","Selector de empresa","Si perteneces a varias empresas, eliges una. Los datos de cada empresa quedan separados en el teléfono.",None,[
   ("Transportes Ejemplo S.A.S. · Conductor","Empresa y rol con el que trabajarás. Cambiar de empresa no mezcla datos ni borra pendientes de la otra.","item"),
   ("Rutas Demo Ltda. · Conductor","Segunda empresa ficticia. Sus pendientes se sincronizan solo cuando la seleccionas.","item"),
@@ -74,8 +78,11 @@ PANEL = [
   ("Módulos: Núcleo, GPS, Geocercas, Mantenimiento…","Funcionalidades habilitadas por el plan. Lo no incluido no aparece en el menú.","ro"),
   ("Vigencia 01/11/2026 – 31/10/2027","Fechas en que la suscripción es válida.","ro"),
   ("Solicitar cambio","Envía una solicitud a NautilusTech. No cambia nada hasta que el superadministrador la aplique.","btn")]),
- ("p-usuarios","Usuarios e invitaciones","Invita personas y asigna uno o varios roles. No existe registro libre.",None,[
-  ("Invitar usuario","Envía un enlace de un solo uso que expira en 72 h (propuesta).","btn"),
+ ("p-usuarios","Usuarios","Crea las personas de tu empresa (también conductores sin correo) y envíales sus datos de acceso por WhatsApp. No existe registro libre.",None,[
+  ("Crear persona","Nombre, roles, celular y, si quieres, usuario, correo y últimos 4 dígitos del documento. El conductor queda también en Conductores.","btn"),
+  ("Datos de acceso (solo una vez)","Usuario y contraseña temporal generada por el sistema. Envíalos con «Enviar por WhatsApp» o «Copiar mensaje»; no se vuelven a mostrar.","warn"),
+  ("Nueva contraseña temporal","Si la persona olvidó su contraseña. Cierra su sesión del celular. No aplica a Dueños, Administradores ni a quien trabaja en otra empresa (eso lo hace NautilusTech).","btn"),
+  ("O invitar por correo","Opción secundaria para quien usa correo: enlace de un solo uso que vence en 72 h.","item"),
   ("Roles: Financiero, Auditor","Un usuario puede tener varios roles; recibe la suma de permisos, pero nunca aprueba sus propios gastos.","field"),
   ("Acceso de soporte","Solo el Dueño concede a NautilusTech lectura temporal. Cada consulta queda auditada.","item")]),
  ("p-liquidacion","Liquidación","Revisa anticipos, gastos aprobados y saldo; cierra con autorización.",None,[

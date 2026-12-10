@@ -1,0 +1,56 @@
+# VM de Azure compartida con otras aplicaciones (prueba sin dominio). Se usa SIEMPRE junto con compose.prod.yml:
+#   docker compose -f compose.prod.yml -f compose.vm-azure.yml --env-file .env.prod up -d
+# Requiere Docker Compose 2.24 o superior. Guía: docs/sprint-piloto/05-azure-sin-dominio.md
+#  - PostgreSQL es el instalado en la VM (base propia "fleetflow"; las demás bases no se tocan).
+#  - El Nginx de la VM es el único que atiende 80/443 y termina TLS (Certbot de la VM, nombre gratuito de nip.io);
+#    el Nginx de FleetFlow queda solo en 127.0.0.1 (nginx/vm-fleetflow.conf).
+#  - Red de Docker fija (172.28.60.0/24) para autorizarla en pg_hba.conf sin abrir otras redes.
+#  - Las copias usan postgres:<versión>-alpine (ya descargada en la VM) para ahorrar disco.
+
+x-externa: &externa
+  # Desde los contenedores, la VM se alcanza como host.docker.internal.
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  environment:
+    DATABASE_URL: postgres://${APP_DB_USER}:${APP_DB_PASSWORD}@host.docker.internal:${DB_PORT:-5432}/${APP_DB_NAME}
+
+services:
+  db:
+    # El contenedor de base no arranca: la base es la de la VM.
+    profiles: ["base-en-docker"]
+
+  migrate:
+    <<: *externa
+    depends_on: !override
+      redis: { condition: service_healthy }
+
+  web:
+    <<: *externa
+
+  worker:
+    <<: *externa
+
+  beat:
+    <<: *externa
+
+  nginx:
+    # Sin TLS ni puertos públicos: el Nginx de la VM le pasa el tráfico (nginx/vm-fleetflow.conf).
+    ports: !override
+      - "127.0.0.1:${FF_PUERTO_INTERNO:-8600}:80"
+    volumes: !override
+      - ./nginx/fleetflow-interno.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - static:/srv/static:ro
+
+  backup:
+    # pg_dump de la misma versión mayor que el PostgreSQL de la VM (PG_VERSION en .env.prod).
+    image: postgres:${PG_VERSION:-16}-alpine
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      PGHOST: host.docker.internal
+      PGPORT: ${DB_PORT:-5432}
+    depends_on: !reset []
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${FF_SUBRED:-172.28.60.0/24}

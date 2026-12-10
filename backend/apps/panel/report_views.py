@@ -180,7 +180,7 @@ def _export(request, r, table, period, filters):
         table=table,
         period=period,
         tenant_name=Tenant.objects.get(pk=request.tenant_id).name,
-        user_email=request.user.email,
+        user_email=request.user.login_name,
         filters=labels,
         generated_at=now,
     )

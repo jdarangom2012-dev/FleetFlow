@@ -120,5 +120,25 @@ Estos requisitos son obligatorios desde el Sprint 00.
 
 12\. Actualizar docs/02-arquitectura.md con todas estas definiciones.
 
+## Modelo comercial y licenciamiento obligatorio
+
+Antes de diseñar o implementar cualquier funcionalidad, consultar obligatoriamente:
+
+`docs/06-modelo-comercial-licenciamiento.md`
+
+Este documento establece el modelo comercial oficial de FleetFlow AI:
+
+- Cobro mensual por vehículo.
+- Plan Esencial: $15.000 COP.
+- Plan Profesional: $30.000 COP.
+- Plan Inteligente AI: $50.000 COP.
+- Administración comercial exclusiva mediante Django Admin + Jazzmin.
+- Licenciamiento y funcionalidades configurables.
+- Arquitectura multiempresa.
+
+Todos los sprints deberán respetar estas definiciones.
+
+No modificar las condiciones comerciales aprobadas sin autorización expresa de NautilusTech.
+
 
 

@@ -12,6 +12,7 @@ urlpatterns = [
     path("", report_views.dashboard, name="dashboard"),
     path("suscripcion/", views.subscription, name="subscription"),
     path("usuarios/", views.users, name="users"),
+    path("usuarios/<uuid:pk>/contrasena-temporal/", views.reset_member_password, name="reset-member-password"),
     path("usuarios/invitaciones/<uuid:pk>/revocar/", views.revoke_invitation, name="revoke-invitation"),
     path("soporte/", views.support_access, name="support-access"),
     path("soporte/<uuid:pk>/revocar/", views.revoke_support_access, name="revoke-support-access"),

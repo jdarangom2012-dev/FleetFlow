@@ -42,12 +42,12 @@ Códigos de negocio de licenciamiento y plan (campo `code`):
 
 | Grupo | Endpoints |
 |---|---|
-| Auth | `POST /auth/login` · `POST /auth/mfa/verify` · `POST /auth/refresh` · `POST /auth/logout` · `POST /auth/password/forgot` · `POST /auth/password/reset` · `GET /auth/invitations/{token}` · `POST /auth/invitations/{token}/accept` · `GET /me` · `GET /me/tenants` (roles, plan, módulos, estado de suscripción, licencias usadas/máximas) |
+| Auth | `POST /auth/login` · `POST /auth/mfa/verify` · `POST /auth/refresh` · `POST /auth/logout` · `POST /auth/password/forgot` · `POST /auth/password/reset` · `POST /auth/password/temporary` (primer ingreso con contraseña temporal: `change_token` de la respuesta 403 `password_change_required` + `new_password`; devuelve la sesión o pide MFA) · `GET /auth/invitations/{token}` · `POST /auth/invitations/{token}/accept` · `GET /me` · `GET /me/tenants` (roles, plan, módulos, estado de suscripción, licencias usadas/máximas) |
 | Empresa | `GET/PATCH /tenant` · `GET/PATCH /tenant/settings` · `GET /tenant/subscription` (solo lectura) · `POST /tenant/subscription/change-requests` (solicitud a NautilusTech, no modifica) · `GET/POST /memberships` · `PATCH/DELETE /memberships/{id}` · `GET/POST /invitations` · `POST /invitations/{id}/revoke` · `GET/POST /support-access` · `POST /support-access/{id}/revoke` |
 | Dispositivos | `POST /devices/register` · `GET /devices` · `POST /devices/{id}/revoke` |
 | Vehículos | CRUD `/vehicles` (POST y reactivación sujetas a licencia) · `POST /vehicles/{id}/activate` · `POST /vehicles/{id}/deactivate` · `GET /vehicles/license-usage` → `{used, max, available}` |
 | Maestros (CRUD) | `/drivers` · `/customers` · `/cost-centers` · `/tariffs` · `/vendors` · `/expense-categories` · `/inspection-templates` |
-| Servicios | CRUD `/services` · `POST /services/{id}/transition` · `POST /services/{id}/assign` · `GET/POST /services/{id}/stops` · `POST /services/{id}/share` · `POST /share-tokens/{id}/revoke` |
+| Servicios | CRUD `/services` (`GET ?from=AAAA-MM-DD&to=AAAA-MM-DD`, días en hora de Colombia; `POST` solo Dueño/Administrador; `fare_cop` e `invoiced` solo aparecen para Dueño/Administrador) · `PATCH /services/{id}/billing` `{fare_cop, invoiced}` (solo Dueño/Administrador, auditado) · `POST /services/{id}/transition` · `POST /services/{id}/assign` · `GET/POST /services/{id}/stops` · `POST /services/{id}/share` · `POST /share-tokens/{id}/revoke` |
 | Viajes | `GET /trips` · `GET /trips/{id}` · `POST /trips/{id}/odometer-correction` |
 | Gastos | CRUD `/expenses` (sin DELETE de aprobados) · `POST /expenses/{id}/submit\|approve\|reject\|reverse\|void` · `GET /expenses/duplicates` |
 | Anticipos / liquidaciones | CRUD `/advances` · `POST /advances/{id}/void` · CRUD `/settlements` · `POST /settlements/{id}/submit\|close\|void` |

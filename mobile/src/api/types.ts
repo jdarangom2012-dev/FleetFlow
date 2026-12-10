@@ -68,6 +68,8 @@ export class ApiError extends Error {
     public code: string,
     message: string,
     public retryAfterSeconds?: number,
+    /** Datos extra del error (por ejemplo, `change_token` cuando la contraseña es temporal). */
+    public body: Record<string, unknown> = {},
   ) {
     super(message);
   }

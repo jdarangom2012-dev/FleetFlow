@@ -23,4 +23,12 @@ def fleetflow_deploy_checks(app_configs, **kwargs):
                 id="fleetflow.W002",
             )
         )
+    if getattr(settings, "EMAIL_MODE", "smtp") == "consola":
+        issues.append(
+            Warning(
+                "El correo está en modo consola: nadie recibe los mensajes y quedan en el registro del contenedor.",
+                hint="Solo para pruebas. Con clientes reales, EMAIL_MODE=smtp y un proveedor de correo.",
+                id="fleetflow.W003",
+            )
+        )
     return issues

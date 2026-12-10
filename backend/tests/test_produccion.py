@@ -59,6 +59,18 @@ def test_produccion_valida_arranca_segura():
     assert s["admins"] == [["alertas@fleetflow.test", "alertas@fleetflow.test"]]
 
 
+def test_prueba_por_ip_publica_sin_dominio_ni_correo():
+    """VM de prueba sin dominio: la IP pública como host y el correo en el registro (docs/sprint-piloto/05)."""
+    r = load(DJANGO_ALLOWED_HOSTS="20.30.40.50", EMAIL_MODE="consola", EMAIL_HOST="", FF_ALERT_EMAILS="")
+    assert r.returncode == 0, r.stderr
+    s = json.loads(r.stdout.strip().splitlines()[-1])
+    assert s["hosts"] == ["20.30.40.50"]
+    assert s["csrf"] == ["https://20.30.40.50"]
+    assert s["ssl"] is True and s["cookie"] == "__Host-sessionid"
+    assert s["email"].endswith("console.EmailBackend")
+    assert s["admins"] == []
+
+
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [
@@ -70,6 +82,7 @@ def test_produccion_valida_arranca_segura():
         ({"ADMIN_URL": "nt-admin/"}, "ADMIN_URL"),
         ({"ADMIN_URL": "admin/"}, "ADMIN_URL"),
         ({"S3_ENDPOINT_URL": ""}, "S3_ENDPOINT_URL"),
+        ({"EMAIL_MODE": "otro"}, "EMAIL_MODE"),
     ],
 )
 def test_produccion_no_arranca_con_configuracion_insegura(overrides, message):

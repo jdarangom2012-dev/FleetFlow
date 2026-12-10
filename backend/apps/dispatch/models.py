@@ -28,6 +28,12 @@ class Service(TenantScopedModel):
         "pasajeros", default=1, help_text="Solo la cantidad: no se registran datos de pasajeros."
     )
     fare_cop = models.PositiveBigIntegerField("tarifa (COP)", default=0)
+    # Facturación (10-dic-2026): solo Dueño y Administrador la ven o la cambian (permiso services.billing).
+    invoiced = models.BooleanField("facturado", default=False)
+    invoiced_at = models.DateTimeField("marcado como facturado", null=True, blank=True)
+    # Recordatorios por correo 24 h y 3 h antes del inicio (se marcan al enviarse para no repetirlos).
+    reminder_24h_sent_at = models.DateTimeField(null=True, blank=True)
+    reminder_3h_sent_at = models.DateTimeField(null=True, blank=True)
     notes = models.CharField("indicaciones", max_length=500, blank=True)
     status = models.CharField("estado", max_length=12, choices=ServiceStatus.choices, default=ServiceStatus.DRAFT)
     cancel_reason = models.CharField("motivo de cancelación", max_length=300, blank=True)

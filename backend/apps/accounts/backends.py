@@ -18,7 +18,7 @@ def find(identifier: str) -> User | None:
 def canonical(identifier: str) -> str:
     """Mismo contador de intentos fallidos para el usuario y el correo de una cuenta."""
     user = find(identifier)
-    return user.email if user else (identifier or "").strip().lower()
+    return (user.email or user.username) if user else (identifier or "").strip().lower()
 
 
 class UsernameOrEmailBackend(ModelBackend):

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { openNodeDb } from "../db/nodeDb";
-import { LoginScreen } from "../features/auth/screens";
+import { LoginScreen, NewPasswordScreen } from "../features/auth/screens";
 import { MoreScreen } from "../features/home/screens";
 import { IncidentForm } from "../features/incidents/IncidentForm";
 import { listIncidents } from "../features/incidents/repository";
@@ -103,6 +103,25 @@ test("login sin registro público y contraseña con mostrar/ocultar", async () =
   expect(screen.getByTestId("login-password").props.secureTextEntry).toBe(false);
   await fireEvent.press(screen.getByTestId("login-submit"));
   expect(onSubmit).toHaveBeenCalledWith("conductor@empresa-ficticia.test", "Clave-de-prueba-1");
+});
+
+test("primer ingreso: crea su contraseña en la app (mínimo 12 y repetida)", async () => {
+  const onSubmit = jest.fn();
+  const onCancel = jest.fn();
+  await wrap(<NewPasswordScreen onSubmit={onSubmit} onCancel={onCancel} />);
+  expect(screen.getByText("Crea tu contraseña")).toBeTruthy();
+  await fireEvent.changeText(screen.getByTestId("new-password"), "corta");
+  expect(screen.getByText(/Mínimo 12 caracteres/)).toBeTruthy();
+  await fireEvent.press(screen.getByTestId("new-password-submit"));
+  expect(onSubmit).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByTestId("new-password"), "mi-bus-azul-de-buga");
+  await fireEvent.changeText(screen.getByTestId("new-password-again"), "mi-bus-azul-de-bug");
+  expect(screen.getByText(/No coinciden/)).toBeTruthy();
+  await fireEvent.changeText(screen.getByTestId("new-password-again"), "mi-bus-azul-de-buga");
+  await fireEvent.press(screen.getByTestId("new-password-submit"));
+  expect(onSubmit).toHaveBeenCalledWith("mi-bus-azul-de-buga");
+  await fireEvent.press(screen.getByText("Volver"));
+  expect(onCancel).toHaveBeenCalled();
 });
 
 test("cambio de tema claro/oscuro/automático", async () => {

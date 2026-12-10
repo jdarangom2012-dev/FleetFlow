@@ -58,7 +58,7 @@
           </select>
           <noscript><button class="ff-btn-secondary">Aplicar</button></noscript>
         </form>
-        <a class="hidden text-sm text-muted underline sm:inline" href="{% url 'panel:password-change' %}" title="Cambiar mi contraseña">{{ request.user.email }}</a>
+        <a class="hidden text-sm text-muted underline sm:inline" href="{% url 'panel:password-change' %}" title="Cambiar mi contraseña">{{ request.user.login_name }}</a>
         <a href="{% url 'panel:select-tenant' %}" class="ff-btn-secondary !min-h-9 text-sm">Cambiar empresa</a>
         <a href="{% url 'panel:logout' %}" class="ff-btn-secondary !min-h-9 text-sm">Salir</a>
       </div>
@@ -78,7 +78,7 @@
       <strong>Suscripción suspendida:</strong> puedes consultar y exportar. Tus datos y pendientes de sincronización se conservan.
     </div>
     {% endif %}
-    <main id="contenido" class="mx-auto w-full {% block width %}max-w-6xl{% endblock %} min-w-0 flex-1 p-4 md:p-8">
+    <main id="contenido" class="mx-auto w-full {% block width %}max-w-[100rem]{% endblock %} min-w-0 flex-1 p-4 md:p-8">
       {% include "panel/partials/messages.html" %}
       {% block content %}{% endblock %}
     </main>

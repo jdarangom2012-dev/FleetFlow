@@ -36,9 +36,9 @@ class UserManager(BaseUserManager):
     use_in_migrations = True
 
     def _create(self, email, password, **extra):
-        if not email:
-            raise ValueError("El correo es obligatorio")
-        user = self.model(email=self.normalize_email(email).lower(), **extra)
+        if not email and not extra.get("username"):
+            raise ValueError("El correo o el usuario es obligatorio")
+        user = self.model(email=self.normalize_email(email).lower() if email else None, **extra)
         user.set_password(password)
         user.full_clean(exclude=["password"])
         user.save(using=self._db)
@@ -56,14 +56,16 @@ class UserManager(BaseUserManager):
 
 
 class User(AbstractBaseUser, PermissionsMixin):
-    """Identidad única por correo.
+    """Identidad única por correo o por usuario.
+
+    El correo es opcional para quien la empresa crea sin correo (por ejemplo, conductores): entra con su usuario.
 
     `is_staff`/`is_superuser` solo para personal NautilusTech. Un staff nunca tiene
     membresías de empresa (restricción en BD, ver migración 0002).
     """
 
     id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
-    email = models.EmailField("correo", max_length=254, unique=True)
+    email = models.EmailField("correo", max_length=254, unique=True, null=True, blank=True)
     username = models.CharField(
         "usuario",
         max_length=30,
@@ -98,14 +100,25 @@ class User(AbstractBaseUser, PermissionsMixin):
             models.CheckConstraint(
                 condition=models.Q(is_superuser=False) | models.Q(is_staff=True), name="accounts_user_superuser_is_staff"
             ),
+            models.CheckConstraint(
+                condition=models.Q(email__isnull=False) | models.Q(username__isnull=False), name="accounts_user_email_or_username"
+            ),
+            models.CheckConstraint(condition=~models.Q(email=""), name="accounts_user_email_not_blank"),
         ]
 
     def __str__(self):
-        return self.email
+        return self.email or self.username or ""
+
+    @property
+    def login_name(self) -> str:
+        """Lo que la persona escribe para ingresar: el usuario si lo tiene, si no el correo."""
+        return self.username or self.email or ""
 
     def clean(self):
-        self.email = (self.email or "").strip().lower()
+        self.email = (self.email or "").strip().lower() or None
         self.username = (self.username or "").strip().lower() or None
+        if not (self.email or self.username):
+            raise ValidationError("La cuenta necesita un usuario o un correo.")
 
 
 class StaffUser(User):

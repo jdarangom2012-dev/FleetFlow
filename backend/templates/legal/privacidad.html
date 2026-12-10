@@ -1,0 +1,58 @@
+{% extends "legal/base_legal.html" %}
+{% block title %}Política de privacidad{% endblock %}
+{% block legal %}
+<h1>Política de privacidad de FleetFlow AI</h1>
+<p class="text-sm text-muted">Última actualización: {{ updated }}</p>
+
+<h2>1. Quiénes somos</h2>
+<p>FleetFlow AI es una plataforma para que las empresas de transporte organicen sus vehículos, conductores, servicios y gastos. La opera <strong>NautilusTech</strong> (Colombia), correo <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>. Esta política sigue la Ley 1581 de 2012 y sus decretos reglamentarios.</p>
+<p>La app móvil la usan los conductores y el personal de empresas que contratan FleetFlow AI. <strong>La empresa que te dio la cuenta es la responsable de tus datos</strong>; NautilusTech los trata por cuenta de ella, como encargado. No hay registro público: solo la empresa puede crear tu cuenta.</p>
+
+<h2>2. Qué datos tratamos</h2>
+<div class="overflow-x-auto">
+<table class="w-full border-collapse text-sm">
+  <thead><tr><th>Dato</th><th>Para qué</th><th>Cuándo</th></tr></thead>
+  <tbody>
+    <tr><td>Nombre, usuario, correo (opcional) y rol</td><td>Darte acceso y mostrar quién hizo cada registro</td><td>Siempre que uses la app</td></tr>
+    <tr><td>Ubicación precisa del celular (GPS) y velocidad</td><td>Mostrar a tu empresa el recorrido del vehículo y avisar excesos de velocidad</td><td><strong>Solo mientras tienes un servicio en curso</strong> y aceptaste el aviso. Sigue activa con la pantalla apagada o la app en segundo plano, con una notificación visible, y se apaga sola al finalizar el servicio</td></tr>
+    <tr><td>Fotos de facturas, recibos, vehículos o novedades</td><td>Respaldar gastos, inspecciones y novedades</td><td>Solo cuando tomas o eliges una foto</td></tr>
+    <tr><td>Grabación de voz</td><td>Convertir lo que dictas en un gasto</td><td>Solo mientras oprimes «Grabar»</td></tr>
+    <tr><td>Gastos, servicios, inspecciones y novedades que registras</td><td>La operación de tu empresa</td><td>Cuando los registras</td></tr>
+    <tr><td>Identificador de la instalación, modelo del celular y versión de la app</td><td>Sincronizar sin duplicados y dar soporte</td><td>Al iniciar sesión</td></tr>
+  </tbody>
+</table>
+</div>
+<p>No usamos tus datos para publicidad, no los vendemos y la app no tiene anuncios ni herramientas de rastreo de terceros. La app no accede a tus contactos, mensajes, llamadas ni a otras apps.</p>
+
+<h2>3. Con quién se comparten</h2>
+<ul>
+  <li><strong>Tu empresa</strong> ve los datos de su operación (servicios, gastos, recorridos). Ninguna otra empresa cliente puede verlos.</li>
+  <li><strong>Proveedor de infraestructura</strong>: los servidores están en centros de datos de Microsoft Azure, que pueden estar fuera de Colombia. Al usar la app autorizas esa transferencia internacional.</li>
+  <li>La transcripción de voz y la lectura de facturas se hacen <strong>en nuestros propios servidores</strong>, sin enviar los datos a servicios externos de inteligencia artificial.</li>
+  <li>Autoridades, solo cuando la ley lo exija.</li>
+</ul>
+
+<h2>4. Seguridad</h2>
+<p>Toda comunicación va cifrada (HTTPS). En el celular, los datos se guardan en una base cifrada y la sesión en el almacén seguro del sistema. Cada empresa está aislada de las demás y los accesos administrativos quedan auditados.</p>
+
+<h2>5. Cuánto tiempo se guardan</h2>
+<ul>
+  <li>Posiciones GPS detalladas: 90 días (tu empresa puede fijar otro plazo); luego se borran automáticamente.</li>
+  <li>Grabaciones de voz y fotos usadas solo para leer un gasto: 7 días.</li>
+  <li>Los demás datos: mientras tu empresa tenga contrato con NautilusTech y luego el tiempo que exija la ley (por ejemplo, los soportes contables).</li>
+  <li>Si la empresa suspende su suscripción, los datos no se borran de inmediato; se conservan para que pueda recuperarlos.</li>
+</ul>
+
+<h2>6. Tus derechos</h2>
+<p>Puedes conocer, actualizar, rectificar y suprimir tus datos, revocar la autorización, pedir prueba de ella, saber cómo se usan y presentar quejas ante la Superintendencia de Industria y Comercio. Escríbenos a <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> o pídelo a tu empresa. Respondemos consultas en 10 días hábiles y reclamos en 15 días hábiles.</p>
+<p>El permiso de ubicación es opcional: puedes negarlo o quitarlo en los ajustes del celular. Sin él puedes seguir trabajando, pero tu empresa no verá el recorrido.</p>
+
+<h2>7. Eliminar tu cuenta y tus datos</h2>
+<p>Sigue los pasos de la página <a href="{% url 'legal-account-deletion' %}">Eliminar cuenta</a>.</p>
+
+<h2>8. Menores de edad</h2>
+<p>FleetFlow AI está dirigida a personas mayores de 18 años que trabajan en empresas de transporte.</p>
+
+<h2>9. Cambios</h2>
+<p>Si cambiamos esta política, publicaremos la nueva versión aquí con su fecha y lo avisaremos en la app.</p>
+{% endblock %}

@@ -151,7 +151,7 @@ def _driver_user_choices(tenant_id):
     taken = set(Driver.objects.filter(user__isnull=False, deleted_at__isnull=True).values_list("user_id", flat=True))
     ids = MembershipRole.objects.filter(role="DRIVER").values_list("membership__user_id", flat=True)
     users = Membership.objects.filter(user_id__in=ids, status="ACTIVA").select_related("user")
-    return [(str(m.user_id), m.user.email) for m in users if m.user_id not in taken]
+    return [(str(m.user_id), m.user.full_name or m.user.login_name) for m in users if m.user_id not in taken]
 
 
 @tenant_required(action="fleet.view", module="CORE")
@@ -291,13 +291,17 @@ class ServiceForm(forms.Form):
 
 @tenant_required(action="services.view", module="CORE")
 def services_list(request):
-    can_manage = can(request.roles, "services.manage")
+    # Agendar (crear) y la tarifa: solo Dueño y Administrador (Juan, 10-dic-2026). El Despachador ve y asigna.
+    can_schedule = can(request.roles, "services.schedule")
+    can_billing = can(request.roles, "services.billing")
     customers_qs = Customer.objects.filter(deleted_at__isnull=True)
     initial = {"scheduled_start": timezone.localtime() + timedelta(hours=2), "scheduled_end": timezone.localtime() + timedelta(hours=4)}
     form = ServiceForm(request.POST or None, customers=customers_qs, initial=initial)
+    if not can_billing:
+        form.fields.pop("fare_cop")
     if request.method == "POST":
-        if not can_manage or not request.subscription_operative:
-            messages.error(request, "No puedes crear servicios.")
+        if not can_schedule or not request.subscription_operative:
+            messages.error(request, "Solo el Administrador puede agendar servicios.")
         elif form.is_valid():
             d = form.cleaned_data
             try:
@@ -310,42 +314,84 @@ def services_list(request):
                     scheduled_start=d["scheduled_start"],
                     scheduled_end=d["scheduled_end"],
                     passengers_count=d["passengers_count"],
-                    fare_cop=d["fare_cop"],
+                    fare_cop=d.get("fare_cop") or 0,
                     reference=d["reference"],
                     notes=d["notes"],
                 )
                 dispatch.transition(s, ServiceStatus.SCHEDULED, actor=request.user, actor_roles=request.roles, request=request)
-                messages.success(request, "Servicio programado. Ahora asígnale conductor y vehículo.")
+                when = timezone.localtime(s.scheduled_start)
+                messages.success(request, f"Servicio agendado para el {when:%d/%m/%Y a las %H:%M}. Ahora asígnale conductor y vehículo.")
                 return redirect("panel:service-detail", pk=s.pk)
             except BusinessError as exc:
                 _err(request, exc)
+    view = "anteriores" if request.GET.get("ver") == "anteriores" else "proximos"
     status = request.GET.get("estado", "")
-    qs = (
-        Service.objects.select_related("customer")
-        .prefetch_related("assignments__driver", "assignments__vehicle")
-        .order_by("scheduled_start")
-    )
+    date_from, date_to = request.GET.get("desde", ""), request.GET.get("hasta", "")
+    invoiced = request.GET.get("facturado", "") if can_billing else ""
+    today_start = dispatch.local_day_start(timezone.localdate())
+    qs = Service.objects.select_related("customer").prefetch_related("assignments__driver", "assignments__vehicle")
+    if view == "proximos":
+        qs = qs.filter(scheduled_start__gte=today_start).order_by("scheduled_start")
+    else:
+        qs = qs.filter(scheduled_start__lt=today_start).order_by("-scheduled_start")
+    qs = dispatch.filter_by_dates(qs, date_from, date_to)
     if status:
         qs = qs.filter(status=status)
+    if invoiced in ("si", "no"):
+        qs = qs.filter(invoiced=invoiced == "si").exclude(status=ServiceStatus.CANCELLED)
+    services = list(qs[:300])
+    for s in services:
+        s.local_day = timezone.localtime(s.scheduled_start).date()
     return render(
         request,
         "panel/services.html",
         {
             "form": form,
-            "services": qs[:200],
-            "can_manage": can_manage,
+            "services": services,
+            "can_manage": can_schedule,
+            "can_billing": can_billing,
             "statuses": ServiceStatus.choices,
             "status": status,
+            "view": view,
+            "desde": date_from,
+            "hasta": date_to,
+            "facturado": invoiced,
+            "today": timezone.localdate(),
+            "tomorrow": timezone.localdate() + timedelta(days=1),
             "no_customers": not customers_qs.exists(),
         },
     )
+
+
+class BillingForm(forms.Form):
+    fare_cop = forms.IntegerField(
+        label="Tarifa (COP)",
+        min_value=0,
+        max_value=999_999_999,
+        help_text="Valor acordado con el cliente, en pesos sin decimales.",
+        widget=forms.NumberInput(attrs={"class": INPUT}),
+    )
+    invoiced = forms.BooleanField(label="Facturado", required=False, help_text="Márcalo cuando ya le facturaste este servicio al cliente.")
 
 
 @tenant_required(action="services.view", module="CORE")
 def service_detail(request, pk):
     service = get_object_or_404(Service.objects.select_related("customer"), pk=pk)
     can_manage = can(request.roles, "services.manage")
-    if request.method == "POST" and can_manage and request.subscription_operative:
+    can_billing = can(request.roles, "services.billing")
+    billing_form = BillingForm(initial={"fare_cop": service.fare_cop, "invoiced": service.invoiced})
+    if request.method == "POST" and request.POST.get("action") == "billing":
+        billing_form = BillingForm(request.POST)
+        if not can_billing:
+            messages.error(request, "Solo el Administrador o el Dueño manejan la facturación.")
+        elif billing_form.is_valid():
+            try:
+                dispatch.set_billing(service, actor=request.user, actor_roles=request.roles, request=request, **billing_form.cleaned_data)
+                messages.success(request, "Facturación guardada.")
+                return redirect("panel:service-detail", pk=pk)
+            except BusinessError as exc:
+                _err(request, exc)
+    elif request.method == "POST" and can_manage and request.subscription_operative:
         action = request.POST.get("action")
         try:
             if action == "assign":
@@ -384,6 +430,8 @@ def service_detail(request, pk):
             "drivers": Driver.objects.filter(deleted_at__isnull=True, status="ACTIVO"),
             "vehicles": Vehicle.objects.filter(deleted_at__isnull=True, status=VehicleStatus.ACTIVE),
             "can_manage": can_manage,
+            "can_billing": can_billing,
+            "billing_form": billing_form,
             "can_assign": can_manage and service.status in (ServiceStatus.SCHEDULED, ServiceStatus.ASSIGNED),
             "can_cancel": can_manage and service.status not in (ServiceStatus.FINISHED, ServiceStatus.CANCELLED),
         },

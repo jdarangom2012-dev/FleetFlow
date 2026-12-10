@@ -127,6 +127,75 @@ class InviteForm(forms.Form):
             self.fields["roles"].choices = [c for c in Role.choices if c[0] in allowed_roles]
 
 
+class CreateMemberForm(forms.Form):
+    """Alta directa sin correo: la forma principal para conductores (Juan, 2026-12-04)."""
+
+    full_name = forms.CharField(
+        label="Nombre completo",
+        max_length=150,
+        help_text="Como aparece en su documento. Ejemplo: Carlos Andrés Ríos.",
+        widget=forms.TextInput(attrs={"class": INPUT, "autocomplete": "off"}),
+    )
+    roles = forms.MultipleChoiceField(
+        label="Roles",
+        choices=Role.choices,
+        initial=[Role.DRIVER],
+        help_text="Conductor: usa la app del celular. Una persona puede tener varios roles.",
+        widget=forms.CheckboxSelectMultiple,
+    )
+    phone = forms.CharField(
+        label="Celular",
+        max_length=20,
+        required=False,
+        help_text="Para enviarle los datos de acceso por WhatsApp. Ejemplo: 300 123 4567.",
+        widget=forms.TextInput(attrs={"class": INPUT, "inputmode": "tel", "autocomplete": "off"}),
+    )
+    username = forms.CharField(
+        label="Usuario",
+        max_length=30,
+        required=False,
+        help_text="Con este nombre ingresa a la app. Si lo dejas vacío lo creamos del nombre, por ejemplo carlos.rios.",
+        widget=forms.TextInput(attrs={"class": INPUT, "autocomplete": "off", "autocapitalize": "none"}),
+    )
+    email = forms.EmailField(
+        label="Correo (opcional)",
+        required=False,
+        help_text="Solo si tiene. Sirve para recuperar la contraseña por su cuenta.",
+        widget=forms.EmailInput(attrs={"class": INPUT, "autocomplete": "off"}),
+    )
+    document_last4 = forms.RegexField(
+        label="Últimos 4 dígitos del documento (opcional)",
+        regex=r"^\d{4}$",
+        required=False,
+        help_text="Solo los últimos 4: FleetFlow no guarda el documento completo.",
+        error_messages={"invalid": "Escribe exactamente 4 dígitos."},
+        widget=forms.TextInput(attrs={"class": INPUT, "inputmode": "numeric", "maxlength": 4, "autocomplete": "off"}),
+    )
+    driver = forms.ChoiceField(
+        label="¿Ya está en Conductores?",
+        required=False,
+        help_text="Si ya lo registraste en Conductores sin cuenta, elígelo para no duplicarlo.",
+        widget=forms.Select(attrs={"class": INPUT}),
+    )
+
+    def __init__(self, *args, allowed_roles=None, driver_choices=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        if allowed_roles is not None:
+            self.fields["roles"].choices = [c for c in Role.choices if c[0] in allowed_roles]
+        self.fields["driver"].choices = [("", "No, es nuevo"), *driver_choices]
+        if not driver_choices:
+            del self.fields["driver"]
+
+    def clean_username(self):
+        return (self.cleaned_data.get("username") or "").strip().lower()
+
+    def clean(self):
+        data = super().clean()
+        if data.get("driver") and "DRIVER" not in (data.get("roles") or []):
+            self.add_error("driver", "Para vincularlo a Conductores, marca el rol Conductor.")
+        return data
+
+
 class ChangeRequestForm(forms.Form):
     message = forms.CharField(
         label="¿Qué necesitas?",

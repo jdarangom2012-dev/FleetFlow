@@ -1,0 +1,26 @@
+{% extends "legal/base_legal.html" %}
+{% block title %}Eliminar cuenta{% endblock %}
+{% block legal %}
+<h1>Eliminar tu cuenta de FleetFlow AI</h1>
+<p>Tu cuenta de FleetFlow AI la crea la empresa de transporte con la que trabajas. Puedes pedir que se elimine tu cuenta y tus datos personales, o solo algunos datos, de cualquiera de estas dos formas:</p>
+<ol>
+  <li><strong>Con tu empresa</strong>: pide al administrador que desactive o elimine tu cuenta desde su panel de FleetFlow AI.</li>
+  <li><strong>Con NautilusTech</strong>: escribe a <a href="mailto:{{ contact_email }}?subject=Eliminar%20cuenta%20FleetFlow%20AI">{{ contact_email }}</a> con el asunto «Eliminar cuenta FleetFlow AI» e incluye:
+    <ul>
+      <li>tu nombre completo,</li>
+      <li>tu usuario o correo de ingreso,</li>
+      <li>el nombre de la empresa con la que trabajas,</li>
+      <li>si quieres borrar toda la cuenta o solo algunos datos (por ejemplo, tus recorridos o grabaciones de voz).</li>
+    </ul>
+  </li>
+</ol>
+
+<h2>Qué pasa después</h2>
+<ul>
+  <li>Confirmamos tu identidad con tu empresa y te respondemos en máximo 15 días hábiles.</li>
+  <li>Eliminamos la cuenta, tus posiciones GPS, grabaciones de voz y demás datos personales en un plazo máximo de 30 días.</li>
+  <li>Los gastos y servicios ya liquidados se conservan sin tu nombre, o con él solo durante el tiempo que exija la ley contable o laboral; te diremos cuáles.</li>
+  <li>Tu empresa puede conservar sus propios registros según sus obligaciones legales.</li>
+</ul>
+<p>Más información en la <a href="{% url 'legal-privacy' %}">política de privacidad</a>.</p>
+{% endblock %}

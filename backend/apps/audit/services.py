@@ -32,7 +32,7 @@ def record(
         actor = request.user
     if actor is not None:
         actor_type = ActorType.STAFF if actor.is_staff else ActorType.USER
-        actor_label = actor_label or actor.email
+        actor_label = actor_label or str(actor)
     else:
         actor_type = ActorType.SYSTEM if request is None else ActorType.ANONYMOUS
     if scope is None:

@@ -11,7 +11,7 @@
       <tbody>{% for d in drivers %}
         <tr class="border-b border-divider">
           <td class="py-2 pr-3 font-semibold">{{ d.full_name }}<br><span class="font-normal text-muted">{{ d.phone }}</span></td>
-          <td class="py-2 pr-3">{{ d.user.email|default:"Sin cuenta" }}</td>
+          <td class="py-2 pr-3">{% if d.user %}{{ d.user.login_name }}{% else %}Sin cuenta{% endif %}</td>
           <td class="py-2 pr-3">{{ d.license_category|default:"—" }}
             {% if d.license_expiry %}{% if d.license_expiry < today %}<span class="ff-badge bg-error-tint text-error">⛔ Vencida {{ d.license_expiry|date:"d/m/Y" }}</span>{% else %}<span class="text-muted">vence {{ d.license_expiry|date:"d/m/Y" }}</span>{% endif %}{% endif %}</td>
           <td class="py-2">{{ d.get_status_display }}</td>
