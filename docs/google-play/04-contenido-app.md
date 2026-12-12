@@ -4,7 +4,7 @@ Respuestas para Play Console > **Supervisar y mejorar > Política > Contenido de
 hace el código hoy (app móvil Expo SDK 58, `mobile/`). Si la app cambia, revisar esta hoja antes de cada versión.
 
 ## 1. Política de privacidad
-`https://fleetflow.52-165-89-25.nip.io/privacidad/`
+`https://fleetflow.nautilustech.app/privacidad/`
 
 ## 2. Acceso a la app
 "Todas o algunas funciones están restringidas" → agregar instrucciones:
@@ -43,7 +43,7 @@ Preguntas generales:
 - ¿Recopila o comparte datos de usuario? **Sí**.
 - ¿Todos los datos se cifran en tránsito? **Sí** (solo HTTPS; la compilación de producción rechaza `http://`).
 - Creación de cuentas: **Usuario y contraseña** (las crea la empresa, no hay registro público).
-- URL para solicitar eliminación de cuenta: `https://fleetflow.52-165-89-25.nip.io/eliminar-cuenta/`
+- URL para solicitar eliminación de cuenta: `https://fleetflow.nautilustech.app/eliminar-cuenta/`
 - ¿Se puede pedir que se borren datos sin borrar la cuenta? **Sí** (mismo canal).
 
 "Compartir" en el formulario de Google significa enviar datos a terceros. La empresa cliente es la responsable de los

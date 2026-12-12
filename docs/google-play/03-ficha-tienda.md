@@ -14,8 +14,8 @@ El nombre y los precios siguen siendo propuestas (CLAUDE.md); la ficha no muestr
 | Categoría | Economía (es la categoría «Business» de Google en la consola en español) |
 | Etiquetas | Gestión de flotas, Productividad, Transporte |
 | Correo de contacto | admin@nautilustech.app |
-| Sitio web | `https://fleetflow.52-165-89-25.nip.io/` (cambiar cuando haya dominio) |
-| Política de privacidad | `https://fleetflow.52-165-89-25.nip.io/privacidad/` |
+| Sitio web | `https://fleetflow.nautilustech.app/` |
+| Política de privacidad | `https://fleetflow.nautilustech.app/privacidad/` |
 
 ## Descripción breve (máx. 80 caracteres)
 

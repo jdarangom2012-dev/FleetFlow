@@ -2,7 +2,7 @@
 
 **Texto publicado en `backend/templates/legal/privacidad.html`; este archivo es la referencia.** Si se cambia uno, cambiar el otro. Sigue la Ley 1581 de 2012 y el Decreto 1377 de 2013 (compilado en el
 Decreto 1074 de 2015) y lo que exige Google Play. No es asesoría legal: conviene que un abogado la revise. Los textos
-entre corchetes los completa NautilusTech. Se publicará en `https://fleetflow.52-165-89-25.nip.io/privacidad/`
+entre corchetes los completa NautilusTech. Se publicará en `https://fleetflow.nautilustech.app/privacidad/`
 (o en el dominio definitivo cuando exista) y esa dirección va en Play Console.
 
 Última actualización: 6 de diciembre de 2026
@@ -67,7 +67,7 @@ trabajando, pero tu empresa no verá el recorrido.
 Como la cuenta la crea tu empresa, puedes pedir su eliminación de dos formas:
 
 1. A tu empresa (el administrador puede desactivar o eliminar tu cuenta desde su panel), o
-2. A NautilusTech en `https://fleetflow.52-165-89-25.nip.io/eliminar-cuenta/` o al correo admin@nautilustech.app, con
+2. A NautilusTech en `https://fleetflow.nautilustech.app/eliminar-cuenta/` o al correo admin@nautilustech.app, con
    tu nombre, tu usuario y el nombre de tu empresa.
 
 Eliminamos la cuenta y tus datos personales en un máximo de 30 días. Algunos registros (gastos y servicios ya

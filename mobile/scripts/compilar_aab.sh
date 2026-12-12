@@ -11,7 +11,7 @@ set -a
 source <(sed 's/\r$//' "$LLAVES")
 set +a
 export FF_PRODUCCION=1
-export FF_API_BASE_URL="${FF_API_BASE_URL:-https://fleetflow.52-165-89-25.nip.io/api/v1}"
+export FF_API_BASE_URL="${FF_API_BASE_URL:-https://fleetflow.nautilustech.app/api/v1}"
 unset FF_ALLOW_CLEARTEXT
 export NODE_ENV=production
 

@@ -9,7 +9,7 @@ Nada se publica para el público sin la decisión de Juan.
 |---|---|
 | Cuenta de Play Console | Aprobada, **cuenta de organización** (NautilusTech). No aplica la regla de 12 testers por 14 días, que es solo para cuentas personales nuevas |
 | Nivel de Android | La app apunta a Android 16 (API 36), el mínimo que Google exige a apps nuevas desde el 31-ago-2026 |
-| Servidor | `https://fleetflow.52-165-89-25.nip.io` responde con HTTPS válido |
+| Servidor | `https://fleetflow.nautilustech.app` responde con HTTPS válido |
 | Firma | Llave de carga en `D:\Obras\FleetFlow-llaves` (fuera de Git). Google guarda la llave final de la app (Firma de apps de Play) |
 | Archivos | Ficha: `03-ficha-tienda.md`. Contenido y seguridad de datos: `04-contenido-app.md`. Política: `02-politica-privacidad.md`. Gráficos: `graficos/` |
 
@@ -48,8 +48,8 @@ cd /opt/fleetflow
 sed -i 's/^FF_VERSION=.*/FF_VERSION=piloto-4/' .env.prod
 alias ffc='docker compose -f compose.prod.yml -f compose.vm-azure.yml --env-file .env.prod'
 ffc up -d && ffc ps
-curl -s -o /dev/null -w "%{http_code}\n" https://fleetflow.52-165-89-25.nip.io/privacidad/        # 200
-curl -s -o /dev/null -w "%{http_code}\n" https://fleetflow.52-165-89-25.nip.io/eliminar-cuenta/   # 200
+curl -s -o /dev/null -w "%{http_code}\n" https://fleetflow.nautilustech.app/privacidad/        # 200
+curl -s -o /dev/null -w "%{http_code}\n" https://fleetflow.nautilustech.app/eliminar-cuenta/   # 200
 ```
 Si algo falla, volver a la etiqueta anterior en `FF_VERSION` y repetir `ffc up -d`.
 
