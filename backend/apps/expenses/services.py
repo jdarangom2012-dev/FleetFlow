@@ -539,3 +539,44 @@ def void_settlement(settlement: Settlement, *, actor, reason: str, request=None)
     st.save(update_fields=["status", "void_reason", "updated_at", "version"])
     _audit("Liquidación anulada", st, actor, request, reason=reason)
     return st
+
+
+@transaction.atomic
+def update_advance(advance: Advance, *, actor, driver, amount_cop: int, delivered_at: datetime, notes: str = "", request=None) -> Advance:
+    """Corrige una base o anticipo que todavía no entra en una liquidación (Juan, 16-dic-2026)."""
+    advance = Advance.objects.select_for_update().get(pk=advance.pk)
+    if advance.status != AdvanceStatus.DELIVERED:
+        raise BusinessError(
+            status_code=409, code="invalid_transition", title="Solo se modifican bases que no están en una liquidación ni anuladas."
+        )
+    if not isinstance(amount_cop, int) or amount_cop <= 0:
+        raise BusinessError(status_code=422, code="invalid_amount", title="El valor debe ser mayor que cero.")
+    from apps.sync.models import ChangeLog
+
+    old_driver_user = advance.driver.user_id
+    changes = {}
+    if advance.driver_id != driver.pk:
+        changes["conductor"] = {"anterior": advance.driver.full_name, "nuevo": driver.full_name}
+        advance.driver = driver
+    for field, value in (("amount_cop", amount_cop), ("notes", (notes or "")[:300])):
+        if getattr(advance, field) != value:
+            changes[field] = {"anterior": str(getattr(advance, field)), "nuevo": str(value)}
+            setattr(advance, field, value)
+    if timezone.localdate(advance.delivered_at) != timezone.localdate(delivered_at):
+        changes["entregado"] = {"anterior": str(timezone.localdate(advance.delivered_at)), "nuevo": str(timezone.localdate(delivered_at))}
+        advance.delivered_at = delivered_at
+    if not changes:
+        return advance
+    advance.save()
+    _changelog(advance, "advance")
+    if old_driver_user and old_driver_user != advance.driver.user_id:  # el conductor anterior deja de verla en su app
+        ChangeLog.objects.create(
+            tenant_id=advance.tenant_id,
+            entity="advance",
+            entity_id=advance.pk,
+            version=advance.version,
+            op="delete",
+            owner_user_id=old_driver_user,
+        )
+    _audit("Base modificada", advance, actor, request, changes=changes)
+    return advance

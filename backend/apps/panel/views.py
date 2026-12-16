@@ -9,7 +9,8 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 from django_otp import login as otp_login
@@ -210,7 +211,13 @@ def _users_page(request, *, form=None, invite_form=None, created=None, show_invi
     members_qs = Membership.objects.select_related("user").prefetch_related("roles").order_by("user__full_name", "user__username")
     rows = []
     for m in members_qs:
-        rows.append({"m": m, "can_reset": m.user_id != request.user.pk and members.can_reset(m)})
+        rows.append(
+            {
+                "m": m,
+                "can_reset": m.user_id != request.user.pk and members.can_reset(m),
+                "can_edit": members.can_manage_member(m, request.user),
+            }
+        )
     ctx = {
         "form": form or _create_form(request, None, allowed),
         "invite_form": invite_form or forms.InviteForm(allowed_roles=allowed),
@@ -302,6 +309,58 @@ def reset_member_password(request, pk):
         return _users_page(request)
     messages.success(request, f"Nueva contraseña temporal para {membership.user.full_name or membership.user.login_name}.")
     return _users_page(request, created=_access_message(request, membership.user, password))
+
+
+@tenant_required(action="users.change_roles", write=True)
+def edit_member(request, pk):
+    membership = get_object_or_404(Membership.objects.select_related("user"), pk=pk)
+    if not members.can_manage_member(membership, request.user):
+        messages.error(request, "No puedes modificar a esta persona. Los Dueños y Administradores los gestiona NautilusTech.")
+        return redirect("panel:users")
+    identity = members.can_edit_identity(membership)
+    initial = {
+        "full_name": membership.user.full_name,
+        "username": membership.user.username or "",
+        "email": membership.user.email or "",
+        "roles": sorted(membership.role_codes),
+        "status": membership.status if membership.status != "INVITADA" else "ACTIVA",
+    }
+    form = forms.EditMemberForm(request.POST or None, initial=initial, allowed_roles=members.COMPANY_CREATABLE_ROLES, identity=identity)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        try:
+            members.update_member(
+                membership=membership,
+                actor=request.user,
+                roles=d["roles"],
+                status=d["status"],
+                full_name=d.get("full_name") if identity else None,
+                username=d.get("username"),
+                email=d.get("email"),
+                request=request,
+            )
+            messages.success(
+                request, f"{d.get('full_name') or membership.user.full_name or membership.user.login_name}: cambios guardados."
+            )
+            return redirect("panel:users")
+        except members.MemberError as exc:
+            form.add_error(None, str(exc))
+    title = f"Editar a {membership.user.full_name or membership.user.login_name}"
+    note = "" if identity else "Esta persona también trabaja con otra empresa en FleetFlow: aquí solo cambias sus roles y su estado."
+    return render(request, "panel/edit_form.html", {"form": form, "title": title, "note": note, "back_url": reverse("panel:users")})
+
+
+@require_POST
+@tenant_required(action="users.suspend", write=True)
+def remove_member(request, pk):
+    membership = get_object_or_404(Membership.objects.select_related("user"), pk=pk)
+    name = membership.user.full_name or membership.user.login_name
+    try:
+        members.remove_member(membership=membership, actor=request.user, request=request)
+        messages.success(request, f"{name} ya no tiene acceso a la empresa. Su historial se conserva.")
+    except members.MemberError as exc:
+        messages.error(request, str(exc))
+    return redirect("panel:users")
 
 
 @require_POST
@@ -450,7 +509,13 @@ def _mfa_disable(request):
     return render(
         request,
         "panel/password_form.html",
-        {"form": form, "title": "Verificación en dos pasos", "email": request.user.login_name, "button": "Desactivar", "note": "Está activa."},
+        {
+            "form": form,
+            "title": "Verificación en dos pasos",
+            "email": request.user.login_name,
+            "button": "Desactivar",
+            "note": "Está activa.",
+        },
     )
 
 

@@ -13,9 +13,12 @@
           <td class="py-2 pr-3">{% for r in m.roles.all %}<span class="ff-badge mr-1 bg-primary-tint text-primary">{{ r.get_role_display }}</span>{% endfor %}</td>
           <td class="py-2 pr-3">{% if m.status == "ACTIVA" %}<span class="ff-badge bg-success-tint text-success">✓ Activa</span>{% else %}<span class="ff-badge bg-warning-tint text-warning">! {{ m.get_status_display }}</span>{% endif %}
             {% if m.user.must_change_password %}<br><span class="text-sm text-muted" title="Aún no ha creado su propia contraseña">Contraseña temporal sin cambiar</span>{% endif %}</td>
-          <td class="py-2 text-right">{% if row.can_reset and can_manage %}
+          <td class="py-2 text-right"><div class="flex flex-wrap justify-end gap-2">{% if row.can_reset and can_manage %}
             <form method="post" action="{% url 'panel:reset-member-password' m.id %}" hx-post="{% url 'panel:reset-member-password' m.id %}" hx-target="#users-body" hx-swap="innerHTML">{% csrf_token %}<button class="ff-btn-secondary !min-h-9 text-sm" data-ff-confirm="¿Dar una nueva contraseña temporal a {{ m.user.full_name|default:m.user.login_name }}? La actual deja de servir y se cierra su sesión en el celular.">Nueva contraseña temporal</button></form>
-          {% endif %}</td>
+          {% endif %}{% if row.can_edit and can_manage %}
+            <a class="ff-btn-secondary !min-h-9 text-sm" href="{% url 'panel:edit-member' m.id %}" aria-label="Editar a {{ m.user.full_name|default:m.user.login_name }}">Editar</a>
+            <form method="post" action="{% url 'panel:remove-member' m.id %}">{% csrf_token %}<button class="ff-btn-danger !min-h-9 text-sm" aria-label="Eliminar a {{ m.user.full_name|default:m.user.login_name }}" data-ff-confirm="¿Eliminar a {{ m.user.full_name|default:m.user.login_name }} de la empresa? Pierde el acceso de inmediato (también en el celular). Sus gastos, servicios y su ficha de conductor se conservan.">Eliminar</button></form>
+          {% endif %}</div></td>
         </tr>
       {% endwith %}{% endfor %}
       </tbody>

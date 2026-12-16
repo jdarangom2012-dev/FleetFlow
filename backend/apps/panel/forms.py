@@ -196,6 +196,39 @@ class CreateMemberForm(forms.Form):
         return data
 
 
+class EditMemberForm(forms.Form):
+    """Editar una persona de la empresa (Juan, 16-dic-2026). Nombre, usuario y correo solo si la cuenta es exclusiva."""
+
+    full_name = forms.CharField(label="Nombre completo", max_length=150, widget=forms.TextInput(attrs={"class": INPUT}))
+    username = forms.CharField(
+        label="Usuario",
+        max_length=30,
+        required=False,
+        help_text="Con este nombre ingresa a la app. Letras minúsculas, números, punto o guion.",
+        widget=forms.TextInput(attrs={"class": INPUT, "autocapitalize": "none", "autocomplete": "off"}),
+    )
+    email = forms.EmailField(label="Correo (opcional)", required=False, widget=forms.EmailInput(attrs={"class": INPUT}))
+    roles = forms.MultipleChoiceField(
+        label="Roles", choices=Role.choices, help_text="Una persona puede tener varios roles.", widget=forms.CheckboxSelectMultiple
+    )
+    status = forms.ChoiceField(
+        label="Estado",
+        choices=[("ACTIVA", "Activa"), ("SUSPENDIDA", "Suspendida")],
+        help_text="Suspendida: no puede ingresar, pero conserva su cuenta y su historial.",
+        widget=forms.Select(attrs={"class": INPUT}),
+    )
+
+    def __init__(self, *args, allowed_roles=(), identity=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["roles"].choices = [c for c in Role.choices if c[0] in allowed_roles]
+        if not identity:
+            for f in ("full_name", "username", "email"):
+                del self.fields[f]
+
+    def clean_username(self):
+        return (self.cleaned_data.get("username") or "").strip().lower()
+
+
 class ChangeRequestForm(forms.Form):
     message = forms.CharField(
         label="¿Qué necesitas?",

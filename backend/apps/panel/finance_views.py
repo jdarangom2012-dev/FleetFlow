@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.core.files.storage import default_storage
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.permissions import can
@@ -164,6 +165,39 @@ def advances(request):
             "can_manage": can_manage and request.subscription_operative,
         },
     )
+
+
+@tenant_required(action="advances.manage", module="SETTLEMENTS", write=True)
+def advance_edit(request, pk):
+    adv = get_object_or_404(Advance.objects.select_related("driver"), pk=pk)
+    back = f"{reverse('panel:advances')}?semana={money.week_start(timezone.localdate(adv.delivered_at)).isoformat()}"
+    if adv.status != "ENTREGADO":
+        messages.error(request, "Solo se modifican bases que no están en una liquidación ni anuladas.")
+        return redirect(back)
+    drivers = Driver.objects.filter(deleted_at__isnull=True).order_by("full_name")
+    if adv.driver.deleted_at is not None:
+        drivers = Driver.objects.filter(pk=adv.driver_id) | drivers
+    initial = {"driver": str(adv.driver_id), "amount_cop": adv.amount_cop, "day": timezone.localdate(adv.delivered_at), "notes": adv.notes}
+    form = BaseForm(request.POST or None, drivers=drivers, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        day = d["day"] or timezone.localdate()
+        try:
+            same_day = day == timezone.localdate(adv.delivered_at)
+            money.update_advance(
+                adv,
+                actor=request.user,
+                driver=drivers.get(pk=d["driver"]),
+                amount_cop=d["amount_cop"],
+                delivered_at=adv.delivered_at if same_day else money.base_delivered_at(day),
+                notes=d["notes"],
+                request=request,
+            )
+            messages.success(request, "Base actualizada.")
+            return redirect(f"{reverse('panel:advances')}?semana={money.week_start(day).isoformat()}")
+        except BusinessError as exc:
+            _err(request, exc)
+    return render(request, "panel/edit_form.html", {"form": form, "title": "Editar base", "back_url": back})
 
 
 class SettlementForm(forms.Form):

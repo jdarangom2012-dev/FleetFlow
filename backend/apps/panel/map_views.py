@@ -9,7 +9,8 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, transaction
 from django.http import JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -181,6 +182,38 @@ def geofences(request):
         request,
         "panel/geofences.html",
         {"form": form, "fences": fences_json(), "rows": Geofence.objects.filter(deleted_at__isnull=True), "can_manage": can_manage},
+    )
+
+
+@tenant_required(action="geofences.manage", module="GEOFENCES", write=True)
+def geofence_edit(request, pk):
+    g = get_object_or_404(Geofence, pk=pk, deleted_at__isnull=True)
+    before = {f: getattr(g, f) for f in GeofenceForm.Meta.fields}
+    form = GeofenceForm(request.POST or None, instance=g)
+    if g.kind != "CIRCULO":  # los polígonos solo cambian nombre y velocidad aquí
+        for f in ("latitude", "longitude", "radius_m"):
+            form.fields.pop(f)
+    if request.method == "POST" and form.is_valid():
+        try:
+            with transaction.atomic():
+                g = form.save()
+        except (DatabaseError, ValidationError):
+            form.add_error(None, "La forma de la geocerca no es válida.")
+        else:
+            changes = {f: {"anterior": str(v), "nuevo": str(getattr(g, f))} for f, v in before.items() if v != getattr(g, f)}
+            audit.record(
+                category=Category.DATA,
+                action="Geocerca modificada",
+                request=request,
+                tenant_id=request.tenant_id,
+                scope=Scope.TENANT,
+                obj=g,
+                changes=changes,
+            )
+            messages.success(request, "Geocerca actualizada.")
+            return redirect("panel:geofences")
+    return render(
+        request, "panel/edit_form.html", {"form": form, "title": f"Editar geocerca {g.name}", "back_url": reverse("panel:geofences")}
     )
 
 

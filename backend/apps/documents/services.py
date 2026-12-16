@@ -213,3 +213,27 @@ def void(doc: Document, *, actor, reason: str, request=None) -> Document:
     _notify(doc)
     _audit("Documento anulado", doc, actor, request, reason=reason)
     return doc
+
+
+@transaction.atomic
+def update(doc: Document, *, actor, name: str, number: str, expires_at, request=None) -> Document:
+    """Corrige nombre, número o vencimiento del documento actual (Juan, 16-dic-2026). Para renovarlo se registra uno nuevo."""
+    doc = Document.objects.select_for_update(of=("self",)).select_related("vehicle", "driver").get(pk=doc.pk)
+    if doc.status != DocumentStatus.CURRENT:
+        raise BusinessError(status_code=409, code="not_current", title="Solo se modifica el documento actual.")
+    changes = {}
+    for field, value in (("name", (name or "")[:80]), ("number", (number or "")[:40]), ("expires_at", expires_at)):
+        if getattr(doc, field) != value:
+            changes[field] = {"anterior": str(getattr(doc, field)), "nuevo": str(value)}
+            setattr(doc, field, value)
+    if not changes:
+        return doc
+    if doc.type == DocumentType.OTHER and not doc.name:
+        raise BusinessError(status_code=422, code="name_required", title="Escribe el nombre del documento.")
+    doc.save()
+    if doc.type == DocumentType.LICENSE and "expires_at" in changes:
+        doc.driver.license_expiry = doc.expires_at
+        doc.driver.save(update_fields=["license_expiry", "updated_at", "version"])
+    _notify(doc)
+    _audit("Documento modificado", doc, actor, request, changes=changes)
+    return doc

@@ -249,3 +249,63 @@ def cancel(order, *, actor, reason: str, request=None):
     _release(order, vehicle, actor, request)
     _audit("Orden de mantenimiento cancelada", order, actor, request, reason=reason)
     return order
+
+
+@transaction.atomic
+def update_plan(plan, *, actor, name, every_km=None, every_days=None, last_km=None, last_date=None, request=None):
+    """Corrige un plan activo (Juan, 16-dic-2026). El vehículo no cambia: para otro vehículo se crea otro plan."""
+    plan = MaintenancePlan.objects.select_for_update(of=("self",)).select_related("vehicle").get(pk=plan.pk)
+    if not plan.active:
+        raise BusinessError(status_code=409, code="inactive_plan", title="Solo se modifican planes activos.")
+    if not every_km and not every_days:
+        raise BusinessError(status_code=422, code="interval_required", title="Indica cada cuántos km, cada cuántos días, o ambos.")
+    last_km = plan.last_km if last_km is None else last_km
+    last_date = last_date or plan.last_date
+    if last_km > plan.vehicle.odometer_km:
+        raise BusinessError(
+            status_code=422,
+            code="odometer_higher",
+            title=f"El último mantenimiento no puede superar el odómetro actual ({plan.vehicle.odometer_km} km).",
+        )
+    if last_date > today(plan.tenant_id):
+        raise BusinessError(status_code=422, code="future_date", title="La fecha del último mantenimiento está en el futuro.")
+    changes = {}
+    values = {
+        "name": name.strip()[:80],
+        "every_km": every_km or None,
+        "every_days": every_days or None,
+        "last_km": last_km,
+        "last_date": last_date,
+    }
+    for field, value in values.items():
+        if getattr(plan, field) != value:
+            changes[field] = {"anterior": str(getattr(plan, field)), "nuevo": str(value)}
+            setattr(plan, field, value)
+    if not changes:
+        return plan
+    try:
+        with transaction.atomic():
+            plan.save()
+    except IntegrityError as exc:
+        if "maintenance_plan_active_name" not in str(exc):
+            raise
+        raise BusinessError(status_code=409, code="duplicate_plan", title="Ese vehículo ya tiene un plan activo con ese nombre.") from None
+    _audit("Plan de mantenimiento modificado", plan, actor, request, changes=changes)
+    return plan
+
+
+@transaction.atomic
+def update_order(order, *, actor, title, due_date=None, workshop="", request=None):
+    """Corrige el trabajo, la fecha o el taller de una orden abierta."""
+    order = MaintenanceOrder.objects.select_for_update(of=("self",)).get(pk=order.pk)
+    if order.status not in OPEN_STATUSES:
+        raise BusinessError(status_code=409, code="closed_order", title="Solo se modifican órdenes abiertas.")
+    changes = {}
+    for field, value in (("title", title.strip()[:120]), ("due_date", due_date), ("workshop", (workshop or "").strip()[:120])):
+        if getattr(order, field) != value:
+            changes[field] = {"anterior": str(getattr(order, field)), "nuevo": str(value)}
+            setattr(order, field, value)
+    if changes:
+        order.save()
+        _audit("Orden de mantenimiento modificada", order, actor, request, changes=changes)
+    return order

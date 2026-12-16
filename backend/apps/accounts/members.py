@@ -16,6 +16,7 @@ import secrets
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import F
 
 from apps.audit import services as audit
 from apps.audit.models import Category, Scope
@@ -199,3 +200,128 @@ def reset_password(*, membership: Membership, actor, request=None) -> str:
         membership.user, password, actor=actor, tenant_id=membership.tenant_id, request=request, scope=Scope.TENANT, generated=True
     )
     return password
+
+
+# ------------------------------------------------------- Editar y quitar personas (Juan, 16-dic-2026)
+
+
+def _exclusive(membership: Membership) -> bool:
+    with context.system_context():
+        return not Membership.all_objects.filter(user_id=membership.user_id).exclude(tenant_id=membership.tenant_id).exists()
+
+
+def can_manage_member(membership: Membership, actor) -> bool:
+    """La empresa edita y quita solo a sus personas: nunca a sí misma, ni a Dueños/Administradores ni a personal de NautilusTech."""
+    if membership.user_id == actor.pk or membership.user.is_staff:
+        return False
+    return not (membership.role_codes & PLATFORM_ONLY_ROLES)
+
+
+def can_edit_identity(membership: Membership) -> bool:
+    """Nombre, usuario y correo solo si la cuenta es exclusiva de esta empresa (no afectar otras empresas)."""
+    return _exclusive(membership)
+
+
+@transaction.atomic
+def update_member(
+    *, membership: Membership, actor, roles: list[str], status: str, full_name=None, username=None, email=None, request=None
+) -> None:
+    if not can_manage_member(membership, actor):
+        raise MemberError("No puedes modificar a esta persona. Los Dueños y Administradores los gestiona NautilusTech.")
+    roles_set = set(roles or [])
+    if not roles_set or roles_set - COMPANY_CREATABLE_ROLES:
+        raise MemberError("Selecciona al menos un rol válido. Los Dueños y Administradores los nombra NautilusTech.")
+    if status not in (MembershipStatus.ACTIVE, MembershipStatus.SUSPENDED):
+        raise MemberError("Estado no válido.")
+    user = User.objects.select_for_update().get(pk=membership.user_id)
+    changes = {}
+    if full_name is not None and _exclusive(membership):
+        username = (username or "").strip().lower() or user.username
+        email = (email or "").strip().lower() or None
+        full_name = full_name.strip()
+        if not full_name:
+            raise MemberError("Escribe el nombre de la persona.")
+        if not username and not email:
+            raise MemberError("La persona necesita un usuario o un correo para ingresar.")
+        if username != user.username and User.objects.filter(username=username).exclude(pk=user.pk).exists():
+            raise MemberError("Ese usuario ya existe. Prueba con otro, por ejemplo agregando un número.")
+        if email and email != user.email and User.objects.filter(email=email).exclude(pk=user.pk).exists():
+            raise MemberError("Ese correo ya tiene cuenta en FleetFlow.")
+        for field, value in (("full_name", full_name), ("username", username), ("email", email)):
+            if getattr(user, field) != value:
+                changes[field] = {"anterior": getattr(user, field), "nuevo": value}
+                setattr(user, field, value)
+        if changes:
+            try:
+                user.full_clean(exclude=["password"])
+            except ValidationError as exc:
+                raise MemberError(" ".join(exc.messages))
+            try:
+                with transaction.atomic():
+                    user.save(update_fields=["full_name", "username", "email"])
+            except IntegrityError:
+                raise MemberError("Ese usuario o correo acaba de ser tomado. Prueba con otro.")
+    current = membership.role_codes
+    if current != roles_set:
+        MembershipRole.objects.filter(membership=membership, role__in=current - roles_set).delete()
+        for role in roles_set - current:
+            MembershipRole.objects.create(membership=membership, role=role)
+        changes["roles"] = {"anterior": sorted(current), "nuevo": sorted(roles_set)}
+        if Role.DRIVER in roles_set - current:
+            from apps.fleet.models import Driver
+
+            if not Driver.objects.filter(user_id=user.pk, deleted_at__isnull=True).exists():
+                _link_driver(user, full_name=user.full_name or user.login_name, phone="", document_last4="", driver=None)
+    if membership.status != status:
+        changes["estado"] = {"anterior": membership.status, "nuevo": status}
+        membership.status = status
+    if not changes:
+        return
+    membership.save(update_fields=["status", "updated_at", "version"])
+    audit.record(
+        category=Category.PERMISSION,
+        action="Persona modificada por la empresa",
+        request=request,
+        actor=actor,
+        tenant_id=membership.tenant_id,
+        scope=Scope.TENANT,
+        obj=membership,
+        changes=changes,
+    )
+
+
+@transaction.atomic
+def remove_member(*, membership: Membership, actor, request=None) -> None:
+    """Quita a la persona de la empresa. Sus gastos, servicios y ficha de conductor se conservan.
+
+    Si la cuenta solo pertenecía a esta empresa, queda desactivada y se cierran sus sesiones (web y celular).
+    """
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
+    from apps.fleet.models import Driver
+
+    if not can_manage_member(membership, actor):
+        raise MemberError("No puedes eliminar a esta persona. Los Dueños y Administradores los gestiona NautilusTech.")
+    user = membership.user
+    exclusive = _exclusive(membership)
+    roles = sorted(membership.role_codes)
+    Driver.objects.filter(user_id=user.pk).update(
+        user=None, version=F("version") + 1
+    )  # la ficha queda para el historial y se puede volver a vincular
+    audit.record(
+        category=Category.PERMISSION,
+        action="Persona eliminada de la empresa",
+        request=request,
+        actor=actor,
+        tenant_id=membership.tenant_id,
+        scope=Scope.TENANT,
+        obj=membership,
+        changes={"persona": user.full_name or user.login_name, "roles": roles, "cuenta_desactivada": exclusive},
+    )
+    MembershipRole.objects.filter(membership=membership).delete()
+    membership.delete()
+    if exclusive:
+        with context.system_context():
+            User.objects.filter(pk=user.pk).update(is_active=False)
+            for tok in OutstandingToken.objects.filter(user_id=user.pk, blacklistedtoken__isnull=True):
+                BlacklistedToken.objects.get_or_create(token=tok)

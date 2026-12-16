@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.core.files.storage import default_storage
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.permissions import can
@@ -150,6 +151,30 @@ def documents(request):
     )
 
 
+class DocumentEditForm(forms.Form):
+    name = _text("Nombre", "Solo para el tipo Otro. Ejemplo: Permiso de circulación.", required=False, max_length=80)
+    number = _text("Número", "Opcional. Como aparece en el documento.", required=False, max_length=40)
+    expires_at = _date("Vence el", "Último día de vigencia escrito en el documento. Para una renovación, registra el documento nuevo.")
+
+
+@tenant_required(action="documents.manage", module="DOCUMENTS", write=True)
+def document_edit(request, pk):
+    doc = get_object_or_404(Document.objects.select_related("vehicle", "driver"), pk=pk)
+    if doc.status != DocumentStatus.CURRENT:
+        messages.error(request, "Solo se modifica el documento actual.")
+        return redirect("panel:documents")
+    form = DocumentEditForm(request.POST or None, initial={"name": doc.name, "number": doc.number, "expires_at": doc.expires_at})
+    if request.method == "POST" and form.is_valid():
+        try:
+            docs.update(doc, actor=request.user, request=request, **form.cleaned_data)
+            messages.success(request, "Documento actualizado.")
+            return redirect("panel:documents")
+        except BusinessError as exc:
+            _err(request, exc)
+    title = f"Editar {doc.label} · {doc.subject}"
+    return render(request, "panel/edit_form.html", {"form": form, "title": title, "back_url": reverse("panel:documents")})
+
+
 @tenant_required(action="documents.view", module="DOCUMENTS")
 def document_file(request, pk):
     doc = get_object_or_404(Document, pk=pk)
@@ -248,6 +273,56 @@ def maintenance(request):
             "show_costs": can(request.roles, "maintenance.costs"),
         },
     )
+
+
+class PlanEditForm(forms.Form):
+    name = _text("Trabajo", "Ejemplo: Cambio de aceite.", max_length=80)
+    every_km = _int(
+        "Cada (km)", "Ejemplo: 5000. Puedes usar km, días o ambos; cuenta lo que ocurra primero.", min_value=100, max_value=500_000
+    )
+    every_days = _int("Cada (días)", "Ejemplo: 180.", min_value=1, max_value=3650)
+    last_km = _int("Último (km)", "Odómetro del último mantenimiento.")
+    last_date = _date("Último (fecha)", "Cuándo se hizo por última vez.", required=False)
+
+
+@tenant_required(action="maintenance.manage", module="MAINTENANCE", write=True)
+def maintenance_plan_edit(request, pk):
+    plan = get_object_or_404(MaintenancePlan.objects.select_related("vehicle"), pk=pk, active=True)
+    fields = ("name", "every_km", "every_days", "last_km", "last_date")
+    form = PlanEditForm(request.POST or None, initial={f: getattr(plan, f) for f in fields})
+    if request.method == "POST" and form.is_valid():
+        try:
+            maint.update_plan(plan, actor=request.user, request=request, **form.cleaned_data)
+            messages.success(request, "Plan actualizado.")
+            return redirect("panel:maintenance")
+        except BusinessError as exc:
+            _err(request, exc)
+    title = f"Editar plan {plan.name} · {plan.vehicle.plate}"
+    return render(request, "panel/edit_form.html", {"form": form, "title": title, "back_url": reverse("panel:maintenance")})
+
+
+class OrderEditForm(forms.Form):
+    title = _text("Trabajo", "Ejemplo: Cambio de pastillas de freno.")
+    due_date = _date("Fecha programada", "Cuándo se hará. Opcional.", required=False)
+    workshop = _text("Taller", "Opcional.", required=False)
+
+
+@tenant_required(action="maintenance.manage", module="MAINTENANCE", write=True)
+def maintenance_order_edit(request, pk):
+    order = get_object_or_404(MaintenanceOrder.objects.select_related("vehicle"), pk=pk)
+    back = reverse("panel:maintenance-order", kwargs={"pk": pk})
+    if order.status not in OPEN_STATUSES:
+        messages.error(request, "Solo se modifican órdenes abiertas.")
+        return redirect(back)
+    form = OrderEditForm(request.POST or None, initial={"title": order.title, "due_date": order.due_date, "workshop": order.workshop})
+    if request.method == "POST" and form.is_valid():
+        try:
+            maint.update_order(order, actor=request.user, request=request, **form.cleaned_data)
+            messages.success(request, "Orden actualizada.")
+            return redirect(back)
+        except BusinessError as exc:
+            _err(request, exc)
+    return render(request, "panel/edit_form.html", {"form": form, "title": f"Editar orden · {order.vehicle.plate}", "back_url": back})
 
 
 class CloseForm(forms.Form):
