@@ -26,6 +26,7 @@ urlpatterns = [
     path("vehiculos/<uuid:pk>/eliminar/", fleet_views.vehicle_delete, name="vehicle-delete"),
     path("conductores/", fleet_views.drivers, name="drivers"),
     path("conductores/<uuid:pk>/editar/", fleet_views.driver_edit, name="driver-edit"),
+    path("conductores/<uuid:pk>/acceso/", fleet_views.driver_access, name="driver-access"),
     path("conductores/<uuid:pk>/eliminar/", fleet_views.driver_delete, name="driver-delete"),
     path("clientes/", fleet_views.customers, name="customers"),
     path("clientes/<uuid:pk>/editar/", fleet_views.customer_edit, name="customer-edit"),

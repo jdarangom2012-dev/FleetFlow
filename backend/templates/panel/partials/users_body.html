@@ -41,20 +41,7 @@
   </section>
 
   <div class="space-y-4">
-  {% if created %}
-  <section class="ff-card border-2 border-primary" aria-labelledby="accesos" data-testid="datos-acceso">
-    <h2 id="accesos" class="mb-1 font-semibold">Datos de acceso de {{ created.name }}</h2>
-    <p class="mb-3 text-sm text-muted">Se muestran <strong>solo esta vez</strong>. Envíalos ahora; si se pierden, da una nueva contraseña temporal.</p>
-    <dl class="mb-3 space-y-1">
-      <div><dt class="inline text-muted">Usuario:</dt> <dd class="inline font-mono font-semibold">{{ created.login }}</dd></div>
-      <div><dt class="inline text-muted">Contraseña temporal:</dt> <dd class="inline font-mono font-semibold" data-testid="clave-temporal">{{ created.password }}</dd></div>
-    </dl>
-    <textarea id="mensaje-acceso" class="ff-input mb-3 h-40 w-full text-sm" readonly aria-label="Mensaje para enviar">{{ created.text }}</textarea>
-    <a class="ff-btn-primary mb-2 flex w-full items-center justify-center" href="{{ created.whatsapp_url }}" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
-    {% if not created.has_number %}<p class="mb-2 text-sm text-muted">Sin celular registrado: WhatsApp te dejará elegir el contacto.</p>{% endif %}
-    <button type="button" class="ff-btn-secondary w-full" data-ff-copy="mensaje-acceso">Copiar mensaje</button>
-  </section>
-  {% endif %}
+  {% if created %}{% include "panel/partials/access_card.html" %}{% endif %}
 
   {% if can_manage %}
   <section class="ff-card" aria-labelledby="crear">

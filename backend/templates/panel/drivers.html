@@ -2,16 +2,17 @@
 {% block title %}Conductores{% endblock %}
 {% block content %}
 <h1 class="mb-1 text-2xl font-semibold">Conductores</h1>
-<p class="mb-4 text-muted">Para que un conductor use la app, invítalo en <a class="text-primary underline" href="{% url 'panel:users' %}">Usuarios</a> con el rol Conductor y vincula aquí su cuenta.</p>
+<p class="mb-4 text-muted">Al registrar un conductor puedes crearle de una vez su usuario para la app: te mostramos la contraseña temporal para enviársela por WhatsApp. A los que ya están sin usuario, usa «Crear acceso a la app».</p>
 <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
   <section class="ff-card lg:col-span-2">
     {% if drivers %}
     <div class="overflow-x-auto"><table class="w-full text-left text-sm">
-      <thead><tr class="border-b border-divider text-muted"><th class="py-2 pr-3">Nombre</th><th class="py-2 pr-3">Cuenta</th><th class="py-2 pr-3">Licencia</th><th class="py-2 pr-3">Estado</th>{% if can_manage %}<th class="py-2">Acciones</th>{% endif %}</tr></thead>
+      <thead><tr class="border-b border-divider text-muted"><th class="py-2 pr-3">Nombre</th><th class="py-2 pr-3">Usuario de la app</th><th class="py-2 pr-3">Licencia</th><th class="py-2 pr-3">Estado</th>{% if can_manage %}<th class="py-2">Acciones</th>{% endif %}</tr></thead>
       <tbody>{% for d in drivers %}
         <tr class="border-b border-divider">
           <td class="py-2 pr-3 font-semibold">{{ d.full_name }}<br><span class="font-normal text-muted">{{ d.phone }}</span></td>
-          <td class="py-2 pr-3">{% if d.user %}{{ d.user.login_name }}{% else %}Sin cuenta{% endif %}</td>
+          <td class="py-2 pr-3">{% if d.user %}{{ d.user.login_name }}{% else %}<span class="text-muted">Sin acceso</span>{% if can_manage %}
+            <form method="post" action="{% url 'panel:driver-access' d.id %}" class="mt-1">{% csrf_token %}<button class="ff-btn-primary !min-h-9 text-sm" data-ff-confirm="¿Crear usuario y contraseña temporal para {{ d.full_name }}? Te los mostramos para enviarlos por WhatsApp.">Crear acceso a la app</button></form>{% endif %}{% endif %}</td>
           <td class="py-2 pr-3">{{ d.license_category|default:"—" }}
             {% if d.license_expiry %}{% if d.license_expiry < today %}<span class="ff-badge bg-error-tint text-error">⛔ Vencida {{ d.license_expiry|date:"d/m/Y" }}</span>{% else %}<span class="text-muted">vence {{ d.license_expiry|date:"d/m/Y" }}</span>{% endif %}{% endif %}</td>
           <td class="py-2 pr-3">{{ d.get_status_display }}</td>
@@ -29,11 +30,14 @@
     </table></div>
     {% else %}<p class="text-muted">Aún no hay conductores.</p>{% endif %}
   </section>
+  {% if can_manage or created %}<div class="space-y-4">
+  {% if created %}{% include "panel/partials/access_card.html" %}{% endif %}
   {% if can_manage %}
   <section class="ff-card">
     <h2 class="mb-3 font-semibold">Registrar conductor</h2>
-    <form method="post" novalidate>{% csrf_token %}{% for field in form %}{% include "panel/partials/field.html" %}{% endfor %}<button class="ff-btn-primary w-full">Agregar conductor</button></form>
+    <form method="post" novalidate>{% csrf_token %}{% for e in form.non_field_errors %}<p class="mb-3 font-semibold text-error" role="alert">Error: {{ e }}</p>{% endfor %}{% for field in form %}{% include "panel/partials/field.html" %}{% endfor %}<button class="ff-btn-primary w-full">Agregar conductor</button></form>
   </section>
   {% endif %}
+  </div>{% endif %}
 </div>
 {% endblock %}

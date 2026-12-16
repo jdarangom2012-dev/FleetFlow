@@ -4,9 +4,11 @@ from datetime import timedelta
 
 from django import forms
 from django.contrib import messages
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from apps.accounts.models import Membership, MembershipRole
 from apps.accounts.permissions import can
@@ -146,9 +148,9 @@ class DriverForm(forms.Form):
         label="Nombre completo", max_length=150, help_text="Como aparece en la licencia.", widget=forms.TextInput(attrs={"class": INPUT})
     )
     user = forms.ChoiceField(
-        label="Cuenta en la app",
+        label="Usuario con el que entra a la app",
         required=False,
-        help_text="Persona invitada con el rol Conductor. Sin cuenta, no podrá usar la app.",
+        help_text="Una persona de Usuarios con el rol Conductor que aún no está vinculada a otro conductor.",
         widget=forms.Select(attrs={"class": INPUT}),
     )
     phone = forms.CharField(
@@ -184,26 +186,136 @@ def _driver_user_choices(tenant_id):
     return [(str(m.user_id), m.user.full_name or m.user.login_name) for m in users if m.user_id not in taken]
 
 
-@tenant_required(action="fleet.view", module="CORE")
-def drivers(request):
-    can_manage = can(request.roles, "drivers.manage")
-    form = DriverForm(request.POST or None, user_choices=_driver_user_choices(request.tenant_id))
-    if request.method == "POST" and can_manage and request.subscription_operative and form.is_valid():
-        data = dict(form.cleaned_data)
-        data["user_id"] = data.pop("user") or None
-        Driver.objects.create(**data)
-        messages.success(request, f"Conductor {data['full_name']} registrado.")
-        return redirect("panel:drivers")
-    return render(
+ACCESS_NEW, ACCESS_EXISTING, ACCESS_NONE = "nuevo", "existente", "ninguno"
+
+
+class DriverCreateForm(DriverForm):
+    """Registrar conductor y, en el mismo paso, su usuario para la app (Juan, 16-dic-2026)."""
+
+    access = forms.ChoiceField(
+        label="Acceso a la app",
+        choices=[
+            (ACCESS_NEW, "Crearle usuario y contraseña ahora (recomendado)"),
+            (ACCESS_EXISTING, "Ya tiene usuario en FleetFlow: vincularlo"),
+            (ACCESS_NONE, "Sin acceso por ahora"),
+        ],
+        initial=ACCESS_NEW,
+        required=False,
+        help_text="Con usuario, el conductor ve sus servicios y registra gastos en el celular.",
+        widget=forms.RadioSelect,
+    )
+    username = forms.CharField(
+        label="Usuario (opcional)",
+        max_length=30,
+        required=False,
+        help_text="Con este nombre ingresa a la app. Si lo dejas vacío lo creamos del nombre, por ejemplo carlos.rios.",
+        widget=forms.TextInput(attrs={"class": INPUT, "autocapitalize": "none", "autocomplete": "off"}),
+    )
+    field_order = ["full_name", "phone", "license_category", "license_expiry", "access", "username", "user"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["user"].help_text = "Solo si elegiste «Ya tiene usuario». " + self.fields["user"].help_text
+        self.fields["phone"].help_text = "Para emergencias en ruta y para enviarle por WhatsApp sus datos de acceso."
+        if len(self.fields["user"].choices) <= 1:  # no hay cuentas para vincular
+            self.fields["access"].choices = [c for c in self.fields["access"].choices if c[0] != ACCESS_EXISTING]
+            del self.fields["user"]
+
+    def clean_username(self):
+        return (self.cleaned_data.get("username") or "").strip().lower()
+
+    def clean(self):
+        d = super().clean()
+        if not d.get("access"):  # formularios sin la opción (integraciones anteriores): se respeta lo enviado
+            d["access"] = ACCESS_EXISTING if d.get("user") else ACCESS_NONE
+        if d.get("access") == ACCESS_EXISTING and not d.get("user"):
+            self.add_error("user", "Elige el usuario que ya tiene.")
+        return d
+
+
+def _drivers_page(request, form, created=None):
+    resp = render(
         request,
         "panel/drivers.html",
         {
             "form": form,
             "drivers": Driver.objects.filter(deleted_at__isnull=True).select_related("user"),
-            "can_manage": can_manage,
+            "can_manage": can(request.roles, "drivers.manage"),
             "today": timezone.localdate(),
+            "created": created,
         },
     )
+    if created:
+        resp["Cache-Control"] = "no-store"  # la contraseña temporal no se guarda en el navegador
+    return resp
+
+
+def _new_driver_access(request, *, full_name, username="", phone="", driver=None):
+    """Crea el usuario con rol Conductor (y la ficha si no existe). Devuelve los datos de acceso para mostrar una vez."""
+    from apps.accounts import members
+
+    from .views import _access_message
+
+    user, password = members.create_member(
+        tenant_id=request.tenant_id,
+        full_name=full_name,
+        username=username,
+        roles=["DRIVER"],
+        phone=phone,
+        driver=driver,
+        actor=request.user,
+        request=request,
+    )
+    return user, _access_message(request, user, password)
+
+
+@tenant_required(action="fleet.view", module="CORE")
+def drivers(request):
+    from apps.accounts import members
+
+    can_manage = can(request.roles, "drivers.manage")
+    form = DriverCreateForm(request.POST or None, user_choices=_driver_user_choices(request.tenant_id))
+    if request.method == "POST" and can_manage and request.subscription_operative and form.is_valid():
+        data = dict(form.cleaned_data)
+        access, username = data.pop("access"), data.pop("username")
+        user_id = data.pop("user", None) or None
+        if access == ACCESS_NEW:
+            try:
+                with transaction.atomic():
+                    user, created = _new_driver_access(request, full_name=data["full_name"], username=username, phone=data["phone"])
+                    Driver.objects.filter(user=user, deleted_at__isnull=True).update(
+                        license_category=data["license_category"], license_expiry=data["license_expiry"]
+                    )
+            except members.MemberError as exc:
+                form.add_error("username" if "usuario" in str(exc).lower() else None, str(exc))
+            else:
+                messages.success(request, f"Conductor {data['full_name']} registrado con acceso a la app. Envíale sus datos.")
+                return _drivers_page(request, DriverCreateForm(user_choices=_driver_user_choices(request.tenant_id)), created)
+        else:
+            Driver.objects.create(**data, user_id=user_id if access == ACCESS_EXISTING else None)
+            messages.success(request, f"Conductor {data['full_name']} registrado.")
+            return redirect("panel:drivers")
+    return _drivers_page(request, form)
+
+
+@require_POST
+@tenant_required(action="drivers.manage", write=True)
+def driver_access(request, pk):
+    """«Crear acceso a la app» para un conductor que se registró sin usuario."""
+    from apps.accounts import members
+
+    d = get_object_or_404(Driver, pk=pk, deleted_at__isnull=True)
+    if d.user_id:
+        messages.info(request, f"{d.full_name} ya tiene usuario. Si olvidó la contraseña, dale una nueva en Usuarios.")
+        return redirect("panel:drivers")
+    try:
+        with transaction.atomic():
+            _, created = _new_driver_access(request, full_name=d.full_name, phone=d.phone, driver=d)
+    except members.MemberError as exc:
+        messages.error(request, str(exc))
+        return redirect("panel:drivers")
+    messages.success(request, f"{d.full_name} ya tiene acceso a la app. Envíale sus datos.")
+    return _drivers_page(request, DriverCreateForm(user_choices=_driver_user_choices(request.tenant_id)), created)
 
 
 class DriverEditForm(DriverForm):
