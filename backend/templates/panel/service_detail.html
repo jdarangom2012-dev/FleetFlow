@@ -30,6 +30,16 @@
     </ol>
   </section>
   <div class="space-y-4">
+    {% if can_edit or can_delete %}
+    <section class="ff-card flex flex-wrap gap-2" aria-label="Modificar o eliminar">
+      {% if can_edit %}<a class="ff-btn-secondary flex-1" href="{% url 'panel:service-edit' s.id %}">Editar servicio</a>{% endif %}
+      {% if can_delete %}
+      <form method="post" action="{% url 'panel:service-delete' s.id %}" class="flex-1">{% csrf_token %}
+        <button class="ff-btn-danger w-full" data-ff-confirm="¿Eliminar este servicio? Se borra por completo y desaparece de la app del conductor. Si prefieres dejar constancia, usa «Cancelar servicio».">Eliminar servicio</button>
+      </form>
+      {% endif %}
+    </section>
+    {% endif %}
     {% if can_billing %}
     <section class="ff-card" aria-labelledby="facturacion">
       <h2 id="facturacion" class="mb-2 flex items-center gap-2 font-semibold">Facturación <button type="button" class="ff-help" aria-label="Ayuda: Facturación" data-ff-tip="Solo el Administrador y el Dueño ven y cambian la tarifa y si el servicio ya se facturó. El conductor y los demás roles no la ven.">?</button></h2>

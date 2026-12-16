@@ -7,7 +7,17 @@
   <section class="ff-card lg:col-span-2">
     {% if customers %}
     <ul class="divide-y divide-divider">{% for c in customers %}
-      <li class="py-2"><span class="font-semibold">{{ c.name }}</span> <span class="text-muted">· {{ c.contact_name|default:"" }} {{ c.phone|default:"" }}</span></li>{% endfor %}
+      <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+        <span><span class="font-semibold">{{ c.name }}</span> <span class="text-muted">· {{ c.contact_name|default:"" }} {{ c.phone|default:"" }}{% if c.nit %} · NIT {{ c.nit }}{% endif %}</span></span>
+        {% if can_manage %}
+        <span class="flex items-center gap-2">
+          <a class="ff-btn-secondary !min-h-9 text-sm" href="{% url 'panel:customer-edit' c.id %}" aria-label="Editar {{ c.name }}">Editar</a>
+          <form method="post" action="{% url 'panel:customer-delete' c.id %}">{% csrf_token %}
+            <button class="ff-btn-danger !min-h-9 text-sm" aria-label="Eliminar {{ c.name }}" data-ff-confirm="¿Eliminar el cliente {{ c.name }}? Ya no aparecerá para agendar. Sus servicios anteriores se conservan.">Eliminar</button>
+          </form>
+        </span>
+        {% endif %}
+      </li>{% endfor %}
     </ul>
     {% else %}<p class="text-muted">Aún no hay clientes. Registra el primero para poder crear servicios.</p>{% endif %}
   </section>

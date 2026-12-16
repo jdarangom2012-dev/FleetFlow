@@ -164,7 +164,12 @@ def test_editar_conductor_conserva_su_cuenta_y_cambia_datos():
     with context.tenant_context(t.id):
         d.refresh_from_db()
         assert (d.full_name, d.user_id, d.phone, d.license_category, str(d.license_expiry), d.status) == (
-            "Nombre Corregido", du.pk, "3111111111", "C2", "2027-06-30", "INACTIVO",
+            "Nombre Corregido",
+            du.pk,
+            "3111111111",
+            "C2",
+            "2027-06-30",
+            "INACTIVO",
         )
         assert AuditEvent.objects.filter(action="Conductor modificado").exists()
 
@@ -189,8 +194,14 @@ def test_eliminar_conductor_es_logico_y_conserva_sus_gastos():
     with context.tenant_context(t.id, user_id=du.pk):
         money.ensure_categories(t.id)
         e = money.create_expense(
-            tenant_id=t.id, actor=du, actor_roles={"DRIVER"}, driver=d, vehicle=v,
-            category=ExpenseCategory.objects.get(code="PEAJE"), amount_cop=9000, occurred_at=timezone.now(),
+            tenant_id=t.id,
+            actor=du,
+            actor_roles={"DRIVER"},
+            driver=d,
+            vehicle=v,
+            category=ExpenseCategory.objects.get(code="PEAJE"),
+            amount_cop=9000,
+            occurred_at=timezone.now(),
         )
     r = c.post(f"/app/conductores/{d.id}/eliminar/", follow=True)
     html = r.content.decode()
@@ -253,8 +264,14 @@ def test_administrador_aprueba_y_rechaza_gastos_pero_no_los_propios():
 
         def mk(actor, roles, amount):
             return money.create_expense(
-                tenant_id=t.id, actor=actor, actor_roles=roles, driver=d, vehicle=v,
-                category=peaje, amount_cop=amount, occurred_at=timezone.now(),
+                tenant_id=t.id,
+                actor=actor,
+                actor_roles=roles,
+                driver=d,
+                vehicle=v,
+                category=peaje,
+                amount_cop=amount,
+                occurred_at=timezone.now(),
             )
 
         e1, e2 = mk(du, {"DRIVER"}, 11000), mk(du, {"DRIVER"}, 12000)

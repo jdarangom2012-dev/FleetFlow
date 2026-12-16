@@ -206,3 +206,55 @@ def delete_driver(driver, *, actor, request=None) -> None:
         obj=driver,
         changes={"nombre": driver.full_name},
     )
+
+
+EDITABLE_CUSTOMER_FIELDS = ("name", "contact_name", "phone", "nit")
+OPEN_SERVICE_STATUSES = ["BORRADOR", "PROGRAMADO", "ASIGNADO", "EN_CAMINO", "RECOGIDO"]
+
+
+@transaction.atomic
+def update_customer(customer, *, actor, request=None, **data):
+    changes = {}
+    for field in EDITABLE_CUSTOMER_FIELDS:
+        if field in data and data[field] != getattr(customer, field):
+            changes[field] = {"anterior": getattr(customer, field), "nuevo": data[field]}
+            setattr(customer, field, data[field])
+    if not changes:
+        return customer
+    customer.save(update_fields=[*changes, "updated_at", "version"])
+    audit.record(
+        category=Category.DATA,
+        action="Cliente modificado",
+        request=request,
+        actor=actor,
+        tenant_id=customer.tenant_id,
+        scope=Scope.TENANT,
+        obj=customer,
+        changes=changes,
+    )
+    return customer
+
+
+@transaction.atomic
+def delete_customer(customer, *, actor, request=None) -> None:
+    """Eliminación lógica: sus servicios anteriores conservan el nombre del cliente."""
+    from apps.dispatch.models import Service
+
+    if Service.objects.filter(customer=customer, status__in=OPEN_SERVICE_STATUSES).exists():
+        raise BusinessError(
+            status_code=409,
+            code="customer_in_use",
+            title="El cliente tiene servicios agendados o en curso. Termínalos, cancélalos o elimínalos antes.",
+        )
+    customer.deleted_at = timezone.now()
+    customer.save(update_fields=["deleted_at", "updated_at", "version"])
+    audit.record(
+        category=Category.DATA,
+        action="Cliente eliminado",
+        request=request,
+        actor=actor,
+        tenant_id=customer.tenant_id,
+        scope=Scope.TENANT,
+        obj=customer,
+        changes={"nombre": customer.name},
+    )

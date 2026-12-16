@@ -366,3 +366,107 @@ def filter_by_dates(qs, date_from, date_to):
     if t:
         qs = qs.filter(scheduled_start__lt=local_day_start(t + timedelta(days=1)))
     return qs
+
+
+EDITABLE_STATUSES = {S.DRAFT, S.SCHEDULED, S.ASSIGNED}  # aún no ha empezado
+DELETABLE_STATUSES = {S.DRAFT, S.SCHEDULED, S.ASSIGNED, S.CANCELLED}
+
+
+@transaction.atomic
+def update_service(service: Service, *, actor, request=None, pickup=None, destination=None, **data) -> Service:
+    """Corrige un servicio que aún no empieza. Si está asignado, mueve el horario de la asignación sin solapes."""
+    service = Service.objects.select_for_update().get(pk=service.pk)
+    if service.status not in EDITABLE_STATUSES:
+        raise TransitionError(detail="Solo se modifican servicios que aún no empiezan. Si ya está en curso, cancélalo con un motivo.")
+    start, end = data.get("scheduled_start", service.scheduled_start), data.get("scheduled_end", service.scheduled_end)
+    if end <= start:
+        raise BusinessError(status_code=422, code="invalid_period", title="El fin debe ser posterior al inicio.")
+    changes = {}
+    for field, value in data.items():
+        old = getattr(service, field if field != "customer" else "customer_id")
+        new = value.pk if field == "customer" else value
+        if old != new:
+            changes[field] = {"anterior": str(getattr(service, field)), "nuevo": str(value)}
+            setattr(service, field, value)
+    stops = list(service.stops.order_by("sequence"))
+    for stop, address in ((stops[0] if stops else None, pickup), (stops[-1] if len(stops) > 1 else None, destination)):
+        if stop is not None and address is not None and stop.address != address:
+            changes[f"parada {stop.sequence}"] = {"anterior": stop.address, "nuevo": address}
+            stop.address, stop.latitude, stop.longitude = address, None, None
+            stop.save(update_fields=["address", "latitude", "longitude", "updated_at", "version"])
+    if not changes:
+        return service
+    a = current_assignment(service)
+    if a and service.passengers_count > a.vehicle.capacity:
+        raise BusinessError(
+            status_code=422, code="capacity_exceeded", title=f"El vehículo asignado tiene capacidad para {a.vehicle.capacity} pasajeros."
+        )
+    if "scheduled_start" in changes:
+        service.reminder_24h_sent_at = service.reminder_3h_sent_at = None  # se vuelven a enviar con la hora nueva
+    try:
+        with transaction.atomic():
+            service.save()
+            if a and ("scheduled_start" in changes or "scheduled_end" in changes):
+                a.period = DateTimeTZRange(service.scheduled_start, service.scheduled_end, "[)")
+                a.save(update_fields=["period", "updated_at", "version"])
+    except IntegrityError as exc:
+        msg = str(exc)
+        if "assignment_driver_no_overlap" in msg:
+            raise BusinessError(
+                status_code=409, code="driver_overlap", title="El conductor ya tiene otro servicio en ese horario."
+            ) from None
+        if "assignment_vehicle_no_overlap" in msg:
+            raise BusinessError(
+                status_code=409, code="vehicle_overlap", title="El vehículo ya tiene otro servicio en ese horario."
+            ) from None
+        raise
+    _log(service, _driver_users(service))
+    audit.record(
+        category=Category.DATA,
+        action="Servicio modificado",
+        request=request,
+        actor=actor,
+        tenant_id=service.tenant_id,
+        scope=Scope.TENANT,
+        obj=service,
+        changes=changes,
+    )
+    return service
+
+
+@transaction.atomic
+def delete_service(service: Service, *, actor, request=None) -> None:
+    """Borra un servicio que nunca se ejecutó (sin viajes ni novedades). Lo ejecutado se conserva siempre."""
+    service = Service.objects.select_for_update().select_related("customer").get(pk=service.pk)
+    if service.status not in DELETABLE_STATUSES or service.trips.exists():
+        raise TransitionError(
+            detail="Un servicio que ya empezó o terminó no se elimina: queda en el historial. Puedes cancelarlo con un motivo."
+        )
+    if service.incidents.exists():
+        raise BusinessError(status_code=409, code="service_has_incidents", title="El servicio tiene novedades registradas; no se elimina.")
+    if service.invoiced:
+        raise BusinessError(
+            status_code=409, code="service_invoiced", title="El servicio ya está facturado; desmárcalo antes de eliminarlo."
+        )
+    users = {a.driver.user_id for a in service.assignments.select_related("driver") if a.driver.user_id}
+    summary = {
+        "cliente": service.customer.name,
+        "inicio": timezone.localtime(service.scheduled_start).strftime("%Y-%m-%d %H:%M"),
+        "estado": service.status,
+        "referencia": service.reference,
+    }
+    audit.record(
+        category=Category.DATA,
+        action="Servicio eliminado",
+        request=request,
+        actor=actor,
+        tenant_id=service.tenant_id,
+        scope=Scope.TENANT,
+        obj=service,
+        changes=summary,
+    )
+    for uid in users or {None}:  # el teléfono del conductor lo quita en la próxima sincronización
+        ChangeLog.objects.create(
+            tenant_id=service.tenant_id, entity="service", entity_id=service.pk, version=service.version + 1, op="delete", owner_user_id=uid
+        )
+    service.delete()

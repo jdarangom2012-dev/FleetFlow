@@ -5,6 +5,7 @@ from datetime import timedelta
 from django import forms
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts.models import Membership, MembershipRole
@@ -120,7 +121,9 @@ def vehicle_edit(request, pk):
             return redirect("panel:vehicles")
         except BusinessError as exc:
             _err(request, exc)
-    return render(request, "panel/edit_form.html", {"form": form, "title": f"Editar vehículo {v.plate}", "back": "panel:vehicles"})
+    return render(
+        request, "panel/edit_form.html", {"form": form, "title": f"Editar vehículo {v.plate}", "back_url": reverse("panel:vehicles")}
+    )
 
 
 @tenant_required(action="vehicles.manage", write=True)
@@ -237,7 +240,9 @@ def driver_edit(request, pk):
             return redirect("panel:drivers")
         except BusinessError as exc:
             _err(request, exc)
-    return render(request, "panel/edit_form.html", {"form": form, "title": f"Editar conductor {d.full_name}", "back": "panel:drivers"})
+    return render(
+        request, "panel/edit_form.html", {"form": form, "title": f"Editar conductor {d.full_name}", "back_url": reverse("panel:drivers")}
+    )
 
 
 @tenant_required(action="drivers.manage", write=True)
@@ -296,8 +301,33 @@ def customers(request):
     return render(
         request,
         "panel/customers.html",
-        {"form": form, "customers": Customer.objects.filter(deleted_at__isnull=True), "can_manage": can_manage},
+        {"form": form, "customers": Customer.objects.filter(deleted_at__isnull=True).order_by("name"), "can_manage": can_manage},
     )
+
+
+@tenant_required(action="customers.manage", write=True)
+def customer_edit(request, pk):
+    cu = get_object_or_404(Customer, pk=pk, deleted_at__isnull=True)
+    form = CustomerForm(request.POST or None, initial={f: getattr(cu, f) for f in fleet.EDITABLE_CUSTOMER_FIELDS})
+    if request.method == "POST" and form.is_valid():
+        fleet.update_customer(cu, actor=request.user, request=request, **form.cleaned_data)
+        messages.success(request, f"Cliente {cu.name} actualizado.")
+        return redirect("panel:customers")
+    return render(
+        request, "panel/edit_form.html", {"form": form, "title": f"Editar cliente {cu.name}", "back_url": reverse("panel:customers")}
+    )
+
+
+@tenant_required(action="customers.manage", write=True)
+def customer_delete(request, pk):
+    if request.method == "POST":
+        cu = get_object_or_404(Customer, pk=pk, deleted_at__isnull=True)
+        try:
+            fleet.delete_customer(cu, actor=request.user, request=request)
+            messages.success(request, f"Cliente {cu.name} eliminado. Sus servicios anteriores se conservan.")
+        except BusinessError as exc:
+            _err(request, exc)
+    return redirect("panel:customers")
 
 
 # ----------------------------------------------------------------- Servicios
@@ -510,8 +540,62 @@ def service_detail(request, pk):
             "billing_form": billing_form,
             "can_assign": can_manage and service.status in (ServiceStatus.SCHEDULED, ServiceStatus.ASSIGNED),
             "can_cancel": can_manage and service.status not in (ServiceStatus.FINISHED, ServiceStatus.CANCELLED),
+            "can_edit": can(request.roles, "services.schedule") and service.status in dispatch.EDITABLE_STATUSES,
+            "can_delete": can(request.roles, "services.schedule")
+            and service.status in dispatch.DELETABLE_STATUSES
+            and not service.trips.exists()
+            and not service.invoiced,
         },
     )
+
+
+@tenant_required(action="services.schedule", module="CORE", write=True)
+def service_edit(request, pk):
+    service = get_object_or_404(Service.objects.select_related("customer"), pk=pk)
+    back = reverse("panel:service-detail", kwargs={"pk": pk})
+    if service.status not in dispatch.EDITABLE_STATUSES:
+        messages.error(request, "Solo se modifican servicios que aún no empiezan. Si ya está en curso, cancélalo con un motivo.")
+        return redirect(back)
+    customers_qs = Customer.objects.filter(deleted_at__isnull=True)
+    if service.customer.deleted_at is not None:
+        customers_qs = Customer.objects.filter(pk=service.customer_id) | customers_qs
+    stops = list(service.stops.order_by("sequence"))
+    initial = {
+        "customer": str(service.customer_id),
+        "scheduled_start": timezone.localtime(service.scheduled_start),
+        "scheduled_end": timezone.localtime(service.scheduled_end),
+        "pickup": stops[0].address if stops else "",
+        "destination": stops[-1].address if len(stops) > 1 else "",
+        "passengers_count": service.passengers_count,
+        "reference": service.reference,
+        "notes": service.notes,
+    }
+    form = ServiceForm(request.POST or None, customers=customers_qs, initial=initial)
+    form.fields.pop("fare_cop")  # la tarifa se cambia en «Facturación» del detalle
+    if request.method == "POST" and form.is_valid():
+        d = dict(form.cleaned_data)
+        d["customer"] = customers_qs.get(pk=d["customer"])
+        try:
+            dispatch.update_service(service, actor=request.user, request=request, **d)
+            messages.success(request, "Servicio actualizado.")
+            return redirect(back)
+        except BusinessError as exc:
+            _err(request, exc)
+    return render(request, "panel/edit_form.html", {"form": form, "title": "Editar servicio", "back_url": back})
+
+
+@tenant_required(action="services.schedule", module="CORE", write=True)
+def service_delete(request, pk):
+    service = get_object_or_404(Service, pk=pk)
+    if request.method != "POST":
+        return redirect("panel:service-detail", pk=pk)
+    try:
+        dispatch.delete_service(service, actor=request.user, request=request)
+        messages.success(request, "Servicio eliminado.")
+        return redirect("panel:services")
+    except BusinessError as exc:
+        _err(request, exc)
+        return redirect("panel:service-detail", pk=pk)
 
 
 # ------------------------------------------------------------- Inspecciones
