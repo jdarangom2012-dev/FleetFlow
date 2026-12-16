@@ -1,21 +1,76 @@
 {% extends "panel/base.html" %}
 {% load ff %}
-{% block title %}Anticipos{% endblock %}
+{% block title %}Base de conductores{% endblock %}
 {% block content %}
-<h1 class="mb-1 text-2xl font-semibold">Anticipos</h1>
-<p class="mb-4 text-muted">Anticipo = dinero entregado al conductor para gastos de la operación. No es un costo: en la liquidación se descuentan los gastos aprobados y queda el saldo.</p>
+<h1 class="mb-1 flex items-center gap-2 text-2xl font-semibold">Base de conductores <button type="button" class="ff-help" aria-label="Ayuda: Base de conductores" data-ff-tip="La base es la plata que se le entrega al conductor para peajes y gastos del camino. No es un costo: se cruza con los gastos aprobados y en la liquidación queda el saldo.">?</button></h1>
+<p class="mb-4 text-muted">Registra cada entrega con su día. La tabla suma la base de la semana por conductor y muestra cuánto ha gastado y cuánto le queda.</p>
+
+<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+  <h2 class="font-semibold">Semana del {{ summary.start|date:"d/m/Y" }} al {{ summary.end|date:"d/m/Y" }}</h2>
+  <nav class="flex gap-2 text-sm" aria-label="Cambiar de semana">
+    <a class="ff-btn-secondary !min-h-9" href="?semana={{ prev_week|date:'Y-m-d' }}">← Semana anterior</a>
+    {% if summary.start != this_week %}<a class="ff-btn-secondary !min-h-9" href="?semana={{ this_week|date:'Y-m-d' }}">Esta semana</a>{% endif %}
+    {% if next_week %}<a class="ff-btn-secondary !min-h-9" href="?semana={{ next_week|date:'Y-m-d' }}">Semana siguiente →</a>{% endif %}
+  </nav>
+</div>
+
+<section class="ff-card mb-4 overflow-x-auto">
+  <table class="w-full text-left text-sm" data-testid="base-semana">
+    <thead><tr class="border-b border-divider text-muted">
+      <th class="py-2 pr-2">Conductor</th>
+      {% for d in summary.days %}<th class="whitespace-nowrap px-1 py-2 text-right{% if d == today %} text-primary{% endif %}">{{ d|date:"D d" }}</th>{% endfor %}
+      <th class="px-1 py-2 text-right">Base semana <button type="button" class="ff-help" aria-label="Ayuda: Base semana" data-ff-tip="Suma de la base entregada de lunes a domingo, y cuántas entregas hubo.">?</button></th>
+      <th class="px-1 py-2 text-right">Gastos semana <button type="button" class="ff-help" aria-label="Ayuda: Gastos semana" data-ff-tip="Gastos aprobados de la semana. Entre paréntesis, los que faltan por aprobar.">?</button></th>
+      <th class="px-1 py-2 text-right">Base sin liquidar <button type="button" class="ff-help" aria-label="Ayuda: Base sin liquidar" data-ff-tip="Toda la base entregada que todavía no entra en una liquidación cerrada, sin importar la semana.">?</button></th>
+      <th class="px-1 py-2 text-right">Gastado <button type="button" class="ff-help" aria-label="Ayuda: Gastado" data-ff-tip="Gastos aprobados que todavía no entran en una liquidación cerrada.">?</button></th>
+      <th class="px-1 py-2 text-right">Le queda <button type="button" class="ff-help" aria-label="Ayuda: Le queda" data-ff-tip="Base sin liquidar menos gastado. Si es negativo, el conductor puso de su bolsillo y la empresa le debe.">?</button></th>
+      {% if can_manage %}<th class="py-2 pl-2">Dar base hoy</th>{% endif %}
+    </tr></thead>
+    <tbody>{% for r in summary.rows %}
+      <tr class="border-b border-divider">
+        <td class="py-2 pr-2"><a class="text-primary underline" href="?semana={{ summary.start|date:'Y-m-d' }}&conductor={{ r.driver.id }}#entregas">{{ r.driver.full_name }}</a></td>
+        {% for c in r.days %}<td class="px-1 py-2 text-right">{% if c %}{{ c|cop }}{% else %}<span class="text-muted">–</span>{% endif %}</td>{% endfor %}
+        <td class="px-1 py-2 text-right font-semibold">{{ r.week_base|cop }}{% if r.week_deliveries %} <span class="font-normal text-muted">({{ r.week_deliveries }})</span>{% endif %}</td>
+        <td class="px-1 py-2 text-right">{{ r.week_approved|cop }}{% if r.week_pending %} <span class="text-muted">({{ r.week_pending|cop }})</span>{% endif %}</td>
+        <td class="px-1 py-2 text-right">{{ r.open_base|cop }}</td>
+        <td class="px-1 py-2 text-right">{{ r.open_spent|cop }}</td>
+        <td class="px-1 py-2 text-right font-semibold{% if r.balance < 0 %} text-error{% endif %}">{{ r.balance|cop }}</td>
+        {% if can_manage %}<td class="py-2 pl-2">
+          <form method="post" class="flex gap-1">{% csrf_token %}<input type="hidden" name="driver" value="{{ r.driver.id }}">
+            <label class="sr-only" for="q-{{ r.driver.id }}">Valor de la base para {{ r.driver.full_name }}</label>
+            <input id="q-{{ r.driver.id }}" name="amount_cop" type="number" min="1" inputmode="numeric" required class="ff-input !min-h-9 !w-28 !py-1 text-sm" placeholder="Valor"{% if r.last_amount %} value="{{ r.last_amount }}"{% endif %}>
+            <button class="ff-btn-primary !min-h-9 text-sm">Dar</button>
+          </form>
+        </td>{% endif %}
+      </tr>{% empty %}<tr><td class="py-2 text-muted" colspan="13">Aún no hay conductores activos.</td></tr>{% endfor %}
+    </tbody>
+    {% if summary.rows %}<tfoot><tr class="font-semibold">
+      <td class="py-2 pr-2">Total</td>
+      {% for c in summary.totals.days %}<td class="px-1 py-2 text-right">{% if c %}{{ c|cop }}{% endif %}</td>{% endfor %}
+      <td class="px-1 py-2 text-right">{{ summary.totals.week_base|cop }}</td>
+      <td class="px-1 py-2 text-right">{{ summary.totals.week_approved|cop }}</td>
+      <td class="px-1 py-2 text-right">{{ summary.totals.open_base|cop }}</td>
+      <td class="px-1 py-2 text-right">{{ summary.totals.open_spent|cop }}</td>
+      <td class="px-1 py-2 text-right">{{ summary.totals.balance|cop }}</td>
+      {% if can_manage %}<td></td>{% endif %}
+    </tr></tfoot>{% endif %}
+  </table>
+  {% if can_manage %}<p class="mt-2 text-sm text-muted">«Dar» registra la base con la fecha de hoy y propone el último valor entregado a ese conductor. Para otro día usa el formulario.</p>{% endif %}
+</section>
+
 <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
-  <section class="ff-card lg:col-span-2">
-    <ul class="divide-y divide-divider">{% for a in advances %}
+  <section class="ff-card lg:col-span-2" id="entregas">
+    <h2 class="mb-2 font-semibold">Entregas de la semana{% if driver_filter %} · <a class="text-sm font-normal text-primary underline" href="?semana={{ summary.start|date:'Y-m-d' }}#entregas">ver todos</a>{% endif %}</h2>
+    <ul class="divide-y divide-divider">{% for a in history %}
       <li class="flex flex-wrap items-center justify-between gap-2 py-2">
-        <span><strong>{{ a.amount_cop|cop }}</strong> · {{ a.driver.full_name }} · {{ a.delivered_at|date:"d/m/Y" }}{% if a.notes %} · <span class="text-muted">{{ a.notes }}</span>{% endif %}</span>
+        <span><strong>{{ a.amount_cop|cop }}</strong> · {{ a.driver.full_name }} · {{ a.delivered_at|date:"D d/m/Y" }}{% if a.notes %} · <span class="text-muted">{{ a.notes }}</span>{% endif %}</span>
         <span class="flex items-center gap-2"><span class="ff-badge bg-surface-2 text-text">{{ a.get_status_display }}</span>
-        {% if can_manage and a.status == "ENTREGADO" %}<form method="post" class="flex gap-1">{% csrf_token %}<input type="hidden" name="action" value="void"><input type="hidden" name="advance" value="{{ a.id }}"><label class="sr-only" for="m-{{ a.id }}">Motivo</label><input id="m-{{ a.id }}" name="reason" class="ff-input !min-h-9 !w-40 !py-1 text-sm" placeholder="Motivo" required><button class="ff-btn-secondary !min-h-9 text-sm">Anular</button></form>{% endif %}</span>
-      </li>{% empty %}<li class="py-2 text-muted">Aún no hay anticipos.</li>{% endfor %}
+        {% if can_manage and a.status == "ENTREGADO" %}<form method="post" action="?semana={{ summary.start|date:'Y-m-d' }}" class="flex gap-1">{% csrf_token %}<input type="hidden" name="action" value="void"><input type="hidden" name="advance" value="{{ a.id }}"><label class="sr-only" for="m-{{ a.id }}">Motivo</label><input id="m-{{ a.id }}" name="reason" class="ff-input !min-h-9 !w-40 !py-1 text-sm" placeholder="Motivo" required><button class="ff-btn-secondary !min-h-9 text-sm">Anular</button></form>{% endif %}</span>
+      </li>{% empty %}<li class="py-2 text-muted">No hay entregas de base esta semana.</li>{% endfor %}
     </ul>
   </section>
   {% if can_manage %}
-  <section class="ff-card"><h2 class="mb-3 font-semibold">Registrar anticipo</h2>
+  <section class="ff-card"><h2 class="mb-3 font-semibold">Registrar base</h2>
     <form method="post" novalidate>{% csrf_token %}{% for field in form %}{% include "panel/partials/field.html" %}{% endfor %}<button class="ff-btn-primary w-full">Registrar entrega</button></form>
   </section>
   {% endif %}

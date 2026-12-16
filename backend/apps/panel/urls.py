@@ -42,7 +42,8 @@ urlpatterns = [
     path("incidentes/fotos/<uuid:pk>/", care_views.incident_photo, name="incident-photo"),
     path("gastos/", finance_views.expenses_list, name="expenses"),
     path("gastos/comprobantes/<uuid:pk>/", finance_views.attachment_view, name="attachment"),
-    path("anticipos/", finance_views.advances, name="advances"),
+    path("base/", finance_views.advances, name="advances"),
+    path("anticipos/", finance_views.advances),  # enlaces anteriores
     path("liquidaciones/", finance_views.settlements, name="settlements"),
     path("liquidaciones/<uuid:pk>/", finance_views.settlement_detail, name="settlement-detail"),
     path("mapa/", map_views.live, name="map"),

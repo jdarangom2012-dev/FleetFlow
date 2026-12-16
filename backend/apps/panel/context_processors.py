@@ -23,13 +23,19 @@ NAV = [
         "Finanzas",
         [
             ("Gastos", "panel:expenses", "expenses.view_all", "CORE", "Revisa, aprueba o rechaza los gastos."),
-            ("Anticipos", "panel:advances", "advances.view_all", "SETTLEMENTS", "Dinero entregado a conductores (no es costo)."),
+            (
+                "Base",
+                "panel:advances",
+                "advances.view_all",
+                "SETTLEMENTS",
+                "Plata entregada a conductores para peajes y gastos (no es costo).",
+            ),
             (
                 "Liquidaciones",
                 "panel:settlements",
                 "settlements.view_all",
                 "SETTLEMENTS",
-                "Anticipos menos gastos aprobados por conductor y periodo.",
+                "Base entregada menos gastos aprobados por conductor y periodo.",
             ),
             ("Reportes", "panel:reports", "reports.dashboard", "REPORTS", "Rentabilidad, gastos y servicios, con exportación a Excel."),
         ],

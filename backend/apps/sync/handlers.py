@@ -446,6 +446,7 @@ class ExpenseHandler(EntityHandler):
             "source": obj.source,
             "possible_duplicate": obj.possible_duplicate_of_id is not None,
             "receipts": obj.attachments.count(),
+            "settled": obj.settlement_lines.filter(active=True, settlement__status="CERRADA").exists(),
             "fuel": {
                 "fuel_type": fuel.fuel_type,
                 "quantity": str(fuel.quantity),
@@ -524,7 +525,7 @@ class ExpenseHandler(EntityHandler):
 
 
 class AdvanceHandler(EntityHandler):
-    """Solo lectura en el teléfono: el conductor ve sus anticipos para conocer su saldo."""
+    """Solo lectura en el teléfono: el conductor ve la base (anticipos) que le entregaron para conocer su saldo."""
 
     def __init__(self):
         super().__init__(entity="advance", module="SETTLEMENTS", operations=())

@@ -307,7 +307,7 @@ def create_advance(*, tenant_id, driver, amount_cop: int, delivered_at: datetime
         tenant_id=tenant_id, driver=driver, amount_cop=amount_cop, delivered_at=delivered_at, notes=notes[:300], created_by=actor
     )
     _changelog(adv, "advance")
-    _audit("Anticipo entregado", adv, actor, request, changes={"valor": amount_cop})
+    _audit("Base entregada al conductor", adv, actor, request, changes={"valor": amount_cop})
     return adv
 
 
@@ -321,8 +321,98 @@ def void_advance(advance: Advance, *, actor, reason: str, request=None) -> Advan
     advance.status, advance.void_reason = AdvanceStatus.VOIDED, reason.strip()[:300]
     advance.save(update_fields=["status", "void_reason", "updated_at", "version"])
     _changelog(advance, "advance")
-    _audit("Anticipo anulado", advance, actor, request, reason=reason)
+    _audit("Base anulada", advance, actor, request, reason=reason)
     return advance
+
+
+# ------------------------------------------------ base de los conductores
+# Pedido de un cliente (Juan, 16-dic-2026): la «base» es la plata que se le entrega al conductor 3 o 4 veces por
+# semana para peajes y gastos del camino. Es el mismo Advance (anticipo): no es costo y se cruza en la liquidación.
+
+MAX_BASE_AGE = timedelta(days=62)
+
+
+def week_start(day: date) -> date:
+    """Lunes de la semana (hora de Colombia)."""
+    return day - timedelta(days=day.weekday())
+
+
+def base_delivered_at(day: date) -> datetime:
+    """Fecha y hora con que se guarda una base registrada para «day»: ahora si es hoy, mediodía si es otro día."""
+    today = timezone.localdate()
+    if day > today:
+        raise BusinessError(status_code=422, code="future_date", title="La base no puede tener una fecha futura.")
+    if today - day > MAX_BASE_AGE:
+        raise BusinessError(status_code=422, code="date_too_old", title="Solo se registran bases de los últimos dos meses.")
+    if day == today:
+        return timezone.now()
+    return timezone.make_aware(datetime.combine(day, datetime.min.time()).replace(hour=12))
+
+
+def _open_advances():
+    """Base entregada que todavía no se ha liquidado (las anuladas no cuentan)."""
+    return Advance.objects.filter(status__in=[AdvanceStatus.DELIVERED, AdvanceStatus.IN_SETTLEMENT])
+
+
+def _open_approved_expenses():
+    """Gastos aprobados que no están en una liquidación cerrada."""
+    closed = SettlementLine.objects.filter(active=True, expense__isnull=False, settlement__status=SettlementStatus.CLOSED)
+    return Expense.objects.filter(status=ExpenseStatus.APPROVED).exclude(pk__in=closed.values("expense_id"))
+
+
+def base_summary(drivers, start: date) -> dict:
+    """Base por conductor y día de la semana que empieza en «start», gastos de la semana y saldo por liquidar.
+
+    saldo = base sin liquidar − gastos aprobados sin liquidar. Positivo: el conductor aún tiene plata de la empresa.
+    Negativo: puso de su bolsillo y la empresa le debe.
+    """
+    start = week_start(start)
+    days = [start + timedelta(days=i) for i in range(7)]
+    s, e = _bounds(start, days[-1])
+    drivers = list(drivers)
+    ids = [d.pk for d in drivers]
+
+    per_day: dict = {}
+    week_adv = Advance.objects.filter(driver_id__in=ids, delivered_at__gte=s, delivered_at__lt=e).exclude(status=AdvanceStatus.VOIDED)
+    for a in week_adv:
+        key = (a.driver_id, timezone.localtime(a.delivered_at).date())
+        per_day[key] = per_day.get(key, 0) + a.amount_cop
+
+    def by_driver(qs, field="amount_cop"):
+        return {r["driver_id"]: r["t"] or 0 for r in qs.filter(driver_id__in=ids).values("driver_id").annotate(t=Sum(field))}
+
+    week_exp = Expense.objects.filter(occurred_at__gte=s, occurred_at__lt=e)
+    approved_week = by_driver(week_exp.filter(status=ExpenseStatus.APPROVED))
+    pending_week = by_driver(week_exp.filter(status=ExpenseStatus.PENDING))
+    open_base = by_driver(_open_advances())
+    open_spent = by_driver(_open_approved_expenses())
+    pending_all = by_driver(Expense.objects.filter(status=ExpenseStatus.PENDING))
+    last_amount = {}
+    for a in Advance.objects.filter(driver_id__in=ids).exclude(status=AdvanceStatus.VOIDED).order_by("driver_id", "-delivered_at"):
+        last_amount.setdefault(a.driver_id, a.amount_cop)
+
+    rows = []
+    for d in drivers:
+        cells = [per_day.get((d.pk, day), 0) for day in days]
+        row = {
+            "driver": d,
+            "days": cells,
+            "week_base": sum(cells),
+            "week_deliveries": sum(1 for c in cells if c),
+            "week_approved": approved_week.get(d.pk, 0),
+            "week_pending": pending_week.get(d.pk, 0),
+            "open_base": open_base.get(d.pk, 0),
+            "open_spent": open_spent.get(d.pk, 0),
+            "pending": pending_all.get(d.pk, 0),
+            "last_amount": last_amount.get(d.pk),
+        }
+        row["balance"] = row["open_base"] - row["open_spent"]
+        rows.append(row)
+    totals = {
+        "days": [sum(r["days"][i] for r in rows) for i in range(7)],
+        **{k: sum(r[k] for r in rows) for k in ("week_base", "week_approved", "week_pending", "open_base", "open_spent", "balance")},
+    }
+    return {"start": start, "end": days[-1], "days": days, "rows": rows, "totals": totals}
 
 
 # ---------------------------------------------------------- liquidaciones
@@ -422,6 +512,10 @@ def close_settlement(settlement: Settlement, *, actor, request=None) -> Settleme
     Advance.objects.filter(settlement_lines__settlement=st, settlement_lines__active=True).update(status=AdvanceStatus.SETTLED)
     for a in Advance.objects.filter(settlement_lines__settlement=st):
         _changelog(a, "advance")
+    # El teléfono del conductor deja de restar de su saldo los gastos ya liquidados (campo «settled»).
+    for exp in Expense.objects.filter(settlement_lines__settlement=st, settlement_lines__active=True).select_related("driver"):
+        if exp.driver.user_id:
+            _changelog(exp, "expense")
     _audit(
         "Liquidación cerrada",
         st,

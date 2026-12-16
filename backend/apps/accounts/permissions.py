@@ -60,8 +60,9 @@ MATRIX: dict[str, set[str]] = {
     # Pedido de Juan (16-dic-2026): el Administrador también aprueba, rechaza y reversa gastos (nunca los propios).
     "expenses.approve": {R.OWNER, R.ADMIN, R.FINANCE},
     "expenses.void": {R.OWNER, R.ADMIN, R.FINANCE},
-    "advances.manage": {R.OWNER, R.FINANCE},
-    "advances.view_all": {R.OWNER, R.FINANCE, R.AUDITOR},
+    # Base de conductores (Juan, 16-dic-2026): el Administrador también entrega y anula bases.
+    "advances.manage": {R.OWNER, R.ADMIN, R.FINANCE},
+    "advances.view_all": {R.OWNER, R.ADMIN, R.FINANCE, R.AUDITOR},
     "settlements.prepare": {R.OWNER, R.FINANCE},
     "settlements.close": {R.OWNER, R.FINANCE},
     "settlements.view_all": {R.OWNER, R.FINANCE, R.AUDITOR},

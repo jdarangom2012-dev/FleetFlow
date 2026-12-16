@@ -40,6 +40,7 @@ export interface ExpenseData {
   status_reason?: string;
   possible_duplicate?: boolean;
   receipts?: number;
+  settled?: boolean; // ya entró en una liquidación cerrada
   fuel: { fuel_type: string; quantity: string; unit: "GAL" | "L"; odometer_km: number; full_tank: boolean } | null;
   version?: number;
 }
@@ -229,7 +230,7 @@ export function pendingReceipts(db: SqlDb): number {
   return db.get<{ n: number }>("SELECT COUNT(*) AS n FROM receipts WHERE status = 'pending'")?.n ?? 0;
 }
 
-// --------------------------------------------------------------- anticipos
+// ------------------------------------------------ base del conductor (anticipos)
 
 export function upsertAdvanceFromServer(db: SqlDb, data: Record<string, unknown>): void {
   db.run(
@@ -242,7 +243,9 @@ export function upsertAdvanceFromServer(db: SqlDb, data: Record<string, unknown>
 /** Saldo ESTIMADO para el conductor. La liquidación oficial la hace el área financiera. */
 export function estimatedBalance(db: SqlDb) {
   const advances = db.get<{ t: number | null }>("SELECT SUM(amount_cop) AS t FROM advances WHERE status IN ('ENTREGADO','EN_LIQUIDACION')")?.t ?? 0;
-  const approved = db.get<{ t: number | null }>("SELECT SUM(amount_cop) AS t FROM expenses WHERE status = 'APROBADO'")?.t ?? 0;
+  // Los gastos que ya entraron en una liquidación cerrada no se restan: su base también quedó liquidada.
+  const approved =
+    db.get<{ t: number | null }>("SELECT SUM(amount_cop) AS t FROM expenses WHERE status = 'APROBADO' AND COALESCE(json_extract(data, '$.settled'), 0) = 0")?.t ?? 0;
   const pending = db.get<{ t: number | null }>("SELECT SUM(amount_cop) AS t FROM expenses WHERE status = 'PENDIENTE'")?.t ?? 0;
   return { advances, approved, pending, balance: advances - approved };
 }

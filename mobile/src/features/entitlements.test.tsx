@@ -35,12 +35,12 @@ test("Esencial no muestra el saldo de anticipos, pero sí los que ya existían",
   const db = openNodeDb();
   const esencial = ent({ plan: "ESENCIAL", modules: ["CORE"], received_at: new Date().toISOString() });
   const view = await show(<ExpensesScreen db={db} entitlements={esencial} onNew={() => undefined} />);
-  expect(screen.queryByText(/Saldo estimado/)).toBeNull();
+  expect(screen.queryByText(/Te queda de la base/)).toBeNull();
   expect(screen.getByText("+ Registrar gasto")).toBeTruthy(); // los gastos están en todos los planes
   await view.unmount();
   upsertAdvanceFromServer(db, { id: "a1", amount_cop: 100000, delivered_at: "2026-12-01T00:00:00Z", status: "ENTREGADO" });
   await show(<ExpensesScreen db={db} entitlements={esencial} onNew={() => undefined} />);
-  expect(screen.getByText(/Saldo estimado/)).toBeTruthy();
+  expect(screen.getByText(/Te queda de la base/)).toBeTruthy();
 });
 
 test.each([

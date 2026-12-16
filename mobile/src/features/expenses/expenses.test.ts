@@ -149,6 +149,15 @@ test("saldo estimado = anticipos vigentes − gastos aprobados", () => {
   expect(estimatedBalance(db)).toEqual({ advances: 500000, approved: 18000, pending: 30000, balance: 482000 });
 });
 
+test("base del conductor: lo ya liquidado no se resta del saldo", () => {
+  const db = openNodeDb();
+  upsertAdvanceFromServer(db, { id: "b-1", amount_cop: 60000, delivered_at: "2026-12-14T12:00:00Z", status: "LIQUIDADO" });
+  upsertAdvanceFromServer(db, { id: "b-2", amount_cop: 40000, delivered_at: "2026-12-15T12:00:00Z", status: "ENTREGADO" });
+  upsertExpenseFromServer(db, { id: "g1", vehicle_id: "veh-1", category: "PEAJE", amount_cop: 50000, occurred_at: "2026-12-14T13:00:00Z", vendor_name: "", notes: "", status: "APROBADO", settled: true, fuel: null, version: 3 });
+  upsertExpenseFromServer(db, { id: "g2", vehicle_id: "veh-1", category: "PEAJE", amount_cop: 12500, occurred_at: "2026-12-15T13:00:00Z", vendor_name: "", notes: "", status: "APROBADO", settled: false, fuel: null, version: 2 });
+  expect(estimatedBalance(db)).toEqual({ advances: 40000, approved: 12500, pending: 0, balance: 27500 });
+});
+
 test("formatos colombianos: 8,5 gal y 45.300 km; reintento forzado ignora la espera", () => {
   expect(formatQuantity("8.500")).toBe("8,5");
   expect(formatQuantity("12.000")).toBe("12");

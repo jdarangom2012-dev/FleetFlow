@@ -50,21 +50,21 @@ export function ExpensesScreen({
   const { c } = useTheme();
   const items = listExpenses(db);
   const b = estimatedBalance(db);
-  // Anticipos: desde el plan Profesional. Si la empresa bajó de plan, lo ya recibido se sigue viendo.
+  // Base (anticipos): desde el plan Profesional. Si la empresa bajó de plan, lo ya recibido se sigue viendo.
   const showBalance = hasModule(entitlements, "SETTLEMENTS", new Date()) || b.advances > 0;
   return (
     <Screen title="Gastos">
       {showBalance ? (
       <Card>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
-          <Text style={{ color: c.text, fontWeight: "700", flex: 1 }}>Saldo estimado: {formatCop(b.balance)}</Text>
+          <Text style={{ color: c.text, fontWeight: "700", flex: 1 }}>Te queda de la base: {formatCop(b.balance)}</Text>
           <HelpButton
-            title="Saldo estimado"
-            text="Anticipos recibidos menos gastos aprobados. Si es positivo, devuelves ese valor; si es negativo, la empresa te reembolsa. La liquidación oficial la hace el área financiera."
+            title="Base y saldo"
+            text="La base es la plata que te entregan para peajes y gastos del camino. Te queda = base recibida menos gastos aprobados, sin contar lo ya liquidado. Si es negativo, la empresa te reembolsa. Es un valor estimado: la liquidación oficial la hace la empresa."
           />
         </View>
         <Text style={{ color: c["text-muted"] }}>
-          Anticipos {formatCop(b.advances)} · Aprobados {formatCop(b.approved)} · Pendientes {formatCop(b.pending)}
+          Base recibida {formatCop(b.advances)} · Aprobados {formatCop(b.approved)} · Pendientes {formatCop(b.pending)}
         </Text>
       </Card>
       ) : null}

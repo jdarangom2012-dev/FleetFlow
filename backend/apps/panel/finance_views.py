@@ -1,4 +1,6 @@
-"""Panel: gastos por aprobar, comprobantes, anticipos y liquidaciones (Sprint 04)."""
+"""Panel: gastos por aprobar, comprobantes, base de conductores (anticipos) y liquidaciones (Sprint 04)."""
+
+from datetime import date, timedelta
 
 from django import forms
 from django.contrib import messages
@@ -15,6 +17,7 @@ from apps.fleet.models import Driver
 
 from .decorators import tenant_required
 from .forms import INPUT
+from .templatetags.ff import cop
 
 
 def _err(request, exc):
@@ -67,19 +70,25 @@ def attachment_view(request, pk):
     return FileResponse(default_storage.open(att.object_key, "rb"), content_type=att.mime)
 
 
-class AdvanceForm(forms.Form):
-    driver = forms.ChoiceField(label="Conductor", help_text="A quién se entrega el dinero.", widget=forms.Select(attrs={"class": INPUT}))
+class BaseForm(forms.Form):
+    driver = forms.ChoiceField(label="Conductor", help_text="A quién se le entrega la base.", widget=forms.Select(attrs={"class": INPUT}))
     amount_cop = forms.IntegerField(
         label="Valor (COP)",
         min_value=1,
-        help_text="Pesos sin decimales. El anticipo no es un costo: se descuenta en la liquidación.",
-        widget=forms.NumberInput(attrs={"class": INPUT}),
+        help_text="Pesos sin decimales. La base no es un costo: se cruza con los gastos que reporta el conductor.",
+        widget=forms.NumberInput(attrs={"class": INPUT, "inputmode": "numeric"}),
+    )
+    day = forms.DateField(
+        label="Día de entrega",
+        required=False,
+        help_text="Hoy si lo dejas vacío. Puedes registrar bases de días anteriores.",
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"class": INPUT, "type": "date"}),
     )
     notes = forms.CharField(
         label="Nota",
         max_length=300,
         required=False,
-        help_text="Ejemplo: viáticos ruta Medellín–Bogotá.",
+        help_text="Ejemplo: peajes ruta Medellín–Rionegro.",
         widget=forms.TextInput(attrs={"class": INPUT}),
     )
 
@@ -88,11 +97,22 @@ class AdvanceForm(forms.Form):
         self.fields["driver"].choices = [(str(d.id), d.full_name) for d in drivers]
 
 
+def _week_from(request):
+    raw = request.GET.get("semana", "")
+    try:
+        return date.fromisoformat(raw)
+    except ValueError:
+        return timezone.localdate()
+
+
 @tenant_required(action="advances.view_all", module="SETTLEMENTS", read_if=lambda: Advance.objects.exists())
 def advances(request):
+    """Base de los conductores: registro rápido por día, acumulado por semana y saldo por liquidar."""
     can_manage = can(request.roles, "advances.manage")
-    drivers = Driver.objects.filter(deleted_at__isnull=True)
-    form = AdvanceForm(request.POST or None, drivers=drivers)
+    drivers = Driver.objects.filter(deleted_at__isnull=True).order_by("full_name")
+    form = BaseForm(request.POST or None, drivers=drivers, initial={"day": timezone.localdate()})
+    week = money.week_start(_week_from(request))
+    back = f"{request.path}?semana={week.isoformat()}"
     if request.method == "POST" and can_manage and request.subscription_operative:
         try:
             if request.POST.get("action") == "void":
@@ -102,25 +122,47 @@ def advances(request):
                     reason=request.POST.get("reason", ""),
                     request=request,
                 )
-                messages.success(request, "Anticipo anulado.")
-                return redirect("panel:advances")
+                messages.success(request, "Base anulada.")
+                return redirect(back)
             if form.is_valid():
                 d = form.cleaned_data
+                driver = drivers.get(pk=d["driver"])
+                day = d["day"] or timezone.localdate()
                 money.create_advance(
                     tenant_id=request.tenant_id,
-                    driver=drivers.get(pk=d["driver"]),
+                    driver=driver,
                     amount_cop=d["amount_cop"],
-                    delivered_at=timezone.now(),
+                    delivered_at=money.base_delivered_at(day),
                     actor=request.user,
                     notes=d["notes"],
                     request=request,
                 )
-                messages.success(request, "Anticipo registrado.")
-                return redirect("panel:advances")
+                messages.success(request, f"Base de {cop(d['amount_cop'])} registrada a {driver.full_name}.")
+                return redirect(f"{request.path}?semana={money.week_start(day).isoformat()}")
+            messages.error(request, "Revisa el conductor y el valor de la base.")
         except BusinessError as exc:
             _err(request, exc)
+    summary = money.base_summary(drivers, week)
+    history = Advance.objects.select_related("driver", "created_by").filter(
+        delivered_at__date__gte=summary["start"], delivered_at__date__lte=summary["end"]
+    )
+    driver_filter = request.GET.get("conductor", "")
+    if driver_filter:
+        history = history.filter(driver_id=driver_filter)
     return render(
-        request, "panel/advances.html", {"form": form, "advances": Advance.objects.select_related("driver")[:200], "can_manage": can_manage}
+        request,
+        "panel/advances.html",
+        {
+            "form": form,
+            "summary": summary,
+            "history": history[:300],
+            "driver_filter": driver_filter,
+            "prev_week": week - timedelta(days=7),
+            "next_week": week + timedelta(days=7) if week + timedelta(days=7) <= timezone.localdate() else None,
+            "this_week": money.week_start(timezone.localdate()),
+            "today": timezone.localdate(),
+            "can_manage": can_manage and request.subscription_operative,
+        },
     )
 
 

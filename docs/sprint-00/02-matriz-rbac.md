@@ -69,7 +69,7 @@ Leyenda: ✅ permitido · 🟡 permitido con alcance limitado (ver nota) · ❌ 
 | Gastos: ver | CORE | ✅ | ✅ | ❌ | ✅ | 🟡⁵ | ✅ | 🟡¹ |
 | Gastos: aprobar / rechazar (Administrador desde 16-dic-2026, pedido de Juan) | CORE | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | Gastos: reversar / anular aprobado | CORE | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
-| Anticipos: registrar entrega | SETTLEMENTS | ✅ | ❌ | ❌ | ✅ | 🟡 ver propios | ✅ ver | ❌ |
+| Base de conductores (anticipos): registrar y anular entrega (Administrador desde 16-dic-2026) | SETTLEMENTS | ✅ | ✅ | ❌ | ✅ | 🟡 ver propios | ✅ ver | ❌ |
 | Liquidaciones: preparar | SETTLEMENTS | ✅ | ❌ | ❌ | ✅ | 🟡 ver propias | ✅ ver | ❌ |
 | Liquidaciones: cerrar / aprobar | SETTLEMENTS | ✅ | ❌ | ❌ | 🟡⁸ | ❌ | ❌ | ❌ |
 | Mapa / última posición | GPS | ✅ | ✅ | ✅ | ❌ | 🟡⁵ | ✅ | ❌ |
