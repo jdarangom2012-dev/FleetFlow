@@ -67,8 +67,8 @@ Leyenda: ✅ permitido · 🟡 permitido con alcance limitado (ver nota) · ❌ 
 | Inspección: resolver hallazgo crítico | INSPECTIONS | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Gastos: crear / editar propios en borrador o pendiente | CORE | ❌ | 🟡⁷ | ❌ | 🟡⁷ | 🟡⁵ | ❌ | ❌ |
 | Gastos: ver | CORE | ✅ | ✅ | ❌ | ✅ | 🟡⁵ | ✅ | 🟡¹ |
-| Gastos: aprobar / rechazar | CORE | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
-| Gastos: reversar / anular aprobado | CORE | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| Gastos: aprobar / rechazar (Administrador desde 16-dic-2026, pedido de Juan) | CORE | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
+| Gastos: reversar / anular aprobado | CORE | ✅ | ✅ | ❌ | ✅ | ❌ | ❌ | ❌ |
 | Anticipos: registrar entrega | SETTLEMENTS | ✅ | ❌ | ❌ | ✅ | 🟡 ver propios | ✅ ver | ❌ |
 | Liquidaciones: preparar | SETTLEMENTS | ✅ | ❌ | ❌ | ✅ | 🟡 ver propias | ✅ ver | ❌ |
 | Liquidaciones: cerrar / aprobar | SETTLEMENTS | ✅ | ❌ | ❌ | 🟡⁸ | ❌ | ❌ | ❌ |

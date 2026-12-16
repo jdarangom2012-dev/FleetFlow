@@ -7,14 +7,24 @@
   <section class="ff-card lg:col-span-2">
     {% if drivers %}
     <div class="overflow-x-auto"><table class="w-full text-left text-sm">
-      <thead><tr class="border-b border-divider text-muted"><th class="py-2 pr-3">Nombre</th><th class="py-2 pr-3">Cuenta</th><th class="py-2 pr-3">Licencia</th><th class="py-2">Estado</th></tr></thead>
+      <thead><tr class="border-b border-divider text-muted"><th class="py-2 pr-3">Nombre</th><th class="py-2 pr-3">Cuenta</th><th class="py-2 pr-3">Licencia</th><th class="py-2 pr-3">Estado</th>{% if can_manage %}<th class="py-2">Acciones</th>{% endif %}</tr></thead>
       <tbody>{% for d in drivers %}
         <tr class="border-b border-divider">
           <td class="py-2 pr-3 font-semibold">{{ d.full_name }}<br><span class="font-normal text-muted">{{ d.phone }}</span></td>
           <td class="py-2 pr-3">{% if d.user %}{{ d.user.login_name }}{% else %}Sin cuenta{% endif %}</td>
           <td class="py-2 pr-3">{{ d.license_category|default:"—" }}
             {% if d.license_expiry %}{% if d.license_expiry < today %}<span class="ff-badge bg-error-tint text-error">⛔ Vencida {{ d.license_expiry|date:"d/m/Y" }}</span>{% else %}<span class="text-muted">vence {{ d.license_expiry|date:"d/m/Y" }}</span>{% endif %}{% endif %}</td>
-          <td class="py-2">{{ d.get_status_display }}</td>
+          <td class="py-2 pr-3">{{ d.get_status_display }}</td>
+          {% if can_manage %}
+          <td class="py-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <a class="ff-btn-secondary !min-h-9 text-sm" href="{% url 'panel:driver-edit' d.id %}" aria-label="Editar {{ d.full_name }}">Editar</a>
+              <form method="post" action="{% url 'panel:driver-delete' d.id %}">{% csrf_token %}
+                <button class="ff-btn-danger !min-h-9 text-sm" aria-label="Eliminar {{ d.full_name }}" data-ff-confirm="¿Eliminar al conductor {{ d.full_name }}? Ya no se le podrán asignar servicios. Sus gastos y servicios anteriores se conservan. Su usuario para ingresar se gestiona en Usuarios.">Eliminar</button>
+              </form>
+            </div>
+          </td>
+          {% endif %}
         </tr>{% endfor %}</tbody>
     </table></div>
     {% else %}<p class="text-muted">Aún no hay conductores.</p>{% endif %}

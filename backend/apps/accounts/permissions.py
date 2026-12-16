@@ -57,8 +57,9 @@ MATRIX: dict[str, set[str]] = {
     # Gastos, anticipos y liquidaciones (Sprint 04, matriz RBAC)
     "expenses.create": {R.DRIVER, R.ADMIN, R.FINANCE},  # el conductor solo los suyos
     "expenses.view_all": {R.OWNER, R.ADMIN, R.FINANCE, R.AUDITOR},
-    "expenses.approve": {R.OWNER, R.FINANCE},
-    "expenses.void": {R.OWNER, R.FINANCE},
+    # Pedido de Juan (16-dic-2026): el Administrador también aprueba, rechaza y reversa gastos (nunca los propios).
+    "expenses.approve": {R.OWNER, R.ADMIN, R.FINANCE},
+    "expenses.void": {R.OWNER, R.ADMIN, R.FINANCE},
     "advances.manage": {R.OWNER, R.FINANCE},
     "advances.view_all": {R.OWNER, R.FINANCE, R.AUDITOR},
     "settlements.prepare": {R.OWNER, R.FINANCE},

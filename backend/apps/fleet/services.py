@@ -105,3 +105,104 @@ def delete_vehicle(vehicle: Vehicle, *, actor, request=None) -> None:
         scope=Scope.TENANT,
         obj=vehicle,
     )
+
+
+EDITABLE_VEHICLE_FIELDS = ("plate", "type", "brand_model", "capacity", "odometer_km")
+
+
+@transaction.atomic
+def update_vehicle(vehicle: Vehicle, *, actor, request=None, **data) -> Vehicle:
+    """Edita los datos del vehículo. El estado (y su licencia) se cambia con `change_vehicle_status`."""
+    vehicle = Vehicle.objects.select_for_update().get(pk=vehicle.pk, deleted_at__isnull=True)
+    if "plate" in data:
+        data["plate"] = normalize_plate(data["plate"])
+        if len(data["plate"]) < 5:
+            raise BusinessError(status_code=422, code="invalid_plate", title="Escribe una placa válida. Ejemplo: ABC123.")
+    changes = {}
+    for field in EDITABLE_VEHICLE_FIELDS:
+        if field in data and data[field] != getattr(vehicle, field):
+            changes[field] = {"anterior": getattr(vehicle, field), "nuevo": data[field]}
+            setattr(vehicle, field, data[field])
+    if not changes:
+        return vehicle
+    try:
+        with transaction.atomic():
+            vehicle.save(update_fields=[*changes, "updated_at", "version"])
+    except IntegrityError as exc:
+        _translate_db_error(exc, vehicle.tenant_id)
+    audit.record(
+        category=Category.DATA,
+        action="Vehículo modificado",
+        request=request,
+        actor=actor,
+        tenant_id=vehicle.tenant_id,
+        scope=Scope.TENANT,
+        obj=vehicle,
+        changes=changes,
+    )
+    return vehicle
+
+
+ACTIVE_SERVICE_STATUSES = ["ASIGNADO", "EN_CAMINO", "RECOGIDO"]
+EDITABLE_DRIVER_FIELDS = ("full_name", "user_id", "phone", "license_category", "license_expiry", "status")
+
+
+@transaction.atomic
+def update_driver(driver, *, actor, request=None, **data):
+    from .models import Driver
+
+    driver = Driver.objects.select_for_update().get(pk=driver.pk, deleted_at__isnull=True)
+    changes = {}
+    for field in EDITABLE_DRIVER_FIELDS:
+        if field in data and str(data[field] or "") != str(getattr(driver, field) or ""):
+            changes[field] = {"anterior": str(getattr(driver, field) or ""), "nuevo": str(data[field] or "")}
+            setattr(driver, field, data[field])
+    if not changes:
+        return driver
+    if driver.status == "INACTIVO" and driver.assignments.filter(status="VIGENTE", service__status__in=ACTIVE_SERVICE_STATUSES).exists():
+        raise BusinessError(
+            status_code=409,
+            code="driver_in_use",
+            title="El conductor tiene servicios asignados o en curso. Reasígnalos antes de inactivarlo.",
+        )
+    try:
+        with transaction.atomic():
+            driver.save(update_fields=[*changes, "updated_at", "version"])
+    except IntegrityError as exc:
+        if "fleet_driver_tenant_user_uniq" in str(exc):
+            raise BusinessError(status_code=409, code="driver_user_taken", title="Esa cuenta ya está vinculada a otro conductor.") from None
+        raise
+    audit.record(
+        category=Category.DATA,
+        action="Conductor modificado",
+        request=request,
+        actor=actor,
+        tenant_id=driver.tenant_id,
+        scope=Scope.TENANT,
+        obj=driver,
+        changes=changes,
+    )
+    return driver
+
+
+@transaction.atomic
+def delete_driver(driver, *, actor, request=None) -> None:
+    """Eliminación lógica: conserva gastos, anticipos e historial. No toca la cuenta del usuario (eso se hace en Usuarios)."""
+    if driver.assignments.filter(status="VIGENTE", service__status__in=ACTIVE_SERVICE_STATUSES).exists():
+        raise BusinessError(
+            status_code=409,
+            code="driver_in_use",
+            title="El conductor tiene servicios asignados o en curso. Reasígnalos antes de eliminarlo.",
+        )
+    driver.deleted_at = timezone.now()
+    driver.save(update_fields=["deleted_at", "updated_at", "version"])
+    audit.record(
+        category=Category.DATA,
+        action="Conductor eliminado",
+        request=request,
+        actor=actor,
+        tenant_id=driver.tenant_id,
+        scope=Scope.TENANT,
+        obj=driver,
+        changes={"nombre": driver.full_name},
+    )

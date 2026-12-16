@@ -21,7 +21,7 @@
     <h2 id="lista" class="mb-3 font-semibold">Flota</h2>
     {% if vehicles %}
     <div class="overflow-x-auto"><table class="w-full text-left text-sm">
-      <thead><tr class="border-b border-divider text-muted"><th class="py-2 pr-3">Placa</th><th class="py-2 pr-3">Tipo</th><th class="py-2 pr-3">Capacidad</th><th class="py-2 pr-3">Odómetro</th><th class="py-2">Estado</th></tr></thead>
+      <thead><tr class="border-b border-divider text-muted"><th class="py-2 pr-3">Placa</th><th class="py-2 pr-3">Tipo</th><th class="py-2 pr-3">Capacidad</th><th class="py-2 pr-3">Odómetro</th><th class="py-2 pr-3">Estado</th>{% if can_manage %}<th class="py-2">Acciones</th>{% endif %}</tr></thead>
       <tbody>
       {% for v in vehicles %}
         <tr class="border-b border-divider">
@@ -29,7 +29,7 @@
           <td class="py-2 pr-3">{{ v.get_type_display }}</td>
           <td class="py-2 pr-3">{{ v.capacity }}</td>
           <td class="py-2 pr-3">{{ v.odometer_km|km }}</td>
-          <td class="py-2">
+          <td class="py-2 pr-3">
             {% if can_manage %}
             <form method="post" action="{% url 'panel:vehicle-status' v.id %}" class="flex items-center gap-2">{% csrf_token %}
               <label class="sr-only" for="st-{{ v.id }}">Estado de {{ v.plate }}</label>
@@ -40,6 +40,16 @@
             </form>
             {% else %}{{ v.get_status_display }}{% endif %}
           </td>
+          {% if can_manage %}
+          <td class="py-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <a class="ff-btn-secondary !min-h-9 text-sm" href="{% url 'panel:vehicle-edit' v.id %}" aria-label="Editar {{ v.plate }}">Editar</a>
+              <form method="post" action="{% url 'panel:vehicle-delete' v.id %}">{% csrf_token %}
+                <button class="ff-btn-danger !min-h-9 text-sm" aria-label="Eliminar {{ v.plate }}" data-ff-confirm="¿Eliminar el vehículo {{ v.plate }}? Deja de aparecer en la flota y libera su licencia. Sus servicios y gastos anteriores se conservan.">Eliminar</button>
+              </form>
+            </div>
+          </td>
+          {% endif %}
         </tr>
       {% endfor %}
       </tbody>

@@ -14,7 +14,7 @@ from apps.dispatch import services as dispatch
 from apps.dispatch.models import Service, ServiceStatus
 from apps.documents.services import warnings_for
 from apps.fleet import services as fleet
-from apps.fleet.models import Customer, Driver, Vehicle, VehicleStatus, VehicleType
+from apps.fleet.models import Customer, Driver, PersonStatus, Vehicle, VehicleStatus, VehicleType
 from apps.inspections import services as inspections
 from apps.inspections.models import Inspection, InspectionResult
 from apps.licensing import services as licensing
@@ -108,6 +108,33 @@ def vehicle_status(request, pk):
     return redirect("panel:vehicles")
 
 
+@tenant_required(action="vehicles.manage", write=True)
+def vehicle_edit(request, pk):
+    v = get_object_or_404(Vehicle, pk=pk, deleted_at__isnull=True)
+    initial = {f: getattr(v, f) for f in fleet.EDITABLE_VEHICLE_FIELDS}
+    form = VehicleForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        try:
+            fleet.update_vehicle(v, actor=request.user, request=request, **form.cleaned_data)
+            messages.success(request, f"Vehículo {fleet.normalize_plate(form.cleaned_data['plate'])} actualizado.")
+            return redirect("panel:vehicles")
+        except BusinessError as exc:
+            _err(request, exc)
+    return render(request, "panel/edit_form.html", {"form": form, "title": f"Editar vehículo {v.plate}", "back": "panel:vehicles"})
+
+
+@tenant_required(action="vehicles.manage", write=True)
+def vehicle_delete(request, pk):
+    if request.method == "POST":
+        v = get_object_or_404(Vehicle, pk=pk, deleted_at__isnull=True)
+        try:
+            fleet.delete_vehicle(v, actor=request.user, request=request)
+            messages.success(request, f"Vehículo {v.plate} eliminado. Su historial se conserva y su licencia quedó libre.")
+        except BusinessError as exc:
+            _err(request, exc)
+    return redirect("panel:vehicles")
+
+
 # --------------------------------------------------------------- Conductores
 
 
@@ -174,6 +201,55 @@ def drivers(request):
             "today": timezone.localdate(),
         },
     )
+
+
+class DriverEditForm(DriverForm):
+    status = forms.ChoiceField(
+        label="Estado",
+        choices=PersonStatus.choices,
+        help_text="Inactivo: no se le pueden asignar servicios. Su historial se conserva.",
+        widget=forms.Select(attrs={"class": INPUT}),
+    )
+
+
+@tenant_required(action="drivers.manage", write=True)
+def driver_edit(request, pk):
+    d = get_object_or_404(Driver.objects.select_related("user"), pk=pk, deleted_at__isnull=True)
+    choices = _driver_user_choices(request.tenant_id)
+    if d.user_id and str(d.user_id) not in {c[0] for c in choices}:
+        choices.insert(0, (str(d.user_id), d.user.full_name or d.user.login_name))
+    initial = {
+        "full_name": d.full_name,
+        "user": str(d.user_id) if d.user_id else "",
+        "phone": d.phone,
+        "license_category": d.license_category,
+        "license_expiry": d.license_expiry,
+        "status": d.status,
+    }
+    form = DriverEditForm(request.POST or None, initial=initial, user_choices=choices)
+    if request.method == "POST" and form.is_valid():
+        data = dict(form.cleaned_data)
+        user = data.pop("user") or None
+        data["user_id"] = user
+        try:
+            fleet.update_driver(d, actor=request.user, request=request, **data)
+            messages.success(request, f"Conductor {data['full_name']} actualizado.")
+            return redirect("panel:drivers")
+        except BusinessError as exc:
+            _err(request, exc)
+    return render(request, "panel/edit_form.html", {"form": form, "title": f"Editar conductor {d.full_name}", "back": "panel:drivers"})
+
+
+@tenant_required(action="drivers.manage", write=True)
+def driver_delete(request, pk):
+    if request.method == "POST":
+        d = get_object_or_404(Driver, pk=pk, deleted_at__isnull=True)
+        try:
+            fleet.delete_driver(d, actor=request.user, request=request)
+            messages.success(request, f"Conductor {d.full_name} eliminado. Sus gastos y servicios anteriores se conservan.")
+        except BusinessError as exc:
+            _err(request, exc)
+    return redirect("panel:drivers")
 
 
 # ------------------------------------------------------------------ Clientes

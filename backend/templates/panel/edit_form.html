@@ -1,0 +1,15 @@
+{% extends "panel/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<p class="mb-2"><a class="text-primary underline" href="{% url back %}">← Volver</a></p>
+<h1 class="mb-4 text-2xl font-semibold">{{ title }}</h1>
+<section class="ff-card max-w-xl">
+  <form method="post" novalidate>{% csrf_token %}
+    {% for field in form %}{% include "panel/partials/field.html" %}{% endfor %}
+    <div class="flex gap-2">
+      <button class="ff-btn-primary">Guardar cambios</button>
+      <a class="ff-btn-secondary" href="{% url back %}">Cancelar</a>
+    </div>
+  </form>
+</section>
+{% endblock %}
